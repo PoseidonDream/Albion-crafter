@@ -2,6 +2,7 @@
 import * as C from './calc.js';
 import * as P from './profile.js';
 import * as L from './levels.js?v=2'; // ?v: load the new copy even if an old one is cached
+import './i18n.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

@@ -184,9 +184,9 @@ async function main() {
     if (!cls) continue;
     const line = cls.line || cls.cat;
     const tier = +it['@tier'] || +(it['@uniquename'].match(/^T(\d)/) || [])[1] || 0;
-    const variants = [[+(it['@enchantmentlevel'] || 0), it.craftingrequirements]];
-    for (const e of arr(it.enchantments && it.enchantments.enchantment)) variants.push([+e['@enchantmentlevel'], e.craftingrequirements]);
-    for (const [ench, reqs] of variants) {
+    const variants = [[+(it['@enchantmentlevel'] || 0), it.craftingrequirements, null]];
+    for (const e of arr(it.enchantments && it.enchantments.enchantment)) variants.push([+e['@enchantmentlevel'], e.craftingrequirements, e.upgraderequirements]);
+    for (const [ench, reqs, upgrade] of variants) {
       const r = pickRecipe(reqs);
       if (!r) continue;
       if (/TRANSMUTE/.test(r['@craftbuttonlocaoverride'] || '')) continue;
@@ -207,6 +207,9 @@ async function main() {
       if (+r['@silver'] > 0) rec.$ = +r['@silver'];
       if (cls.refine) rec.rf = 1;
       if (r['@returnproductnotresource'] === 'true') rec.pr = 1;
+      // Upgrading the previous enchantment to this one (runes, souls, relics): [resource id, count]
+      const up = upgrade && arr(upgrade.upgraderesource)[0];
+      if (up && up['@uniquename'] in en) { rec.up = [up['@uniquename'], +up['@count']]; used.add(up['@uniquename']); }
       const jr = journalFor[it['@uniquename']];
       if (jr) rec.j = [jr[0], Math.round(jr[1] * (+it['@destinyandjournalcraftfamefactor'] || 1)), jr[2]];
       out.push(rec);
@@ -218,6 +221,23 @@ async function main() {
   out.sort((a, b) => (a.c < b.c ? -1 : a.c > b.c ? 1 : a.s < b.s ? -1 : a.s > b.s ? 1 : a.t - b.t || a.e - b.e));
 
   for (const x of out) if (x.j) { used.add(x.j[0] + '_EMPTY'); used.add(x.j[0] + '_FULL'); }
+
+  // What laborers bring back for a full journal: n items (at 100% happiness), each drawn from loot
+  // with its chance. { journalBaseId: { t, n, loot: [[marketId, chance]] } }. Mercenaries bring silver:
+  // their loot is [['SILVER', chance, amount]].
+  const journals = {};
+  for (const j of arr(items.items.journalitem)) {
+    const id = j['@uniquename'], loot = arr(j.lootlist && j.lootlist.loot);
+    if (!loot.length || !(`${id}_FULL` in en)) continue;
+    const total = loot.reduce((a, x) => a + +x['@weight'], 0);
+    journals[id] = { t: +j['@tier'], n: +j['@baselootamount'],
+      loot: loot.map(x => {
+        const chance = Math.round(+x['@weight'] / total * 1e6) / 1e6;
+        return x['@itemname'] ? [marketId(x['@itemname'], +(x['@itemenchantmentlevel'] || 0)), chance] : ['SILVER', chance, +x['@silveramount'] || 0];
+      }) };
+    for (const [lid] of journals[id].loot) if (lid !== 'SILVER') used.add(lid);
+    used.add(id + '_EMPTY'); used.add(id + '_FULL');
+  }
   const mounts = transportMounts(items, spells, en);
   for (const x of mounts) used.add(x.id);
   const nameMap = {}, weights = {};
@@ -241,11 +261,15 @@ async function main() {
     generated: new Date().toISOString().slice(0, 10),
     source: 'github.com/ao-data/ao-bin-dumps',
     groups: GROUPS.map(([key, name, cats]) => ({ key, name, cats: cats.map(([k, n]) => ({ key: k, name: n })) })),
-    lines: LINES, specs: specNames, cities, names: nameMap, weights, mounts, items: out
+    lines: LINES, specs: specNames, cities, names: nameMap, weights, mounts, journals, items: out
   };
   await mkdir(join(ROOT, 'data'), { recursive: true });
   const json = JSON.stringify(data);
   await writeFile(join(ROOT, 'data', 'items.json'), json);
+  // Turkish item names, loaded only when the site is switched to Turkish
+  const tr = {};
+  for (const x of names) if (x.UniqueName && x.UniqueName in nameMap && x.LocalizedNames && x.LocalizedNames['TR-TR']) tr[x.UniqueName] = x.LocalizedNames['TR-TR'];
+  await writeFile(join(ROOT, 'data', 'names-tr.json'), JSON.stringify(tr));
   const per = {};
   for (const x of out) per[x.c] = (per[x.c] || 0) + 1;
   console.log(`${out.length} craftable items, ${Object.keys(nameMap).length} names, ${mounts.length} transport mounts, ${(json.length / 1024).toFixed(0)} KB`);

@@ -1,0 +1,179 @@
+// Trade page: buy in one city, carry it, sell in another. Ranks items by profit per trip with the
+// mount, silver and sales you have.
+import * as C from './calc.js?v=9';
+import * as M from './market.js';
+import * as P from './profile.js';
+import * as I from './i18n.js';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ok = n => n != null && Number.isFinite(n);
+const fmt = n => (ok(n) ? Math.round(n).toLocaleString('en-US') : '—');
+const fmtS = n => (ok(n) ? (Math.round(n) > 0 ? '+' : Math.round(n) < 0 ? '−' : '') + Math.abs(Math.round(n)).toLocaleString('en-US') : '—');
+const fmt1 = n => (ok(n) ? (Math.abs(n) >= 100 ? fmt(n) : n.toFixed(1)) : '—');
+const pct = x => (ok(x) ? (x * 100).toFixed(1) + '%' : '—');
+const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+const read = k => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch { return {}; } };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } };
+
+const SHARED = 'aoc.settings.v1', OWN = 'aoc.trade.v1', SHOW = 100;
+const OWN_DEFAULTS = { cat: 'refined', tiers: [4, 5, 6], enchants: [0, 1], buyMode: 'instant', sellBasis: 'listing', mount: 'T8_MOUNT_OX', kg: 3200, budget: 5000000, days: 3, sort: 'trip' };
+let D = null, shared = null, own = null, MK = null, loading = null;
+const byId = new Map(), raw = [];
+
+function saveShared() {
+  const all = read(SHARED);
+  for (const k of ['server', 'premium', 'noCaerleon']) all[k] = shared[k];
+  write(SHARED, all);
+  P.syncActive({ ...all });
+  P.flashSaved(true);
+}
+const saveOwn = debounce(() => { write(OWN, own); P.flashSaved(true); }, 250);
+const nameOf = id => D.names[id.replace(/@\d$/, '')] || id;
+const tierOf = id => +((/^T(\d)/.exec(id) || [])[1] || 0), enchOf = id => +((/@(\d)$/.exec(id) || [])[1] || 0);
+
+async function boot() {
+  try {
+    const res = await fetch('data/items.json');
+    if (!res.ok) throw new Error();
+    D = await res.json();
+  } catch { setStatus('Couldn’t load data/items.json. Serve the folder over http.', 'err'); return; }
+  await I.localizeData(D);
+  for (const it of D.items) byId.set(it.id, it);
+  // Raw resources: what refining recipes use that isn't itself made at a station
+  const seen = new Set();
+  for (const it of D.items) if (it.rf) for (const [id] of it.r) if (!byId.has(id) && !seen.has(id)) { seen.add(id); raw.push({ id, t: tierOf(id), e: enchOf(id) }); }
+  shared = { ...C.DEFAULTS, server: 'europe', ...read(SHARED) };
+  if (!M.SERVERS[shared.server]) shared.server = 'europe';
+  own = { ...OWN_DEFAULTS, ...read(OWN) };
+  MK = M.loadMarket(shared.server);
+  wire();
+  render();
+  fetchPrices(false);
+}
+function setStatus(text, kind) { const el = $('status'); el.textContent = text; el.className = 'status' + (kind ? ' ' + kind : ''); }
+
+/* ---------- what's in view ---------- */
+function universe() {
+  const c = own.cat;
+  if (c === 'raw') return raw;
+  const list = c === 'refined' ? D.items.filter(i => i.rf)
+    : c.startsWith('g:') ? (g => D.items.filter(i => g && g.cats.some(x => x.key === i.c)))(D.groups.find(x => x.key === c.slice(2)))
+      : D.items.filter(i => i.c === c);
+  return list.map(i => ({ id: i.id, t: i.t, e: i.e }));
+}
+const viewItems = () => universe().filter(x => own.tiers.includes(x.t) && own.enchants.includes(x.e));
+
+async function fetchPrices(force) {
+  if (!D) return;
+  if (loading) loading.abort();
+  const ctl = new AbortController();
+  loading = ctl;
+  const ids = viewItems().map(x => x.id), server = shared.server;
+  $('refresh').disabled = true;
+  try {
+    const r = await M.update(server, MK, {
+      priceIds: ids, histIds: ids, force, signal: ctl.signal,
+      onProgress: (done, total) => {
+        if (!total) return;
+        $('progress').hidden = false; $('progressBar').style.width = (100 * done / total) + '%';
+        setStatus(`Loading ${M.SERVERS[server].name} prices ${done}/${total}`, '');
+      }
+    });
+    if (ctl.signal.aborted) return;
+    M.saveMarket(server, MK);
+    setStatus(`${M.SERVERS[server].name} · prices ${r.requests ? 'just updated' : 'saved'}`, r.requests ? 'ok' : '');
+  } catch (e) {
+    if (ctl.signal.aborted) return;
+    setStatus(e.kind === 'network' ? 'Couldn’t reach the Albion Online Data Project. Showing saved prices.' : 'Price service error: ' + e.message, 'err');
+  } finally {
+    if (loading === ctl) { loading = null; $('progress').hidden = true; $('refresh').disabled = false; render(); }
+  }
+}
+const fetchSoon = debounce(() => fetchPrices(false), 500);
+
+/* ---------- controls ---------- */
+const opt = (v, t) => `<option value="${esc(v)}">${esc(t)}</option>`;
+function wire() {
+  $('server').innerHTML = Object.entries(M.SERVERS).map(([k, v]) => opt(k, v.name)).join('');
+  $('char').innerHTML = P.charOptions();
+  $('char').addEventListener('change', e => { P.onCharPick(e.target.value, shared); $('char').innerHTML = P.charOptions(); saveShared(); render(); });
+  let cat = `<optgroup label="Resources">${opt('refined', 'Refined resources (bars, planks, cloth…)')}${opt('raw', 'Raw resources (ore, logs, fiber…)')}</optgroup>`;
+  for (const g of D.groups) if (g.key !== 'refining') cat += `<optgroup label="${esc(g.name)}">${opt('g:' + g.key, 'All ' + g.name.toLowerCase())}${g.cats.map(c => opt(c.key, c.name)).join('')}</optgroup>`;
+  $('cat').innerHTML = cat;
+  $('tiers').innerHTML = [2, 3, 4, 5, 6, 7, 8].map(t => `<button type="button" class="chip" data-tier="${t}">T${t}</button>`).join('');
+  $('enchants').innerHTML = [0, 1, 2, 3, 4].map(e => `<button type="button" class="chip" data-ench="${e}">.${e}</button>`).join('');
+  $('mount').innerHTML = D.mounts.map(m => opt(m.id, `${nameOf(m.id)} · ${fmt(m.kg)} kg`)).join('') + opt('custom', 'Another weight');
+
+  $('server').addEventListener('change', e => { shared.server = e.target.value; saveShared(); MK = M.loadMarket(shared.server); render(); fetchPrices(false); });
+  $('refresh').addEventListener('click', () => fetchPrices(true));
+  $('cat').addEventListener('change', e => { own.cat = e.target.value; saveOwn(); render(); fetchSoon(); });
+  $('sort').addEventListener('change', e => { own.sort = e.target.value; saveOwn(); render(); });
+  $('mount').addEventListener('change', e => {
+    own.mount = e.target.value;
+    const m = D.mounts.find(x => x.id === own.mount);
+    if (m) own.kg = m.kg;
+    saveOwn(); render();
+  });
+  const num = (id, key) => $(id).addEventListener('input', debounce(e => {
+    own[key] = Math.max(0, +e.target.value || 0);
+    if (key === 'kg') { const m = D.mounts.find(x => x.kg === own.kg); own.mount = m ? m.id : 'custom'; }
+    saveOwn(); render();
+  }, 300));
+  num('kg', 'kg'); num('budget', 'budget'); num('days', 'days');
+  $('noCaerleon').addEventListener('change', e => { shared.noCaerleon = e.target.checked; saveShared(); render(); });
+  $('premium').addEventListener('change', e => { shared.premium = e.target.checked; saveShared(); render(); });
+  document.addEventListener('click', e => {
+    const seg = e.target.closest('.seg[data-key] button[data-v]');
+    if (seg) { own[seg.parentElement.dataset.key] = seg.dataset.v; saveOwn(); render(); return; }
+    const tier = e.target.closest('[data-tier]'), ench = e.target.closest('[data-ench]');
+    if (tier || ench) {
+      const key = tier ? 'tiers' : 'enchants', v = +(tier ? tier.dataset.tier : ench.dataset.ench), set = new Set(own[key]);
+      if (e.shiftKey || e.ctrlKey || e.metaKey) { set.clear(); set.add(v); } else if (set.has(v)) { if (set.size > 1) set.delete(v); } else set.add(v);
+      own[key] = [...set].sort((a, b) => a - b);
+      saveOwn(); render(); fetchSoon();
+    }
+  });
+}
+
+function writeControls() {
+  $('server').value = shared.server;
+  $('cat').value = own.cat;
+  if ($('cat').value !== own.cat) { own.cat = 'refined'; $('cat').value = 'refined'; }
+  $('sort').value = own.sort;
+  $('mount').value = D.mounts.some(m => m.id === own.mount) ? own.mount : 'custom';
+  for (const k of ['kg', 'budget', 'days']) if (document.activeElement !== $(k)) $(k).value = own[k];
+  $('noCaerleon').checked = !!shared.noCaerleon; $('premium').checked = !!shared.premium;
+  document.querySelectorAll('.seg[data-key]').forEach(seg => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(own[seg.dataset.key]) === b.dataset.v)));
+  document.querySelectorAll('[data-tier]').forEach(b => b.setAttribute('aria-pressed', own.tiers.includes(+b.dataset.tier)));
+  document.querySelectorAll('[data-ench]').forEach(b => b.setAttribute('aria-pressed', own.enchants.includes(+b.dataset.ench)));
+}
+
+/* ---------- results ---------- */
+const LIMIT = { weight: 'your mount is full', budget: 'your silver runs out', sales: 'all that sells in time' };
+const limitText = t => (t.limit === 'sales' && t.noHist ? 'no sales data there' : LIMIT[t.limit] || '');
+function render() {
+  if (!D) return;
+  writeControls();
+  const s = { ...C.DEFAULTS, premium: shared.premium, maxAge: shared.maxAge ?? C.DEFAULTS.maxAge, buyMode: own.buyMode, sellBasis: own.sellBasis };
+  const opts = { skip: shared.noCaerleon ? C.CAERLEON : [], kg: own.kg, budget: own.budget, days: own.days };
+  const view = viewItems();
+  const key = { trip: t => t.trip, profit: t => t.profit, margin: t => t.margin }[own.sort] || (t => t.trip);
+  const list = view.map(x => C.bestTrade(x.id, s, MK, D, opts)).filter(Boolean).sort((a, b) => key(b) - key(a));
+  $('tSub').textContent = `${fmt(list.length)} of ${fmt(view.length)} items make money · ${fmt(own.kg)} kg, ${fmt(own.budget)} silver`;
+  const how = u => (u.how === 'order' ? 'buy order' : 'buy now'), sold = x => (x.basis === 'buyorder' ? 'sell now' : x.basis === 'listing' ? 'sell order' : 'sell');
+  $('trades').innerHTML = `<thead><tr><th>Item</th><th>Buy in</th><th>Sell in</th><th>Profit each</th><th>Sold / day there</th><th>Per trip</th><th>Trip profit</th></tr></thead><tbody>` +
+    (list.length ? list.slice(0, SHOW).map(t => {
+      const crafted = byId.has(t.id), name = esc(nameOf(t.id));
+      return `<tr>
+        <td><b>${crafted ? `<a href="index.html#item=${encodeURIComponent(t.id)}">${name}</a>` : name}</b> <span class="tier">${tierOf(t.id)}.${enchOf(t.id)}</span></td>
+        <td>${fmt(t.buy.how === 'order' ? t.buy.u / 1.025 : t.buy.u)}<small class="muted">${esc(t.buy.city)} · ${how(t.buy)}</small></td>
+        <td>${fmt(t.sell.p)}<small class="muted">${esc(t.sell.city)} · ${sold(t.sell)}</small></td>
+        <td class="pos">${fmtS(t.profit)}<small class="muted">${pct(t.margin)}</small></td>
+        <td>${t.noHist ? '<span class="muted">no data</span>' : fmt1(t.perDay)}</td>
+        <td>${fmt(t.units)}<small class="muted">${fmt(t.kg)} kg · ${limitText(t)}</small></td>
+        <td class="pos"><b>${fmtS(t.trip)}</b></td></tr>`;
+    }).join('') : `<tr><td colspan="7" class="muted" style="text-align:left">${loading ? 'Loading prices…' : 'No trade between two cities makes money at these prices. Try other tiers, or Refresh.'}</td></tr>`) + '</tbody>';
+}
+
+boot();

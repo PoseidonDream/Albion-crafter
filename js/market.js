@@ -186,3 +186,35 @@ export function importPasted(text, m, now = Date.now()) {
   for (const r of rows) m.pAt[r.item_id] = now;
   return { kind: 'prices', count: new Set(rows.map(r => r.item_id)).size };
 }
+
+/* ---------- one item in detail ---------- */
+
+// Prices of every quality of one item: { city: [ {s, sd, b, bd} | null x5 ] } (Normal..Masterpiece).
+export function parseQualityPrices(rows) {
+  const out = {};
+  for (const r of rows || []) {
+    const q = +r.quality || 1;
+    if (!r || !r.city || q < 1 || q > 5) continue;
+    const city = normCity(r.city), s = +r.sell_price_min || 0, b = +r.buy_price_max || 0;
+    (out[city] || (out[city] = [null, null, null, null, null]))[q - 1] = { s, sd: s ? parseDate(r.sell_price_min_date) : 0, b, bd: b ? parseDate(r.buy_price_max_date) : 0 };
+  }
+  return out;
+}
+export const qualityUrl = (server, id) => `${SERVERS[server].host}/api/v2/stats/prices/${encodeURIComponent(id)}.json?locations=${locationQuery()}&qualities=1,2,3,4,5`;
+export async function qualityPrices(server, id, signal) { return parseQualityPrices(await getJson(qualityUrl(server, id), signal)); }
+
+// Daily sales of one item over `days` days: { city: [{ t, avg, n }] } oldest first.
+export function parseSeries(rows) {
+  const out = {};
+  for (const r of rows || []) {
+    if (!r || !Array.isArray(r.data) || (r.quality && r.quality !== 1)) continue;
+    const city = normCity(r.location || r.city || '');
+    out[city] = r.data.map(p => ({ t: parseDate(p.timestamp), avg: +p.avg_price || 0, n: +p.item_count || 0 })).filter(p => p.t).sort((a, b) => a.t - b.t);
+  }
+  return out;
+}
+export const seriesUrl = (server, id, days = 30, now = new Date()) => {
+  const from = new Date(now.getTime() - days * 864e5);
+  return `${SERVERS[server].host}/api/v2/stats/history/${encodeURIComponent(id)}.json?locations=${locationQuery()}&qualities=1&time-scale=24&date=${mdy(from)}&end_date=${mdy(now)}`;
+};
+export async function salesSeries(server, id, days = 30, signal) { return parseSeries(await getJson(seriesUrl(server, id, days), signal)); }

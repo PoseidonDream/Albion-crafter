@@ -15,18 +15,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Rebuild data/items.json from ao-bin-dumps
+      - name: Rebuild data/items.json and data/names-tr.json from ao-bin-dumps
         run: node tools/build-data.mjs
       - name: Run tests
         run: npm test
       - name: Commit if recipes changed
         run: |
-          if git diff --quiet -- data/items.json; then
+          if git diff --quiet -- data/; then
             echo "No changes."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/items.json
+          git add data/items.json data/names-tr.json
           git commit -m "Update recipe data from ao-bin-dumps"
           git push

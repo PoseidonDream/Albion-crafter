@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<script>try{if(localStorage.getItem('aoc.theme')==='light')document.documentElement.dataset.theme='light'}catch(e){}</script>
+<title>Laborers · Albion Crafter</title>
+<meta name="description" content="Albion Online laborers: what a full journal brings back from a laborer, against selling the journal.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2313202b'/%3E%3Cpath d='M9 23l9-9m-4-4l8 8m-12 5l-2 2m14-14l3-3' stroke='%237cc4e4' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/v2.css?v=10">
+</head>
+<body>
+<header class="bar">
+  <div class="bar-in">
+    <div class="brand">
+      <a class="logo" href="index.html">Albion Crafter</a>
+      <nav class="nav" aria-label="Pages">
+        <a href="index.html">Crafting</a>
+        <a href="refining.html">Refining</a>
+        <a href="trade.html">Trade</a>
+        <a href="laborers.html" aria-current="page">Laborers</a>
+        <a href="profile.html">Your levels</a>
+      </nav>
+    </div>
+    <div class="bar-right">
+      <select id="char" aria-label="Character" title="Your character: settings are saved per character"></select>
+      <span class="saved" id="saved" role="status" aria-live="polite"></span>
+      <select id="server" aria-label="Game server"></select>
+      <div class="progress" id="progress" hidden><span id="progressBar"></span></div>
+      <span class="status" id="status" role="status" aria-live="polite">Loading…</span>
+      <button type="button" class="btn" id="refresh">Refresh</button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="tabs" id="types" role="tablist" aria-label="Laborer"></div>
+
+  <section class="panel controls" aria-label="Settings">
+    <div class="field"><label class="lbl" for="city">Market</label><select id="city"></select></div>
+    <div class="field"><span class="lbl">How you sell</span>
+      <div class="seg" data-key="sellBasis"><button type="button" data-v="listing">Sell order</button><button type="button" data-v="buyorder">Sell now</button></div></div>
+    <div class="field"><label class="lbl" for="happy" title="A laborer's happiness, from their house's furniture: 50% to 150%">Happiness (%)</label><input type="number" id="happy" min="50" max="150" step="5" inputmode="numeric" style="width:90px"></div>
+    <label class="check" title="Never pick Caerleon or its Black Market as the best city"><input type="checkbox" id="noCaerleon"><span>Avoid Caerleon</span></label>
+    <label class="check"><input type="checkbox" id="premium"><span>Premium</span></label>
+  </section>
+
+  <section class="panel card" aria-labelledby="l-h">
+    <div class="card-head"><h2 id="l-h">Full journals</h2><span class="muted" id="lSub"></span></div>
+    <div class="scroll"><table class="trade" id="journals"></table></div>
+    <p class="note">A laborer brings back the journal's item count (from the game files) × their happiness, each item drawn with its chance; the value is what those items sell for after tax. Empty journals are bought and full ones sold in the market above.</p>
+  </section>
+</div>
+
+<script type="module" src="js/laborers.js?v=10"></script>
+<script type="module" src="js/calcpad.js"></script>
+<script type="module" src="js/theme.js"></script>
+</body>
+</html>

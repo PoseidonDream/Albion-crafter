@@ -331,3 +331,74 @@ test("don't sell in Caerleon", () => {
   assert.equal(best({ skipSell: C.CAERLEON }).city, 'Martlock');      // skipping Caerleon skips its Black Market too
   assert.equal(C.salePrice(m, 'X', 'Caerleon', S({ sellBasis: 'listing', skipSell: C.CAERLEON }), T).city, 'Caerleon'); // picking it yourself still works
 });
+
+test('quality chances', () => {
+  near(C.QUALITY.reduce((a, b) => a + b, 0), 1);
+  const q = C.qualityValue([100, 150, 300, null, null]);   // Excellent and Masterpiece sell like Outstanding
+  near(q.ev, 0.689 * 100 + 0.25 * 150 + 0.05 * 300 + 0.011 * 300);
+  near(q.gain, q.ev / 100 - 1);
+  assert.equal(C.qualityValue([null, 200, null, null, null]), null);
+});
+
+test('making the materials yourself and enchanting', () => {
+  const s = S({ buyMode: 'instant' });
+  const price = (p) => ({ s: p, sd: at, b: 0, bd: 0 });
+  const everywhere = p => Object.fromEntries(C.MARKETS.map(c => [c, price(p)]));
+  const m = { prices: { T4_ORE: everywhere(40), T3_METALBAR: everywhere(50), T4_METALBAR: everywhere(200), T4_LEATHER: everywhere(150),
+    T4_RUNE: everywhere(30), T4_SOUL: everywhere(80) }, hist: {} };
+  const bar = item('T4_METALBAR');
+  const u = C.refineUnit(bar, S({ buyCity: 'craft', buyMode: 'instant' }), m, data, T);
+  assert.equal(u.city, 'Thetford');
+  near(u.n, (2 * 40 + 1 * 50) * (1 - 0.3671), 0.05);       // 2 ore + 1 previous bar, 36.7% returned
+  const refs = new Map([['T4_METALBAR', bar]]);
+  const rows = [{ id: 'T4_METALBAR', buy: 20, unit: { u: 200, how: 'listing' } }, { id: 'T4_LEATHER', buy: 12, unit: { u: 150, how: 'listing' } }];
+  const ch = C.chainPlan(rows, refs, S({ buyCity: 'craft', buyMode: 'instant' }), m, data, T);
+  assert.equal(ch.rows.length, 1);                            // leather has no refining recipe here
+  near(ch.save, (200 - u.n) * 20, 0.5);
+  // Enchanting: Claymore .2 = plain Claymore + 384 runes + 384 souls
+  const byId = new Map(data.items.map(i => [i.id, i]));
+  const ep = C.enchantPath(item('T4_2H_CLAYMORE@2'), byId, s, m, data, T);
+  assert.deepEqual(ep.steps.map(x => [x.id, x.count]), [['T4_RUNE', 384], ['T4_SOUL', 384]]);
+  assert.equal(ep.upCost, 384 * 30 + 384 * 80);
+  near(ep.plainCost, C.evaluate(item('T4_2H_CLAYMORE'), s, m, data, T).costN, 0.01); // crafted in its bonus city, with returns
+  near(ep.total, ep.plainCost + ep.upCost, 0.01);
+});
+
+test('trading between cities', () => {
+  const m = { prices: { T4_PLANKS: {
+    Lymhurst: { s: 100, sd: at, b: 0, bd: 0 }, Martlock: { s: 160, sd: at, b: 0, bd: 0 }, Caerleon: { s: 300, sd: at, b: 0, bd: 0 }
+  } }, hist: { T4_PLANKS: { Martlock: { avg: 155, n: 40 }, Caerleon: { avg: 290, n: 10 } } } };
+  const s = S({ buyMode: 'instant', sellBasis: 'listing', premium: true });
+  const net = p => p * (1 - 0.04 - 0.025);
+  let t = C.bestTrade('T4_PLANKS', s, m, data, { kg: 3200, budget: 1e6, days: 0 }, T);
+  assert.equal(t.buy.city, 'Lymhurst'); assert.equal(t.sell.city, 'Caerleon');
+  near(t.profit, net(300) - 100);
+  t = C.bestTrade('T4_PLANKS', s, m, data, { kg: 3200, budget: 1e6, days: 0, skip: C.CAERLEON }, T);
+  assert.equal(t.sell.city, 'Martlock');
+  assert.equal(t.units, Math.floor(3200 / C.weightOf(data, 'T4_PLANKS')));
+  assert.equal(t.limit, 'weight');
+  t = C.bestTrade('T4_PLANKS', s, m, data, { kg: 3200, budget: 1e6, days: 2, skip: C.CAERLEON }, T);
+  assert.equal(t.units, 80); assert.equal(t.limit, 'sales');      // 40 a day x 2 days
+  t = C.bestTrade('T4_PLANKS', s, m, data, { kg: 3200, budget: 1000, days: 0, skip: C.CAERLEON }, T);
+  assert.equal(t.units, 10); assert.equal(t.limit, 'budget');
+  // With a sales limit, a city with no sales data counts as selling none, so a city with data wins
+  const m2 = { prices: m.prices, hist: { T4_PLANKS: { Martlock: { avg: 155, n: 40 } } } };
+  m2.prices.T4_PLANKS.Thetford = { s: 400, sd: at, b: 0, bd: 0 };   // pays more, but no sales data
+  t = C.bestTrade('T4_PLANKS', s, m2, data, { kg: 3200, budget: 1e6, days: 2, skip: C.CAERLEON }, T);
+  assert.equal(t.sell.city, 'Martlock'); assert.equal(t.units, 80);
+  // cheapest place to buy can skip cities
+  assert.equal(C.resourceUnit(m2, 'T4_PLANKS', 'cheapest', S({ buyMode: 'instant' }), T).city, 'Lymhurst');
+  assert.notEqual(C.resourceUnit(m2, 'T4_PLANKS', 'cheapest', S({ buyMode: 'instant', skipBuy: ['Lymhurst'] }), T).city, 'Lymhurst');
+});
+
+test('laborers', () => {
+  const j = data.journals.T4_JOURNAL_ORE;
+  assert.equal(j.n, 48);
+  near(j.loot.reduce((a, x) => a + x[1], 0), 1, 0.001);
+  const m = { prices: Object.fromEntries(j.loot.map(([id]) => [id, { Martlock: { s: 100, sd: at, b: 0, bd: 0 } }])), hist: {} };
+  const v = C.laborerValue(j, S({ sellBasis: 'listing', premium: true }), m, 'Martlock', 1.5, T);
+  near(v.items, 72);
+  near(v.value, 72 * 100 * (1 - 0.065), 0.5);
+  const merc = C.laborerValue(data.journals.T4_JOURNAL_MERCENARY, S(), { prices: {}, hist: {} }, 'Martlock', 1, T);
+  assert.equal(merc.value, data.journals.T4_JOURNAL_MERCENARY.loot[0][2] * data.journals.T4_JOURNAL_MERCENARY.n);
+});

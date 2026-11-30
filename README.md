@@ -2,6 +2,8 @@
 
 **▶ Open the site: [poseidondream.github.io/Albion-crafter](https://poseidondream.github.io/Albion-crafter/)**
 · [Refining planner](https://poseidondream.github.io/Albion-crafter/refining.html)
+· [Trade between cities](https://poseidondream.github.io/Albion-crafter/trade.html)
+· [Laborers](https://poseidondream.github.io/Albion-crafter/laborers.html)
 
 A crafting profit calculator for Albion Online that covers everything you can craft or refine:
 weapons, armor, off-hands, bags, capes, tools, gatherer gear, potions, food, cooking ingredients,
@@ -22,13 +24,20 @@ The crafting page has two halves.
 *Cities to buy in, besides where you craft*: none, 1, 2 or anywhere. Every item is ranked by profit for the number of
 crafts you set, with its route (for example *Thetford → Martlock → Lymhurst*), whether it pays with or only with focus,
 and how many sell a day. Each item is crafted in its bonus city unless you pick another under *More settings*.
+Batches that would take more than 3 days to sell at the current pace are marked *slow*. Click ☆ to add an item to
+**★ Favorites** (in the category list) for a quick daily check, and **Download CSV** saves the list as a spreadsheet.
 
 **Right: the item you clicked.**
 
 - **Every tier and enchantment** of that item with its profit per craft, so you can see which version pays best.
 - **Your trip** as numbered stops: what to buy (or which buy orders to place) in each city, where to craft, where to sell,
-  empty and full journals, what you spend and get, and how much buying on the way earns compared with buying everything
-  in the craft city. Below it, the same trip with fewer or more stops.
+  empty and full journals, what you spend and get, how many days the batch takes to sell, and how much buying on the
+  way earns compared with buying everything in the craft city. Orders show the price to post at: 1 silver above the
+  top buy order, 1 below the cheapest listing. Below it, the same trip with fewer or more stops.
+- **Make the materials yourself**: for each refined material (bars, planks, cloth, leather, blocks), what it costs to
+  refine it yourself in its bonus city, with and without focus, against buying it, and the profit of the whole chain.
+- **Enchant it yourself**: for .1 to .3, crafting the plain item and upgrading it with runes, souls and relics (the
+  exact counts from the game files) against crafting it with enchanted materials, and which is cheaper.
 - **Buy everything in one city**: what all the materials cost if you buy them in a single market, for every city,
   with the profit that gives and which cities are missing a material. Click a city to plan the trip with it.
 - **Carry it: which mount**: how much the materials weigh and the cheapest mount that carries them in one trip, plus
@@ -42,8 +51,14 @@ and how many sell a day. Each item is crafted in its bonus city unless you pick 
   to buy or sell there; the trip and profit update.
   *What do these prices mean?* under the table explains each term. Type a price in *your own price* for materials you
   gathered yourself.
+- **Quality**: what the item sells for at each quality and the average over the chance of crafting it (Normal 68.9%,
+  Good 25%, Outstanding 5%, Excellent 1%, Masterpiece 0.1%, from the game files), so better rolls are counted.
+- **Price trend**: the last 30 days of average price and sales in each city, and the last week against the month.
 - **Your levels**: mastery and specialization levels for focus cost, or the focus cost the game shows, to match it exactly.
   **Quick fill** sets a whole mastery (or every mastery in a group, such as all Weapons) to one level in one click.
+
+**Türkçe / English**: the TR button at the top right switches the site to Turkish, item names included (the game's own
+Turkish names); EN switches back.
 
 **Light / dark**: the site is dark by default; the ☀ Light / ☾ Dark button at the top right switches it. The choice is
 saved in your browser and every page and open tab follows it.
@@ -103,7 +118,24 @@ Opening it asks first, then fills those masteries in for that character in your 
 - **Buy everything in one city** and **Carry it: which mount**, as on the crafting page; clicking a city sets
   *Buy in* to that city only.
 - How many of each material and product sold per day in every city.
+- **Best use of your focus**: ranks refines (or refines and crafts together, for items whose prices the crafting page
+  has loaded) by silver per focus point, and with Premium shows when your focus is full again (10,000 a day, up to 30,000).
 - Defaults follow the usual refining routine: buy with buy orders, station fee 400 per 100 nutrition.
+
+## Trade between cities
+
+`trade.html` (**Trade** at the top) finds what to buy in one city and sell in another: refined or raw resources or any
+crafted category, by tier and enchantment. For each item it picks the best pair of cities and shows the profit each,
+the margin, how many sell a day in the destination, and how many you can take on one trip: as many as your mount
+carries, your silver buys and the destination sells in the days you set, whichever is fewest. **Avoid Caerleon**
+leaves Caerleon and the Black Market out of buying and selling.
+
+## Laborers
+
+`laborers.html` (**Laborers** at the top) compares, for every journal and tier, giving the full journal to a laborer
+with selling it. A laborer brings back the journal's item count from the game files × their happiness (50% to 150%),
+each item drawn with its chance from the journal's loot list (mercenaries bring silver); the page values that loot at
+market prices after tax and shows which pays more, and what each choice makes over the empty journal's price.
 
 ## Laborer journals
 
@@ -124,6 +156,10 @@ share of a journal × (full journal price after tax − empty journal price) to 
 | Market tax | 4% with Premium, 8% without; placing an order adds 2.5% |
 | Mount carry weight | load value on the mount's half-mounted buff × mount weight × 1.6537, from the game files (matches the in-game 3,200 kg for the Elder's Transport Ox and 22,521 kg for the Transport Mammoth) |
 | Load | item weight from the game files × how many you buy |
+| Quality | average sale = Σ chance × price of that quality (a quality with no listing counts at the one below) |
+| Enchanting | plain item's cost + runes (.1) + souls (.2) + relics (.3), counts from the game's upgrade requirements |
+| Laborer | journal's item count × happiness × Σ chance × sale price after tax |
+| Trade per trip | units = fewest of carry weight ÷ item weight, silver ÷ buy price, sold per day × days; profit = units × (sale after tax − buy) |
 | Profit per craft | items × price after tax − resources used after returns − station fee |
 
 Artifacts, hearts, Avalonian energy, capes, crests, rare potion ingredients and farm animals are never returned,
@@ -161,8 +197,12 @@ js/levels.js          quick fill for Destiny Board levels, levels links
 js/haul.js            buy everything in one city, mount picker
 js/calcpad.js         the calculator on the right
 js/theme.js           the light / dark switch
+js/i18n.js            English / Turkish
+trade.html, js/trade.js        trade between cities
+laborers.html, js/laborers.js  laborers and journals
 js/profile-page.js    your levels page
-data/items.json       recipes, names, weights, mounts and city bonuses, generated
+data/items.json       recipes, names, weights, mounts, enchant upgrades, journal loot and city bonuses, generated
+data/names-tr.json    Turkish item names, generated
 tools/build-data.mjs  rebuilds data/items.json from the game's data files
 tools/test-calc.mjs   tests for the math
 ```

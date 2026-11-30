@@ -1,9 +1,10 @@
 // Crafting page: rank crafts for the trip you're willing to make (left), work out one item in detail (right).
-import * as C from './calc.js?v=6'; // ?v: a cached older copy can't be mixed in
+import * as C from './calc.js?v=9'; // ?v: a cached older copy can't be mixed in
 import * as M from './market.js';
 import * as P from './profile.js';
 import * as L from './levels.js';
-import * as H from './haul.js?v=6';
+import * as H from './haul.js?v=9';
+import * as I from './i18n.js';
 
 /* ---------- helpers ---------- */
 const $ = id => document.getElementById(id);
@@ -35,13 +36,16 @@ const DEFAULTS = {
   server: 'europe', cat: 'all', q: '', tiers: [4, 5, 6, 7, 8], enchants: [0], extra: 1, sellWhere: 'craft', crafts: 10,
   useFocus: false, journals: true, show: 'all', sort: 'profit', sel: null,
   craftCity: 'auto', customBonus: 25, buyMode: 'instant', sellBasis: 'listing', daily: 0, stationFee: 0, focus: 10000,
-  maxAge: 48, premium: true, noCaerleon: false, levels: {}, fce: {}, overrides: {}
+  maxAge: 48, premium: true, noCaerleon: false, favs: [], levels: {}, fce: {}, overrides: {}
 };
 const PAGE = 60;
 let D = null, S = null, MK = null, loading = null;
 let ranked = [], shown = PAGE;
 const byId = new Map(), byBase = new Map(), catName = {};
-let bench = { id: null, picks: {}, sellPin: null, haulKg: null };
+let bench = { id: null, picks: {}, sellPin: null, haulKg: null, trendCity: null };
+const detail = new Map();   // 'server|id' -> { q: quality prices, series: 30-day sales } for the open item
+const refItems = new Map(); // refined material id -> its refining recipe
+const SLOW_DAYS = 3;        // a batch that takes longer than this to sell gets a warning
 let autoSel = false;
 let fillValue = 100; // last quick-fill level // true while the selection is ours, not the user's: it follows the top of the list
 
@@ -57,6 +61,7 @@ function loadSettings() {
   if (!['craft', 'best'].includes(s.sellWhere)) s.sellWhere = 'craft';
   if (!Array.isArray(s.tiers) || !s.tiers.length) s.tiers = DEFAULTS.tiers;
   if (!Array.isArray(s.enchants) || !s.enchants.length) s.enchants = DEFAULTS.enchants;
+  if (!Array.isArray(s.favs)) s.favs = [];
   return s;
 }
 const save = debounce(() => {
@@ -119,6 +124,7 @@ async function boot() {
     setStatus('Couldn’t load data/items.json. Serve the folder over http.', 'err');
     return;
   }
+  await I.localizeData(D);
   for (const it of D.items) {
     it.name = D.names[it.id.replace(/@\d$/, '')] || it.id;
     it.lc = it.name.toLowerCase();
@@ -128,8 +134,11 @@ async function boot() {
     byBase.get(it.base).push(it);
   }
   for (const g of D.groups) for (const c of g.cats) catName[c.key] = c.name;
+  for (const it of D.items) if (it.rf) refItems.set(it.id, it);
   $('dataInfo').textContent = `${D.items.length.toLocaleString('en-US')} recipes, ${D.generated}`;
   S = loadSettings();
+  const linked = /^#item=([A-Za-z0-9_@]+)$/.exec(location.hash);
+  if (linked && byId.has(linked[1])) { S.sel = linked[1]; autoSel = false; history.replaceState(null, '', location.pathname + location.search); }
   MK = M.loadMarket(S.server);
   wire();
   writeControls();
@@ -153,7 +162,7 @@ function wire() {
     MK = M.loadMarket(S.server);
     writeControls(); recompute(); fetchPrices(false);
   });
-  let cat = opt('all', 'All categories');
+  let cat = opt('all', 'All categories') + opt('fav', '★ Favorites');
   for (const g of D.groups) cat += `<optgroup label="${esc(g.name)}">${opt('g:' + g.key, 'All ' + g.name.toLowerCase())}${g.cats.map(c => opt(c.key, c.name)).join('')}</optgroup>`;
   $('cat').innerHTML = cat;
   const rests = Object.keys(D.cities).filter(c => D.cities[c].rest);
@@ -167,6 +176,7 @@ function wire() {
   $('q').addEventListener('input', debounce(e => { S.q = e.target.value; viewChanged(); }, 250));
   $('sort').addEventListener('change', e => { S.sort = e.target.value; save(); shown = PAGE; renderList(); });
   $('more').addEventListener('click', () => { shown += PAGE; renderList(); });
+  if ($('csv')) $('csv').addEventListener('click', downloadCsv); // missing in an older cached copy of the page
   const num = (id, key, min = 0) => $(id).addEventListener('input', debounce(e => { S[key] = Math.max(min, +e.target.value || min); save(); recompute(); }, 300));
   num('crafts', 'crafts', 1); num('stationFee', 'stationFee'); num('focus', 'focus'); num('customBonus', 'customBonus');
   $('maxAge').addEventListener('change', e => { S.maxAge = +e.target.value; save(); recompute(); });
@@ -174,6 +184,8 @@ function wire() {
   for (const k of ['useFocus', 'journals', 'premium', 'noCaerleon']) $(k).addEventListener('change', e => { S[k] = e.target.checked; save(); recompute(); });
 
   document.addEventListener('click', e => {
+    const star = e.target.closest('[data-fav]');
+    if (star) { toggleFav(star.dataset.fav); return; }
     const seg = e.target.closest('.seg[data-key] button[data-v]');
     if (seg && !seg.closest('#bench')) {
       const k = seg.parentElement.dataset.key, v = seg.dataset.v;
@@ -232,13 +244,23 @@ function writeControls() {
 function viewChanged() { shown = PAGE; save(); writeSegs(); recompute(); fetchSoon(); }
 
 /* ---------- items in view ---------- */
+function toggleFav(id) {
+  const set = new Set(S.favs);
+  if (set.has(id)) set.delete(id); else set.add(id);
+  S.favs = [...set];
+  save();
+  if (S.cat === 'fav') recompute(); else { renderList(); renderBench(); }
+}
+const isFav = id => S.favs.includes(id);
+
 function catSet() {
-  if (S.cat === 'all') return null;
+  if (S.cat === 'all' || S.cat === 'fav') return null;
   if (S.cat.startsWith('g:')) { const g = D.groups.find(x => x.key === S.cat.slice(2)); return new Set(g ? g.cats.map(c => c.key) : []); }
   return new Set([S.cat]);
 }
 function viewItems() {
   const cats = catSet(), q = S.q.trim().toLowerCase(), tiers = new Set(S.tiers), ench = new Set(S.enchants);
+  if (S.cat === 'fav') { const f = new Set(S.favs); return D.items.filter(it => f.has(it.id) && (!q || it.lc.includes(q) || it.id.toLowerCase().includes(q))); }
   return D.items.filter(it => (!cats || cats.has(it.c)) && tiers.has(it.t) && ench.has(it.e) && (!q || it.lc.includes(q) || it.id.toLowerCase().includes(q)));
 }
 function idsFor(items) {
@@ -252,6 +274,17 @@ function idsFor(items) {
   return { priceIds: [...price], histIds: [...hist] };
 }
 
+// Prices the open item's extra sections need: what its refined materials are made from, and the
+// runes, souls and relics to enchant it.
+function benchExtraIds(it) {
+  const ids = new Set();
+  for (const v of byBase.get(it.base) || [it]) {
+    for (const [id] of v.r) { const ref = refItems.get(id); if (ref) for (const [rid] of ref.r) ids.add(rid); }
+    if (v.up) ids.add(v.up[0]);
+  }
+  return [...ids];
+}
+
 /* ---------- prices ---------- */
 const fetchSoon = debounce(() => fetchPrices(false), 600);
 async function fetchPrices(force) {
@@ -263,6 +296,7 @@ async function fetchPrices(force) {
   const sel = byId.get(S.sel);
   if (sel) items.push(...(byBase.get(sel.base) || []));
   const { priceIds, histIds } = idsFor(items);
+  if (sel) priceIds.push(...benchExtraIds(sel));
   const server = S.server;
   renderLinks(priceIds, histIds);
   $('refresh').disabled = true;
@@ -318,24 +352,29 @@ function sortList(list) {
     return y - x;
   });
 }
-function renderList() {
+function listed() {
   let list = ranked.filter(e => e.priced);
   if (S.show === 'profit') list = list.filter(e => e.status === 'profit');
   else if (S.show === 'focus') list = list.filter(e => e.status === 'focus');
-  list = sortList(list);
+  return sortList(list);
+}
+const daysToSell = e => (ok(e.perDay) && e.perDay > 0 ? e.b.items / e.perDay : null);
+function renderList() {
+  const list = listed();
+  $('list-h').textContent = S.cat === 'fav' ? 'Your favorites' : 'Best crafts for this trip';
   const total = list.length, missing = ranked.length - ranked.filter(e => e.priced).length;
   $('listSub').textContent = `${total.toLocaleString('en-US')} items · ${fmt(S.crafts)} crafts each`;
   if (!list.length) {
-    $('list').innerHTML = `<p class="empty">${!ranked.length ? 'Nothing matches. Pick another category or more tiers.' : loading ? 'Loading prices…' : missing ? 'No prices yet for these items. Press Refresh prices.' : 'Nothing in this group. Try All.'}</p>`;
+    $('list').innerHTML = `<p class="empty">${S.cat === 'fav' && !S.favs.length ? 'No favorites yet. Click the ☆ next to an item to add it here.' : !ranked.length ? 'Nothing matches. Pick another category or more tiers.' : loading ? 'Loading prices…' : missing ? 'No prices yet for these items. Press Refresh prices.' : 'Nothing in this group. Try All.'}</p>`;
     $('more').hidden = true;
     return;
   }
   $('list').innerHTML = list.slice(0, shown).map(e => {
-    const it = e.item, st = STATUS[e.status];
+    const it = e.item, st = STATUS[e.status], days = daysToSell(e), fav = isFav(it.id);
     return `<button type="button" class="rank" data-sel="${esc(it.id)}" aria-current="${it.id === S.sel}">
       ${icon(it.id)}
-      <span class="main"><span class="name">${esc(it.name)} ${tierTag(it)} <span class="tag ${st[0]}" title="${STATUS_HELP[e.status]}">${st[1]}</span></span>
-        <span class="sub">${esc(routeText(e))}${ok(e.perDay) ? ' · ' + fmt1(e.perDay) + '/day' : ''}</span></span>
+      <span class="main"><span class="name"><span class="star${fav ? ' on' : ''}" data-fav="${esc(it.id)}" title="${fav ? 'Remove from favorites' : 'Add to favorites'}" aria-hidden="true">${fav ? '★' : '☆'}</span>${esc(it.name)} ${tierTag(it)} <span class="tag ${st[0]}" title="${STATUS_HELP[e.status]}">${st[1]}</span></span>
+        <span class="sub">${esc(routeText(e))}${ok(e.perDay) ? ' · ' + fmt1(e.perDay) + '/day' : ''}${days > SLOW_DAYS ? ` · <span class="neg" title="Your ${fmt(e.b.items)} take about ${fmt1(days)} days to sell at the current pace">slow: ~${fmt1(days)} days</span>` : ''}</span></span>
       <span class="right"><span class="p ${cls(e.b.profit)}">${fmtS(e.b.profit)}</span><span class="pp">${fmtS(perCraft(e))} / craft</span></span>
     </button>`;
   }).join('') + (missing ? `<p class="note" style="padding:8px 14px">${missing.toLocaleString('en-US')} more have missing prices.</p>` : '');
@@ -343,25 +382,163 @@ function renderList() {
   $('more').textContent = `Show more (${(total - shown).toLocaleString('en-US')} left)`;
 }
 
+/* ---------- spreadsheet export ---------- */
+function downloadCsv() {
+  const N = Math.max(1, +S.crafts || 1);
+  const rows = [['Item', 'Tier', 'Status', 'Route', 'Profit per craft', `Profit for ${N} crafts`, 'Margin %', 'Silver per focus', 'Sold per day', 'Days to sell', 'Item id']];
+  for (const e of listed()) {
+    const it = e.item, days = daysToSell(e), m = S.useFocus && e.fc ? e.marginF : e.marginN;
+    rows.push([it.name, `${it.t}.${it.e}`, STATUS[e.status][1], routeText(e), Math.round(perCraft(e)), Math.round(e.b.profit),
+      (m * 100).toFixed(1), ok(e.spf) ? e.spf.toFixed(1) : '', ok(e.perDay) ? e.perDay.toFixed(1) : '', ok(days) ? days.toFixed(1) : '', it.id]);
+  }
+  const cell = v => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+  const csv = '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `albion-crafts-${S.server}-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
 /* ---------- workbench ---------- */
 function select(id) {
   if (!byId.has(id)) return;
   autoSel = false;
-  if (bench.id !== id) bench = { id, picks: {}, sellPin: null, haulKg: null };
+  if (bench.id !== id) bench = { id, picks: {}, sellPin: null, haulKg: null, trendCity: null };
   S.sel = id; save();
   renderList(); renderBench();
   const it = byId.get(id), need = idsFor(byBase.get(it.base) || [it]);
+  need.priceIds.push(...benchExtraIds(it));
   if (need.priceIds.some(x => !MK.pAt[x])) {
     M.update(S.server, MK, need).then(() => { M.saveMarket(S.server, MK); recompute(); }).catch(() => {});
   }
 }
 const nm = id => D.names[id.replace(/@\d$/, '')] || id;
+
+/* ---------- extra sections for the open item ---------- */
+
+// Quality prices and 30 days of sales for the open item, fetched once per item and server.
+function loadDetail(it) {
+  const key = S.server + '|' + it.id;
+  if (detail.has(key)) return detail.get(key);
+  const d = { loading: true };
+  detail.set(key, d);
+  Promise.all([M.qualityPrices(S.server, it.id), M.salesSeries(S.server, it.id, 30)])
+    .then(([q, series]) => { d.q = q; d.series = series; })
+    .catch(() => { d.err = true; })
+    .finally(() => { d.loading = false; if (S.sel === it.id) renderBench(); });
+  return d;
+}
+
+// Refined materials you could refine yourself instead of buying.
+function chainSection(it, e, b) {
+  const rs = { ...calcS(), craftCity: 'auto', buyCity: 'craft', sellCity: 'craft', journals: false };
+  const ch = C.chainPlan(b.rows, refItems, rs, MK, D);
+  if (!ch.rows.length) return '';
+  const rows = ch.rows.map(r => {
+    const u = r.refine, recipe = r.ref.r.map(([id, q]) => `${q} × ${esc(nm(id))}`).join(' + ');
+    return `<tr><td><b>${esc(nm(r.id))}</b><small class="muted">${recipe}</small></td><td>${fmt(r.buy)}</td><td>${fmt1(r.unit)}</td>
+      <td>${u ? `${fmt1(u.n)}<small class="muted">in ${esc(u.city)}</small>` : '<span class="muted">no price</span>'}</td>
+      <td>${u && u.f != null ? `${fmt1(u.f)}<small class="muted">${fmt1(u.fpu)} focus each</small>` : '—'}</td>
+      <td class="${cls(u ? Math.max(r.saveN, r.saveF) : null)}">${u ? fmtS(Math.max(r.saveN, r.saveF)) : '—'}</td></tr>`;
+  }).join('');
+  const total = e.priced ? b.profit + ch.save : null, totalF = e.priced ? b.profit + ch.saveF : null;
+  return `<section class="sec">
+    <div class="sec-head"><h3>Make the materials yourself</h3><span class="note">Refine them from raw resources in their bonus city instead of buying them.</span></div>
+    <div class="scroll"><table class="chain"><thead><tr><th>Material</th><th>You need</th><th>Buy at</th><th>Refine, no focus</th><th>Refine with focus</th><th>Saves</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="note">${ch.save > 0.5 ? `Refining them yourself adds <b class="pos">${fmtS(ch.save)}</b> without focus${ch.saveF > ch.save + 0.5 ? `, or <b class="pos">${fmtS(ch.saveF)}</b> using ${fmt(ch.focus)} focus` : ''}. Whole chain: <b class="${cls(total)}">${fmtS(total)}</b>${ch.saveF > ch.save + 0.5 ? ` (${fmtS(totalF)} with focus)` : ''}.` : 'Buying the refined materials is cheaper than refining them at these prices.'}</p>
+  </section>`;
+}
+
+// Craft the plain item and enchant it up, against crafting each enchantment directly.
+function enchantSection(it) {
+  const baseId = it.id.replace(/@\d$/, ''), first = byId.get(baseId + '@1');
+  if (!first || !first.up) return '';
+  const sp = calcS(), rows = [];
+  for (let k = 1; k <= 4; k++) {
+    const v = byId.get(`${baseId}@${k}`);
+    if (!v || !v.up) break;
+    const ep = C.enchantPath(v, byId, sp, MK, D), ev = C.evaluate(v, sp, MK, D);
+    const net = ev.sale ? ev.sale.net : null;
+    const bestCost = [ep && ep.total, ep && ep.direct].filter(ok).reduce((a, x) => Math.min(a, x), Infinity);
+    const cheaper = ep && ok(ep.total) && ok(ep.direct) ? (ep.total < ep.direct ? 'Enchant' : 'Craft') : ok(ep && ep.total) ? 'Enchant' : ok(ep && ep.direct) ? 'Craft' : null;
+    const mats = ep ? ep.steps.map(x => `${fmt(x.count)} × ${esc(nm(x.id))}${x.unit ? ` @ ${fmt(x.unit.u)}` : ' (no price)'}`).join(' + ') : '';
+    rows.push(`<tr class="${v.id === it.id ? 'cur' : ''}"><td><b>.${k}</b><small class="muted">${mats}</small></td>
+      <td>${ok(ep && ep.direct) ? fmt(ep.direct) : '—'}</td><td>${ok(ep && ep.total) ? fmt(ep.total) : '—'}</td>
+      <td>${cheaper ? `<b>${cheaper === 'Enchant' ? 'Enchant .0' : 'Craft .' + k}</b>` : '—'}</td>
+      <td>${ok(net) ? fmt(net) : '—'}</td><td class="${cls(ok(net) && Number.isFinite(bestCost) ? net - bestCost : null)}">${ok(net) && Number.isFinite(bestCost) ? fmtS(net - bestCost) : '—'}</td></tr>`);
+  }
+  return `<section class="sec">
+    <div class="sec-head"><h3>Enchant it yourself</h3><span class="note">Craft the plain .0 item and use runes (.1), souls (.2) and relics (.3), instead of crafting with enchanted materials. Per item.</span></div>
+    <div class="scroll"><table class="chain"><thead><tr><th>Enchantment</th><th>Craft directly</th><th>Craft .0 + enchant</th><th>Cheaper</th><th>Sells for, after tax</th><th>Profit</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
+  </section>`;
+}
+
+// Average sale counting the chance of crafting a better quality.
+function qualitySection(it, e, b, sellCity, d) {
+  let body;
+  if (!d || d.loading) body = '<p class="note">Loading prices for each quality…</p>';
+  else if (d.err) body = '<p class="note">Couldn’t load prices for each quality.</p>';
+  else {
+    const city = C.SELL_MARKETS.includes(sellCity) ? sellCity : 'Caerleon';
+    const row = d.q[city] || [], key = S.sellBasis === 'buyorder' || city === 'Black Market' ? 'b' : 's';
+    const prices = C.QUALITY.map((_, i) => (row[i] && row[i][key] > 0 ? row[i][key] : null));
+    const qv = C.qualityValue(prices);
+    const netF = e.sale ? e.sale.net / e.sale.p : 1 - C.tax(e.ss);
+    const cells = C.QUALITY.map((c, i) => `<tr><td>${C.QUALITY_NAMES[i]}</td><td>${(c * 100).toFixed(c < 0.01 ? 1 : 0)}%</td><td>${prices[i] ? fmt(prices[i]) : qv && qv.used[i] ? `<span class="muted">${fmt(qv.used[i])}*</span>` : '—'}</td></tr>`).join('');
+    body = `<div class="split2"><div class="scroll"><table><thead><tr><th>Quality</th><th>Chance</th><th>${key === 'b' ? 'Sell now' : 'Sell order'} in ${esc(city)}</th></tr></thead><tbody>${cells}</tbody></table></div>
+      <p class="note">${qv ? `Counting the chance of a better quality, one sells for about <b>${fmt(qv.ev)}</b> on average instead of ${fmt(qv.used[0])} (${qv.gain >= 0 ? '+' : ''}${pct(qv.gain)}). For your ${fmt(b.items)} that is about <b class="${cls(b.items * (qv.ev - qv.used[0]))}">${fmtS(b.items * (qv.ev - qv.used[0]) * netF)}</b> more after tax.` : `No Normal-quality price in ${esc(city)} yet.`}
+      Chances are the game's base ones; your specialization and focus raise them a little. * no listing for that quality, so it counts at the price of the quality below.</p></div>`;
+  }
+  return `<section class="sec"><div class="sec-head"><h3>Quality</h3><span class="note">Crafted items sometimes come out better than Normal and sell for more.</span></div>${body}</section>`;
+}
+
+// 30 days of average price (line) and sold per day (bars) in one city.
+function trendChart(pts) {
+  const W = 640, H = 170, top = 12, priceH = 96, volTop = 120, volH = 38;
+  const prices = pts.map(p => p.avg).filter(v => v > 0), maxN = Math.max(1, ...pts.map(p => p.n));
+  if (!prices.length) return '<p class="note">No sales in this city in the last 30 days.</p>';
+  const lo = Math.min(...prices), hi = Math.max(...prices), span = hi - lo || hi * 0.1 || 1;
+  const L = 64, t0 = pts[0].t, t1 = pts[pts.length - 1].t || t0 + 1, x = t => L + (W - L - 10) * ((t - t0) / Math.max(1, t1 - t0));
+  const y = v => top + priceH - (v - lo) / span * priceH;
+  const bw = Math.max(2, (W - L - 10) / Math.max(1, pts.length) - 2);
+  const bars = pts.map(p => `<rect x="${(x(p.t) - bw / 2).toFixed(1)}" y="${(volTop + volH - p.n / maxN * volH).toFixed(1)}" width="${bw.toFixed(1)}" height="${(p.n / maxN * volH).toFixed(1)}" class="tv"><title>${new Date(p.t).toISOString().slice(5, 10)}: ${fmt(p.n)} sold</title></rect>`).join('');
+  const line = pts.filter(p => p.avg > 0).map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(p.avg).toFixed(1)}`).join('');
+  const dots = pts.filter(p => p.avg > 0).map(p => `<circle cx="${x(p.t).toFixed(1)}" cy="${y(p.avg).toFixed(1)}" r="2.6" class="tp"><title>${new Date(p.t).toISOString().slice(5, 10)}: ${fmt(p.avg)}</title></circle>`).join('');
+  const d = t => new Date(t).toISOString().slice(5, 10);
+  return `<svg class="trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="Average price and sales over 30 days">
+    <text x="0" y="${top + 4}" class="tl">${fmt(hi)}</text><text x="0" y="${top + priceH}" class="tl">${fmt(lo)}</text>
+    <line x1="${L}" x2="${W - 10}" y1="${top + priceH}" y2="${top + priceH}" class="tg"/>
+    ${bars}<path d="${line}" class="tline"/>${dots}
+    <text x="${L}" y="${H - 2}" class="tl">${d(t0)}</text><text x="${W - 10}" y="${H - 2}" class="tl" text-anchor="end">${d(t1)}</text>
+    <text x="0" y="${volTop + volH}" class="tl">sold</text></svg>`;
+}
+function trendSection(sellCity, d) {
+  let body;
+  if (!d || d.loading) body = '<p class="note">Loading 30 days of sales…</p>';
+  else if (d.err) body = '<p class="note">Couldn’t load the sales history.</p>';
+  else {
+    const cities = C.SELL_MARKETS.filter(c => (d.series[c] || []).some(p => p.n > 0));
+    if (!cities.length) body = '<p class="note">No sales recorded in the last 30 days.</p>';
+    else {
+      const city = cities.includes(bench.trendCity) ? bench.trendCity : cities.includes(sellCity) ? sellCity : cities[0];
+      const pts = d.series[city], cut = Date.now() - 7 * 864e5;
+      const avg = list => { const n = list.reduce((a, p) => a + p.n, 0); return n ? list.reduce((a, p) => a + p.avg * p.n, 0) / n : null; };
+      const a7 = avg(pts.filter(p => p.t >= cut)), a30 = avg(pts), perDay = pts.reduce((a, p) => a + p.n, 0) / 30;
+      const ch = ok(a7) && ok(a30) && a30 ? a7 / a30 - 1 : null;
+      body = `<div class="chips">${cities.map(c => `<button type="button" class="chip" data-trend="${esc(c)}" aria-pressed="${c === city}">${esc(c)}</button>`).join('')}</div>
+        ${trendChart(pts)}
+        <p class="note">Last 7 days: ${ok(a7) ? fmt(a7) : '—'} on average${ok(ch) ? `, <b class="${ch >= 0 ? 'pos' : 'neg'}">${ch >= 0 ? '+' : ''}${pct(ch)}</b> against the 30-day ${fmt(a30)}` : ''}. About ${fmt1(perDay)} sold a day over 30 days.</p>`;
+    }
+  }
+  return `<section class="sec"><div class="sec-head"><h3>Price trend</h3><span class="note">Average price (line) and how many sold (bars) each day, last 30 days.</span></div>${body}</section>`;
+}
 const journalName = id => nm(id + '_EMPTY').replace(/ \(Empty\)$/, '');
 
 function renderBench() {
   const it = byId.get(S.sel);
   if (!it) { $('bench').innerHTML = '<p class="empty">Pick an item on the left.</p>'; return; }
-  if (bench.id !== it.id) bench = { id: it.id, picks: {}, sellPin: null, haulKg: null };
+  if (bench.id !== it.id) bench = { id: it.id, picks: {}, sellPin: null, haulKg: null, trendCity: null };
   const e = trip(it, +S.extra, bench.picks, bench.sellPin), b = e.b, s = e.ss;
   const N = Math.max(1, +S.crafts || 1);
   const craftAt = e.craftCity === 'custom' ? 'your hideout' : e.craftCity, home = homeOf(e);
@@ -394,7 +571,8 @@ function renderBench() {
     if (!u) { add('No price yet', `${fmt(r.buy)} × ${nm(r.id)}`, null, 'buy'); continue; }
     if (u.how === 'free') continue;
     const how = u.how === 'manual' ? 'Use your own' : u.how === 'order' ? 'Buy order' : 'Buy now';
-    const at = u.how === 'manual' ? '' : ` at ${fmt(u.how === 'order' ? u.u / 1.025 : u.u)}`;
+    const top = u.how === 'order' ? Math.round(u.u / 1.025) : u.u;
+    const at = u.how === 'manual' ? '' : ` at ${fmt(top)}${u.how === 'order' ? ` (top bid; post at ${fmt(top + 1)})` : ''}`;
     add(u.how === 'manual' ? 'Your own stock' : u.city, `${how}: ${fmt(r.buy)} × ${nm(r.id)}${at}`, r.total, 'buy');
   }
   const jCount = Math.floor(b.journalCount + 1e-9);
@@ -402,7 +580,7 @@ function renderBench() {
   if (jOn && jCount > 0) add(home, `Buy ${jCount} empty ${journalName(j.id)}${jCount > 1 ? 's' : ''}`, jCount * j.empty.u, 'buy');
   add(craftKey, `Craft ${fmt(N)} × ${it.name}${b.Nf ? ` (${fmt(b.Nf)} with focus)` : ''}`, null, 'craft');
   const sellHow = !e.sale ? 'Sell' : e.sale.basis === 'buyorder' ? 'Sell now' : e.sale.basis === 'listing' ? 'Sell order' : 'Sell';
-  add(sellCity, `${sellHow}: ${fmt(b.items)}${e.sale ? ' at ' + fmt(e.sale.p) : ''}`, e.sale ? b.revenue : null, 'sell');
+  add(sellCity, `${sellHow}: ${fmt(b.items)}${e.sale ? ' at ' + fmt(e.sale.p) : ''}${e.sale && e.sale.basis === 'listing' && e.sale.p > 1 ? ` (cheapest listing; list at ${fmt(e.sale.p - 1)})` : ''}`, e.sale ? b.revenue : null, 'sell');
   if (jOn && jCount > 0) add(sellCity === 'Black Market' ? home : sellCity, `Sell ${jCount} full journal${jCount > 1 ? 's' : ''}`, jCount * j.full.net, 'sell');
   const order = (c) => (c === 'Your own stock' ? 0 : c === 'No price yet' ? 1 : c === craftKey ? 3 : groups.get(c).every(l => l.kind === 'sell') ? 4 : 2);
   const stops = [...groups.keys()].sort((a, c) => order(a) - order(c)).map((c, i) => {
@@ -412,6 +590,8 @@ function renderBench() {
       ${lines.map(l => `<div class="ln"><span>${esc(l.text)}</span><span class="${l.kind === 'sell' ? 'pos' : 'muted'}">${l.silver != null ? fmt(l.silver) : l.kind === 'buy' ? '<span class="neg">no price</span>' : ''}</span></div>`).join('')}</li>`;
   }).join('');
 
+  const days = ok(e.perDay) && e.perDay > 0 ? b.items / e.perDay : null;
+  const det = loadDetail(it);
   const spend = b.cost + (jOn ? jCount * j.empty.u : 0);
   const get = b.revenue + (jOn ? jCount * j.full.net : 0);
   const anyPick = Object.keys(bench.picks).length > 0 || !!bench.sellPin;
@@ -496,7 +676,7 @@ function renderBench() {
   $('bench').innerHTML = `
     <div class="bench-head">
       <div style="display:flex;gap:12px;align-items:center;min-width:0">${icon(it.id, 'lg')}
-        <div style="display:grid;gap:2px;min-width:0"><h2>${esc(it.name)} ${tierTag(it)}</h2>
+        <div style="display:grid;gap:2px;min-width:0"><h2><button type="button" class="star-btn${isFav(it.id) ? ' on' : ''}" data-fav="${esc(it.id)}" aria-pressed="${isFav(it.id)}" title="${isFav(it.id) ? 'Remove from favorites' : 'Add to favorites'}">${isFav(it.id) ? '★' : '☆'}</button> ${esc(it.name)} ${tierTag(it)}</h2>
           <span class="muted">${esc(catName[it.c] || '')} · craft in ${esc(craftAt)} (+${bonus}%) · return ${pct(e.rN)}${e.fc ? `, with focus ${pct(e.rF)} · ${fmt(e.fc)} focus per craft` : ''}</span></div></div>
       <span class="tag ${st[0]}" style="font-size:13px;padding:3px 10px">${st[1]}</span>
     </div>
@@ -516,11 +696,15 @@ function renderBench() {
         ${j ? `<div class="tot"><span>Journals</span><b class="${jOn ? cls(b.journals) : 'muted'}">${jOn ? fmtS(b.journals) : j.value == null ? 'no price' : 'off'}</b></div>` : ''}
         <div class="tot"><span>Profit</span><b class="${cls(e.priced ? b.profit : null)}">${e.priced ? fmtS(b.profit) : '—'}</b></div>
         <div class="tot"><span>Focus used</span><b>${b.focusUsed ? fmt(b.focusUsed) : 'none'}</b>${S.useFocus && e.fc && !b.Nf ? `<span>one craft needs ${fmt(e.fc)}, you have ${fmt(S.focus)}</span>` : ''}</div>
+        <div class="tot"><span>Days to sell</span><b class="${days > SLOW_DAYS ? 'neg' : ''}">${ok(days) ? fmt1(days) : '—'}</b><span>${ok(e.perDay) ? `${fmt1(e.perDay)} sell a day in ${esc(sellCity)}` : 'no sales data'}</span></div>
       </div>
       ${e.priced && gain > 0.5 ? `<p class="callout">Buying on the way earns <b>${fmtS(gain)}</b> more than buying everything in ${esc(home)}.</p>` : ''}
       ${j ? `<p class="note">Each craft fills ${fmt1(j.share * 100)}% of ${/^[AEIOU]/.test(journalName(j.id)) ? 'an' : 'a'} ${esc(journalName(j.id))} (${fmt1(j.perJournal)} crafts per journal)${j.empty && j.full ? `: empty ${fmt(j.empty.u)}, full sells for ${fmt(j.full.p)}` : ''}.</p>` : ''}
       <div>${cmp}</div>
     </section>
+
+    ${chainSection(it, e, b)}
+    ${enchantSection(it)}
 
     <section class="sec">
       <div class="sec-head"><h3>Buy everything in one city</h3><span class="note">All materials for ${fmt(N)} crafts from one market, then carry them to ${esc(craftAt)}. Click a city to plan with it.</span></div>
@@ -549,10 +733,14 @@ function renderBench() {
           <dt>Sold for</dt><dd>What it actually sold for on average over the last 7 days.</dd>
           <dt>Sold / day</dt><dd>How many sold a day in that city, on average over the last 7 days. Selling more than this takes longer; for materials it shows where they're traded most.</dd>
           <dt>✓</dt><dd>The kind of price the calculator is using. Switch it with the buttons above the table.</dd>
+          <dt>Posting orders</dt><dd>Your trip suggests 1 silver above the top buy order and 1 below the cheapest listing, so yours is first in line.</dd>
         </dl>
       </details>
       <p class="note">${hist && hist.avg ? `About ${fmt1(hist.n)} sell a day in ${esc(sellCity)}. ` : ''}${e.fee ? `Station fee ${fmt(e.fee)} per craft. ` : ''}Tax ${S.premium ? '4% with Premium' : '8% without Premium'}.</p>
     </section>
+
+    ${qualitySection(it, e, b, sellCity, det)}
+    ${trendSection(sellCity, det)}
 
     ${it.f && !line.noLevels ? `<details class="sec levels"${levelsOpen ? ' open' : ''}>
       <summary style="cursor:pointer;min-height:40px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3>Your levels: ${esc(line.name)}</h3><span class="note">${fmt(e.fc)} focus per craft, base ${fmt(it.f)}</span></summary>
@@ -591,6 +779,8 @@ function onBenchClick(ev) {
   const one = t.closest('[data-onecity]');
   if (one) { const it = byId.get(S.sel); bench.picks = Object.fromEntries(it.r.map(([id]) => [id, one.dataset.onecity])); renderBench(); return; }
   if (t.closest('[data-haulreset]')) { bench.haulKg = null; renderBench(); return; }
+  const tr = t.closest('[data-trend]');
+  if (tr) { bench.trendCity = tr.dataset.trend; renderBench(); return; }
   const ex = t.closest('[data-extra]');
   if (ex) { S.extra = +ex.dataset.extra; bench.picks = {}; save(); writeSegs(); recompute(); return; }
   const fill = t.closest('[data-fill]');

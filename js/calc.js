@@ -13,6 +13,7 @@
 //   journals   true to add laborer journal profit (crafting gear fills Blacksmith, Fletcher, Imbuer, Tinker journals)
 //   buyPlan    { resourceId: city } to buy given resources in given cities (see routePlan)
 //   skipSell   markets never picked as the best place to sell (e.g. CAERLEON: Caerleon and its Black Market)
+//   skipBuy    markets never picked as the cheapest place to buy
 // Market object `m`: { prices: { id: { city: { s, sd, b, bd } } }, hist: { id: { city: { avg, n } } } }
 //   s = lowest sell listing, b = highest buy order, sd/bd = when seen (ms), avg/n = 7-day average and sold per day.
 
@@ -130,6 +131,7 @@ export function resourceUnit(m, id, buyCity, s, now = Date.now()) {
   if (buyCity === 'cheapest') {
     let best = null;
     for (const c of MARKETS) {
+      if ((s.skipBuy || []).includes(c)) continue;
       const x = unitIn(m, id, c, s, now);
       if (x && (!best || x.u < best.u)) best = x;
     }
@@ -338,4 +340,127 @@ export function mountOptions(data, m, s, kg, now = Date.now()) {
   const value = priced.slice().sort((a, b) => a.perKg - b.perKg)[0] || null;
   list.sort((a, b) => (a.perKg == null) - (b.perKg == null) || a.perKg - b.perKg || a.kg - b.kg);
   return { list, fits, value };
+}
+
+/* ---------- item quality ---------- */
+
+// Chance of each quality when crafting (Normal, Good, Outstanding, Excellent, Masterpiece), from the
+// game's CraftingQualityChances. Specialization and focus raise them a little; that isn't counted.
+export const QUALITY = [0.689, 0.25, 0.05, 0.01, 0.001];
+export const QUALITY_NAMES = ['Normal', 'Good', 'Outstanding', 'Excellent', 'Masterpiece'];
+
+// Average sale price over the quality chances. `prices` has one price per quality (null when none
+// is listed); a missing quality sells for the best price of a lower one.
+export function qualityValue(prices) {
+  let last = null, ev = 0;
+  const used = prices.map(p => (p > 0 ? (last = p) : last));
+  if (!(used[0] > 0)) return null;
+  QUALITY.forEach((c, i) => { ev += c * used[i]; });
+  return { ev, used, gain: ev / used[0] - 1 };
+}
+
+/* ---------- making the materials yourself ---------- */
+
+// Cost of one unit of a refined material if you refine it yourself (its refining recipe `ref`),
+// without and with focus, and the focus one unit takes.
+export function refineUnit(ref, s, m, data, now = Date.now()) {
+  const e = evaluate(ref, s, m, data, now);
+  if (e.missing.length) return null;
+  return { city: e.craftCity, n: e.costN / e.outN, f: e.fc ? e.costF / e.outF : null, fpu: e.fc ? e.fc / e.outF : null, e };
+}
+
+// For a batch: which materials are cheaper to refine yourself than to buy, and what that saves.
+// `refs` maps a material id to its refining recipe; `rs` are the settings to refine with.
+export function chainPlan(rows, refs, rs, m, data, now = Date.now()) {
+  const out = [];
+  let save = 0, saveF = 0, focus = 0;
+  for (const r of rows) {
+    const ref = refs.get(r.id);
+    if (!ref || !r.unit || r.unit.how === 'manual') continue;
+    const u = refineUnit(ref, rs, m, data, now);
+    if (!u) { out.push({ id: r.id, buy: r.buy, unit: r.unit.u, ref, missing: true }); continue; }
+    const s1 = Math.max(0, r.unit.u - u.n) * r.buy, s2 = u.f != null ? Math.max(0, r.unit.u - u.f) * r.buy : 0;
+    save += s1; saveF += Math.max(s1, s2);
+    if (s2 > s1) focus += u.fpu * r.buy;
+    out.push({ id: r.id, buy: r.buy, unit: r.unit.u, ref, refine: u, saveN: s1, saveF: s2 });
+  }
+  return { rows: out, save, saveF, focus };
+}
+
+/* ---------- enchanting it yourself ---------- */
+
+// Crafting the plain item and enchanting it up with runes, souls and relics, against crafting the
+// enchanted item directly. `byId` maps ids to items. Costs are per item.
+export function enchantPath(item, byId, s, m, data, now = Date.now()) {
+  if (!item.e) return null;
+  const baseId = item.id.replace(/@\d$/, '');
+  const plain = byId.get(baseId);
+  if (!plain) return null;
+  const e0 = evaluate(plain, s, m, data, now), eX = evaluate(item, s, m, data, now);
+  const steps = [];
+  for (let k = 1; k <= item.e; k++) {
+    const v = byId.get(`${baseId}@${k}`);
+    if (!v || !v.up) return null;
+    const [id, count] = v.up;
+    const unit = resourceUnit(m, id, eX.buyCity, s, now);
+    steps.push({ k, id, count, unit, cost: unit ? unit.u * count : null });
+  }
+  const plainCost = e0.missing.length ? null : e0.costN / e0.outN;
+  const upCost = steps.some(x => x.cost == null) ? null : steps.reduce((a, x) => a + x.cost, 0);
+  return { plain, plainCost, steps, upCost, total: plainCost != null && upCost != null ? plainCost + upCost : null,
+    direct: eX.missing.length ? null : eX.costN / eX.outN };
+}
+
+/* ---------- trading between cities ---------- */
+
+// Best way to buy an item in one market and sell it in another. opts: { skip: [cities], kg: carry
+// capacity, budget: silver, days: cap units at what sells in this many days (0 = no cap) }.
+// Returns null when no pair makes money, else { buy, sell, profit (per unit), margin, units, limit, trip, perDay }.
+export function bestTrade(id, s, m, data, opts = {}, now = Date.now()) {
+  const plain = { ...s, overrides: {} }, skip = opts.skip || [];
+  const w = weightOf(data, id);
+  let best = null;
+  for (const bc of MARKETS) {
+    if (skip.includes(bc)) continue;
+    const buy = resourceUnit(m, id, bc, plain, now);
+    if (!buy || !(buy.u > 0)) continue;
+    for (const sc of SELL_MARKETS) {
+      if (sc === bc || skip.includes(sc)) continue;
+      const sale = salePrice(m, id, sc, plain, now);
+      if (!sale) continue;
+      const profit = sale.net - buy.u;
+      if (profit <= 0) continue;
+      const h = ((m.hist || {})[id] || {})[sc];
+      const perDay = h ? h.n : null;
+      const caps = [['weight', w > 0 && opts.kg > 0 ? Math.floor(opts.kg / w) : Infinity],
+        ['budget', opts.budget > 0 ? Math.floor(opts.budget / buy.u) : Infinity],
+        // with a sales limit set, a city with no sales data counts as selling none
+        ['sales', opts.days > 0 ? (perDay != null ? Math.floor(perDay * opts.days) : 0) : Infinity]];
+      const [limit, units] = caps.reduce((a, c) => (c[1] < a[1] ? c : a));
+      const n = Number.isFinite(units) ? units : 0;
+      const trip = n * profit;
+      if (!best || trip > best.trip || (trip === best.trip && profit > best.profit)) {
+        best = { id, buy, sell: sale, profit, margin: profit / buy.u, units: n, limit, trip, perDay, kg: n * w, noHist: perDay == null };
+      }
+    }
+  }
+  return best;
+}
+
+/* ---------- laborers ---------- */
+
+// What a laborer brings back for one full journal, in silver: n items x happiness (0.5 to 1.5) x the
+// chance-weighted sale price of the loot in `sellCity`. Loot without a price is listed in `missing`.
+export function laborerValue(journal, s, m, sellCity, happiness = 1.5, now = Date.now()) {
+  const plain = { ...s, overrides: {} };
+  let per = 0, known = 0;
+  const missing = [];
+  for (const [id, chance, amount] of journal.loot) {
+    if (id === 'SILVER') { per += chance * amount; known += chance; continue; }
+    const sale = salePrice(m, id, sellCity, plain, now);
+    if (!sale) { if (chance >= 0.01) missing.push(id); continue; }
+    per += chance * sale.net; known += chance;
+  }
+  const items = journal.n * happiness;
+  return { items, perItem: per, value: items * per, covered: known, missing };
 }
