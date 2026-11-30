@@ -1,14 +1,15 @@
 /* Albion Crafter: one light, dense style for the crafting and refining pages. */
 :root{
-  --bg:#eef1f4; --panel:#ffffff; --panel2:#f6f7f9; --row:#f1f4f7; --sel:#e6f2f8;
-  --line:#d9dee4; --line2:#edf0f3; --ctl:#c7ced6;
+  --bg:#d9dfe6; --panel:#f8f9fb; --panel2:#eceff3; --row:#e4e9ee; --sel:#dcebf4;
+  --line:#c9d1da; --line2:#dfe4ea; --ctl:#b5bfca;
+  --shade:0 1px 2px rgba(15,30,45,.07),0 6px 18px rgba(15,30,45,.08);
   --text:#111827; --soft:#374151; --muted:#4b5563;
   --accent:#0b6e99; --accent-ink:#ffffff;
   --pos:#0b6e5c; --neg:#b4361e;
   --go-bg:#dff3ea; --go-fg:#0b5a45;
   --bonus-bg:#fdf0d5; --bonus-fg:#7a4f00;
   --focus-bg:#e2edfb; --focus-fg:#1d4f9a;
-  --skip-bg:#eceff2; --skip-fg:#4b5563;
+  --skip-bg:#e2e6eb; --skip-fg:#4b5563;
   --top:#13202b; --top-ink:#f2f5f8; --top-muted:#b7c3ce; --top-line:#2a3946;
   --head:'Space Grotesk', Inter, system-ui, sans-serif;
   --mono:'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -16,7 +17,7 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0}
-body{background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:14px;line-height:1.45;-webkit-text-size-adjust:100%;font-variant-numeric:tabular-nums}
+body{background:var(--bg) linear-gradient(180deg,#c3ccd6 0,rgba(217,223,230,0) 420px) no-repeat;color:var(--text);font-family:Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:14px;line-height:1.45;-webkit-text-size-adjust:100%;font-variant-numeric:tabular-nums}
 [hidden]{display:none !important}
 a{color:var(--accent)}
 h1,h2,h3{margin:0;font-family:var(--head);font-weight:600;letter-spacing:-.005em}
@@ -29,7 +30,7 @@ button,input,select{font:inherit;color:inherit}
 .note{color:var(--muted);font-size:12.5px;margin:0}
 
 /* ---------- top bar ---------- */
-.bar{background:var(--top);color:var(--top-ink)}
+.bar{background:var(--top);color:var(--top-ink);box-shadow:0 2px 12px rgba(10,20,30,.35);position:relative;z-index:2}
 .bar-in{max-width:1440px;margin:0 auto;padding:8px 20px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between}
 .brand{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
 .logo{font-family:var(--head);font-weight:700;font-size:18px;text-decoration:none;color:var(--top-ink)}
@@ -51,7 +52,7 @@ button,input,select{font:inherit;color:inherit}
 
 /* ---------- containers ---------- */
 .wrap{max-width:1440px;margin:0 auto;padding:14px 20px 40px;display:grid;gap:14px}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;min-width:0;box-shadow:var(--shade)}
 .card{padding:14px 16px;display:grid;gap:12px;min-width:0;align-content:start}
 .card-head{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:space-between;align-items:baseline}
 .card-head h2{font-size:17px}
@@ -169,7 +170,7 @@ td:first-child{font-family:inherit}
 tr.cur td{background:var(--sel)}
 .stops{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));list-style:none;margin:0;padding:0}
 .stop{border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;gap:6px;align-content:start;background:var(--panel)}
-.stop.home{border-color:var(--accent);background:#f2f9fc}
+.stop.home{border-color:var(--accent);background:var(--sel)}
 .stop-h{display:flex;align-items:center;gap:10px}
 .dot{display:inline-flex;width:28px;height:28px;border-radius:14px;align-items:center;justify-content:center;background:var(--muted);color:#fff;font-family:var(--head);font-weight:700;flex:none}
 .stop.home .dot{background:var(--accent)}
@@ -327,3 +328,7 @@ table.mounts tr.short td:first-child b{font-weight:500}
   .calcpad{top:auto;bottom:74px;right:12px;max-height:calc(100vh - 96px);width:min(300px,calc(100vw - 24px))}
 }
 @media print{.calcpad,.cp-open{display:none}}
+
+/* sell prices in a city you skip (Don't sell in Caerleon) */
+.pcb.off,.pc.off{opacity:.42}
+.pcb.off.best,.pc.off.best{background:transparent}

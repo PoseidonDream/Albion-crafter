@@ -45,6 +45,9 @@ and how many sell a day. Each item is crafted in its bonus city unless you pick 
 - **Your levels**: mastery and specialization levels for focus cost, or the focus cost the game shows, to match it exactly.
   **Quick fill** sets a whole mastery (or every mastery in a group, such as all Weapons) to one level in one click.
 
+**Don't sell in Caerleon** (next to *Sell in*, on both pages) keeps Caerleon and its Black Market out of the best place
+to sell, for players who don't want to go through the red zones. You can still click a Caerleon price to sell there.
+
 *More settings* has the craft city, buy orders vs instant buy, sell order vs instant sell vs 7-day average, the daily bonus,
 station fee, your focus, the maximum price age and Premium. Everything is saved in your browser.
 
