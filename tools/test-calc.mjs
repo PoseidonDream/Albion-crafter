@@ -143,8 +143,42 @@ test('batch uses focus first, then normal crafts', () => {
   const b = C.batch(e, s, 10, true);
   assert.equal(b.Nf, 2); assert.equal(b.Nn, 8);
   assert.equal(b.focusUsed, 2 * 1286);
-  assert.equal(b.rows[0].buy, Math.ceil(16 * (2 * (1 - e.rF) + 8 * (1 - e.rN))));
+  // 10 crafts reuse every craft's returns but the last one's (a no-focus craft), which are left over
+  const need = 16 * 10 - 16 * (2 * e.rF + 8 * e.rN - e.rN);
+  assert.equal(b.rows[0].buy, Math.ceil(need));
+  near(b.rows[0].left, Math.ceil(need) - need + 16 * e.rN);
   near(b.revenue, 10 * e.sale.net);
+  // leftovers count at their price, so the batch matches 2 focus crafts + 8 normal ones
+  near(b.profit, 2 * e.profitF + 8 * e.profitN, 0.5 * (100 + 200));
+  const one = C.batch(e, s, 1, false);
+  assert.equal(one.rows[0].buy, 16);                       // the first craft needs the full recipe
+  near(one.rows[0].left, 16 * e.rN);
+});
+
+test('today\'s plan and the next level', () => {
+  const mk = (id, o) => ({ item: { id }, priced: true, outF: 1, outN: 1, ...o });
+  const a = mk('A', { fc: 100, profitF: 500, costF: 1000, spf: 5, profitN: 100, costN: 1100, perDay: 20 });
+  const b = mk('B', { fc: 50, profitF: 100, costF: 800, spf: 2, profitN: -10, costN: 900, perDay: 50 });
+  const c = mk('C', { fc: 0, profitF: null, costF: 0, spf: null, profitN: 300, costN: 1000, perDay: 5 });
+  const d = mk('D', { fc: 0, profitF: null, costF: 0, spf: null, profitN: 900, costN: 1000, perDay: null }); // no sales data
+  const p = C.dayPlan([a, b, c, d], { focus: 2500, silver: 1e6, days: 1 });
+  const by = id => p.picks.find(x => x.e.item.id === id);
+  assert.equal(by('A').nf, 20);          // best silver per focus, capped at 20 sold a day (uses 2,000 focus)
+  assert.equal(by('B').nf, 10);          // the last 500 focus
+  assert.equal(by('C').nn, 5);           // then silver, capped by sales
+  assert.equal(by('D'), undefined);      // unknown sales: left out
+  assert.equal(p.focus, 2500); near(p.profit, 20 * 500 + 10 * 100 + 5 * 300);
+  const tight = C.dayPlan([a, c], { focus: 0, silver: 2500, days: 1 });
+  assert.equal(by('A').nn, 0); assert.equal(tight.picks[0].e.item.id, 'C'); assert.equal(tight.picks[0].nn, 2);
+  // Next level: own specialization helps this item most, the mastery and the other specs equally
+  const sword = item('T4_MAIN_SWORD');
+  const g = C.specGains(sword, S({ levels: {} }), data, 10);
+  assert.deepEqual(g.map(x => x.what), ['mastery', 'own', 'other']);
+  assert.equal(g[0].fcAfter, Math.round(sword.f * Math.pow(0.5, 300 / 10000)));   // 30 x 10
+  assert.equal(g[1].fcAfter, Math.round(sword.f * Math.pow(0.5, 2800 / 10000)));  // 250 x 10 + 30 x 10
+  assert.equal(g[2].fcAfter, g[0].fcAfter);
+  const refined = C.specGains(item('T5_METALBAR'), S({ levels: {} }), data, 10);
+  assert.ok(!refined.some(x => x.what === 'mastery'));                 // refining has no mastery level
 });
 
 test('journal profit is added per craft', () => {
@@ -163,7 +197,7 @@ test('journal profit is added per craft', () => {
   near(on.profitF, off.profitF + per);
   const b = C.batch(on, S(), 9, false);
   near(b.journalCount, 3);
-  near(b.profit, b.revenue + 9 * per - b.cost);
+  near(b.profit, b.revenue + 9 * per - b.cost + b.leftValue);
   // No journal prices: no journal profit, the craft is still priced
   const m2 = { prices: { ...m.prices, T4_JOURNAL_WARRIOR_FULL: undefined } };
   const e2 = C.evaluate(sword, S(), m2, data, T);

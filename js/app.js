@@ -1,9 +1,9 @@
 // Crafting page: rank crafts for the trip you're willing to make (left), work out one item in detail (right).
-import * as C from './calc.js?v=9'; // ?v: a cached older copy can't be mixed in
+import * as C from './calc.js?v=11'; // ?v: a cached older copy can't be mixed in
 import * as M from './market.js';
 import * as P from './profile.js';
 import * as L from './levels.js';
-import * as H from './haul.js?v=9';
+import * as H from './haul.js?v=11';
 import * as I from './i18n.js';
 
 /* ---------- helpers ---------- */
@@ -36,8 +36,9 @@ const DEFAULTS = {
   server: 'europe', cat: 'all', q: '', tiers: [4, 5, 6, 7, 8], enchants: [0], extra: 1, sellWhere: 'craft', crafts: 10,
   useFocus: false, journals: true, show: 'all', sort: 'profit', sel: null,
   craftCity: 'auto', customBonus: 25, buyMode: 'instant', sellBasis: 'listing', daily: 0, stationFee: 0, focus: 10000,
-  maxAge: 48, premium: true, noCaerleon: false, favs: [], levels: {}, fce: {}, overrides: {}
+  maxAge: 48, premium: true, noCaerleon: false, favs: [], tripMin: 30, planSilver: 5000000, planDays: 1, levels: {}, fce: {}, overrides: {}
 };
+const FOCUS_PER_DAY = 10000; // Premium focus a day
 const PAGE = 60;
 let D = null, S = null, MK = null, loading = null;
 let ranked = [], shown = PAGE;
@@ -55,7 +56,7 @@ function loadSettings() {
   const s = { ...DEFAULTS, ...saved };
   for (const k of ['levels', 'fce', 'overrides']) s[k] = { ...(s[k] || {}) };
   if (!M.SERVERS[s.server]) s.server = 'europe';
-  if (!['profit', 'spf', 'margin', 'perDay'].includes(s.sort)) s.sort = 'profit';
+  if (!['profit', 'spf', 'margin', 'perDay', 'roiDay', 'sph'].includes(s.sort)) s.sort = 'profit';
   if (!['all', 'profit', 'focus'].includes(s.show)) s.show = 'all';
   if (![0, 1, 2, 6].includes(+s.extra)) s.extra = 1;
   if (!['craft', 'best'].includes(s.sellWhere)) s.sellWhere = 'craft';
@@ -90,6 +91,11 @@ function trip(it, extra = +S.extra, picks = null, sellPin = null) {
   const e = C.evaluate(it, ss, MK, D);
   e.route = route; e.ss = ss; e.plan = plan;
   e.b = C.batch(e, ss, Math.max(1, +S.crafts || 1), S.useFocus);
+  // return on the silver you put in, per day it takes to sell; and silver per hour of your time
+  e.roi = e.b.cost > 0 ? e.b.profit / e.b.cost : null;
+  e.days = ok(e.perDay) && e.perDay > 0 ? Math.max(1, e.b.items / e.perDay) : null;
+  e.roiDay = ok(e.roi) && e.days ? e.roi / e.days : null;
+  e.sph = e.b.profit / (Math.max(1, +S.tripMin || 30) / 60);
   return e;
 }
 const perCraft = e => (S.useFocus && e.fc ? e.profitF : e.profitN);
@@ -177,8 +183,10 @@ function wire() {
   $('sort').addEventListener('change', e => { S.sort = e.target.value; save(); shown = PAGE; renderList(); });
   $('more').addEventListener('click', () => { shown += PAGE; renderList(); });
   if ($('csv')) $('csv').addEventListener('click', downloadCsv); // missing in an older cached copy of the page
-  const num = (id, key, min = 0) => $(id).addEventListener('input', debounce(e => { S[key] = Math.max(min, +e.target.value || min); save(); recompute(); }, 300));
+  const num = (id, key, min = 0) => $(id) && $(id).addEventListener('input', debounce(e => { S[key] = Math.max(min, +e.target.value || min); save(); recompute(); }, 300));
   num('crafts', 'crafts', 1); num('stationFee', 'stationFee'); num('focus', 'focus'); num('customBonus', 'customBonus');
+  num('tripMin', 'tripMin', 1); num('planSilver', 'planSilver'); num('planDays', 'planDays', 1);
+  if ($('planTable')) $('planTable').addEventListener('click', e => { const r = e.target.closest('[data-sel]'); if (r) select(r.dataset.sel); });
   $('maxAge').addEventListener('change', e => { S.maxAge = +e.target.value; save(); recompute(); });
   $('craftCity').addEventListener('change', e => { S.craftCity = e.target.value; $('f-custom').hidden = S.craftCity !== 'custom'; save(); recompute(); });
   for (const k of ['useFocus', 'journals', 'premium', 'noCaerleon']) $(k).addEventListener('change', e => { S[k] = e.target.checked; save(); recompute(); });
@@ -237,6 +245,7 @@ function writeControls() {
   if ($('cat').value !== S.cat) { S.cat = 'all'; $('cat').value = 'all'; }
   $('q').value = S.q; $('sort').value = S.sort;
   $('crafts').value = S.crafts; $('stationFee').value = S.stationFee; $('focus').value = S.focus; $('customBonus').value = S.customBonus;
+  for (const k of ['tripMin', 'planSilver', 'planDays']) if ($(k)) $(k).value = S[k];
   $('maxAge').value = String(S.maxAge); $('craftCity').value = S.craftCity; $('f-custom').hidden = S.craftCity !== 'custom';
   for (const k of ['useFocus', 'journals', 'premium', 'noCaerleon']) $(k).checked = !!S[k];
   writeSegs();
@@ -340,9 +349,28 @@ function recompute() {
   }
   renderList();
   renderBench();
+  renderPlan();
+}
+
+// Today's plan: the best mix of the crafts in view for your focus and silver, within what sells.
+function renderPlan() {
+  if (!$('planBox')) return;
+  const p = C.dayPlan(ranked, { focus: +S.focus || 0, silver: +S.planSilver || 0, days: +S.planDays || 1 });
+  const crafts = p.picks.reduce((a, x) => a + x.nf + x.nn, 0);
+  $('planSum').textContent = p.picks.length
+    ? `${fmtS(p.profit)} from ${fmt(crafts)} crafts of ${fmt(p.picks.length)} item${p.picks.length === 1 ? '' : 's'}, using ${fmt(p.focus)} focus and ${fmt(p.silver)} silver`
+    : (ranked.some(e => e.priced) ? 'nothing pays within your silver and what sells' : 'load prices first');
+  $('planNote').textContent = `From the ${fmt(ranked.length)} items in view (change the category or tiers above). Uses your ${fmt(S.focus)} focus${S.premium ? `; Premium adds ${fmt(FOCUS_PER_DAY)} a day` : ''}. Items without sales data are left out.`;
+  $('planTable').innerHTML = `<thead><tr><th>Craft</th><th>With focus</th><th>Without</th><th>Focus</th><th>Silver needed</th><th>Profit</th></tr></thead><tbody>` +
+    (p.picks.length ? p.picks.slice(0, 15).map(x => {
+      const it = x.e.item;
+      return `<tr class="rowlink" data-sel="${esc(it.id)}"><td><b>${esc(it.name)}</b> ${tierTag(it)}<small class="muted">${esc(x.e.craftCity)} · sells ~${fmt1(x.e.perDay)}/day in ${esc(x.e.sellCity)}</small></td>
+        <td>${x.nf ? fmt(x.nf) : '—'}</td><td>${x.nn ? fmt(x.nn) : '—'}</td><td>${x.focus ? fmt(x.focus) : '—'}</td><td>${fmt(x.silver)}</td><td class="pos"><b>${fmtS(x.profit)}</b></td></tr>`;
+    }).join('') : '<tr><td colspan="6" class="muted" style="text-align:left">Nothing to plan yet.</td></tr>') + '</tbody>';
 }
 function sortList(list) {
-  const key = { profit: e => e.b.profit, spf: e => e.spf, margin: e => (S.useFocus && e.fc ? e.marginF : e.marginN), perDay: e => e.perDay }[S.sort];
+  const key = { profit: e => e.b.profit, spf: e => e.spf, margin: e => (S.useFocus && e.fc ? e.marginF : e.marginN), perDay: e => e.perDay,
+    roiDay: e => e.roiDay, sph: e => e.sph }[S.sort];
   return list.slice().sort((a, b) => {
     if (a.priced !== b.priced) return a.priced ? -1 : 1;
     const x = key(a), y = key(b);
@@ -374,7 +402,7 @@ function renderList() {
     return `<button type="button" class="rank" data-sel="${esc(it.id)}" aria-current="${it.id === S.sel}">
       ${icon(it.id)}
       <span class="main"><span class="name"><span class="star${fav ? ' on' : ''}" data-fav="${esc(it.id)}" title="${fav ? 'Remove from favorites' : 'Add to favorites'}" aria-hidden="true">${fav ? '★' : '☆'}</span>${esc(it.name)} ${tierTag(it)} <span class="tag ${st[0]}" title="${STATUS_HELP[e.status]}">${st[1]}</span></span>
-        <span class="sub">${esc(routeText(e))}${ok(e.perDay) ? ' · ' + fmt1(e.perDay) + '/day' : ''}${days > SLOW_DAYS ? ` · <span class="neg" title="Your ${fmt(e.b.items)} take about ${fmt1(days)} days to sell at the current pace">slow: ~${fmt1(days)} days</span>` : ''}</span></span>
+        <span class="sub">${esc(routeText(e))}${ok(e.perDay) ? ' · ' + fmt1(e.perDay) + '/day' : ''}${S.sort === 'roiDay' && ok(e.roiDay) ? ` · ${pct(e.roiDay)} a day on your silver` : ''}${S.sort === 'sph' ? ` · ${fmtS(e.sph)}/hour` : ''}${days > SLOW_DAYS ? ` · <span class="neg" title="Your ${fmt(e.b.items)} take about ${fmt1(days)} days to sell at the current pace">slow: ~${fmt1(days)} days</span>` : ''}</span></span>
       <span class="right"><span class="p ${cls(e.b.profit)}">${fmtS(e.b.profit)}</span><span class="pp">${fmtS(perCraft(e))} / craft</span></span>
     </button>`;
   }).join('') + (missing ? `<p class="note" style="padding:8px 14px">${missing.toLocaleString('en-US')} more have missing prices.</p>` : '');
@@ -385,11 +413,12 @@ function renderList() {
 /* ---------- spreadsheet export ---------- */
 function downloadCsv() {
   const N = Math.max(1, +S.crafts || 1);
-  const rows = [['Item', 'Tier', 'Status', 'Route', 'Profit per craft', `Profit for ${N} crafts`, 'Margin %', 'Silver per focus', 'Sold per day', 'Days to sell', 'Item id']];
+  const rows = [['Item', 'Tier', 'Status', 'Route', 'Profit per craft', `Profit for ${N} crafts`, 'Margin %', 'Silver per focus', 'Sold per day', 'Days to sell', 'Return per day %', 'Silver per hour', 'Item id']];
   for (const e of listed()) {
     const it = e.item, days = daysToSell(e), m = S.useFocus && e.fc ? e.marginF : e.marginN;
     rows.push([it.name, `${it.t}.${it.e}`, STATUS[e.status][1], routeText(e), Math.round(perCraft(e)), Math.round(e.b.profit),
-      (m * 100).toFixed(1), ok(e.spf) ? e.spf.toFixed(1) : '', ok(e.perDay) ? e.perDay.toFixed(1) : '', ok(days) ? days.toFixed(1) : '', it.id]);
+      (m * 100).toFixed(1), ok(e.spf) ? e.spf.toFixed(1) : '', ok(e.perDay) ? e.perDay.toFixed(1) : '', ok(days) ? days.toFixed(1) : '',
+      ok(e.roiDay) ? (e.roiDay * 100).toFixed(2) : '', Math.round(e.sph), it.id]);
   }
   const cell = v => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
   const csv = '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n');
@@ -573,7 +602,11 @@ function renderBench() {
     const how = u.how === 'manual' ? 'Use your own' : u.how === 'order' ? 'Buy order' : 'Buy now';
     const top = u.how === 'order' ? Math.round(u.u / 1.025) : u.u;
     const at = u.how === 'manual' ? '' : ` at ${fmt(top)}${u.how === 'order' ? ` (top bid; post at ${fmt(top + 1)})` : ''}`;
-    add(u.how === 'manual' ? 'Your own stock' : u.city, `${how}: ${fmt(r.buy)} × ${nm(r.id)}${at}`, r.total, 'buy');
+    // A buy order only fills as fast as people sell that material there
+    const traded = u.how === 'order' ? ((MK.hist[r.id] || {})[u.city] || null) : null;
+    const fillDays = traded && traded.n > 0 ? r.buy / traded.n : null;
+    const fill = ok(fillDays) && fillDays > 1 ? ` · ~${fmt1(fillDays)} days of trading here${fillDays > SLOW_DAYS ? ', may fill slowly' : ''}` : '';
+    add(u.how === 'manual' ? 'Your own stock' : u.city, `${how}: ${fmt(r.buy)} × ${nm(r.id)}${at}${fill}`, r.total, 'buy');
   }
   const jCount = Math.floor(b.journalCount + 1e-9);
   const craftKey = e.craftCity === 'custom' ? 'Your hideout' : e.craftCity;
@@ -591,6 +624,7 @@ function renderBench() {
   }).join('');
 
   const days = ok(e.perDay) && e.perDay > 0 ? b.items / e.perDay : null;
+  const lefts = b.rows.filter(r => r.left >= 0.5 && r.unit && r.unit.how !== 'free');
   const det = loadDetail(it);
   const spend = b.cost + (jOn ? jCount * j.empty.u : 0);
   const get = b.revenue + (jOn ? jCount * j.full.net : 0);
@@ -697,8 +731,11 @@ function renderBench() {
         <div class="tot"><span>Profit</span><b class="${cls(e.priced ? b.profit : null)}">${e.priced ? fmtS(b.profit) : '—'}</b></div>
         <div class="tot"><span>Focus used</span><b>${b.focusUsed ? fmt(b.focusUsed) : 'none'}</b>${S.useFocus && e.fc && !b.Nf ? `<span>one craft needs ${fmt(e.fc)}, you have ${fmt(S.focus)}</span>` : ''}</div>
         <div class="tot"><span>Days to sell</span><b class="${days > SLOW_DAYS ? 'neg' : ''}">${ok(days) ? fmt1(days) : '—'}</b><span>${ok(e.perDay) ? `${fmt1(e.perDay)} sell a day in ${esc(sellCity)}` : 'no sales data'}</span></div>
+        <div class="tot"><span>Return on silver</span><b class="${cls(e.priced ? e.roi : null)}">${e.priced && ok(e.roi) ? pct(e.roi) : '—'}</b><span>${e.priced && ok(e.roiDay) ? `${pct(e.roiDay)} a day while it sells` : ''}</span></div>
+        <div class="tot"><span>Silver per hour</span><b class="${cls(e.priced ? e.sph : null)}">${e.priced ? fmtS(e.sph) : '—'}</b><span>for a ${fmt(S.tripMin)}-minute trip</span></div>
       </div>
       ${e.priced && gain > 0.5 ? `<p class="callout">Buying on the way earns <b>${fmtS(gain)}</b> more than buying everything in ${esc(home)}.</p>` : ''}
+      ${lefts.length ? `<p class="note">Left over after the batch (the last craft's returns, and rounding up): ${lefts.map(r => `${fmt1(r.left)} × ${esc(nm(r.id))}`).join(', ')}, worth about ${fmt(b.leftValue)}. That's counted in the profit; use it in your next batch.</p>` : ''}
       ${j ? `<p class="note">Each craft fills ${fmt1(j.share * 100)}% of ${/^[AEIOU]/.test(journalName(j.id)) ? 'an' : 'a'} ${esc(journalName(j.id))} (${fmt1(j.perJournal)} crafts per journal)${j.empty && j.full ? `: empty ${fmt(j.empty.u)}, full sells for ${fmt(j.full.p)}` : ''}.</p>` : ''}
       <div>${cmp}</div>
     </section>
@@ -757,9 +794,28 @@ function renderBench() {
       </div>
       <div class="specs" style="margin-top:8px"><label>Focus per craft shown in game <input type="number" min="1" data-cal value="${S.fce[calKey] != null ? e.fc : ''}" placeholder="${e.fc}"></label>
         <span class="note">Type it to match the game exactly for every tier and enchantment of ${esc(D.specs[calKey] || it.name)}.</span></div>
+      ${levelNextHtml(it, e, line, calKey)}
       <p class="note" style="margin-top:8px"><a href="profile.html">Enter all your levels on one page →</a></p>
     </details>` : ''}`;
   if (keep) { const el = $('bench').querySelector(keep); if (el) el.focus({ preventScroll: true }); }
+}
+
+// What 10 more levels in the mastery, this item's specialization or another one would save.
+function levelNextHtml(it, e, line, calKey) {
+  if (S.fce[calKey] != null) return '<p class="note">You typed the focus cost from the game, so the level table is off for this item.</p>';
+  const gains = C.specGains(it, e.ss, D, 10);
+  if (!gains.length) return '';
+  const label = g => (g.what === 'mastery' ? `${line.name} mastery` : g.what === 'own' ? (D.specs[calKey] || it.name) : `Another ${line.name} specialization`);
+  const perDay = fc => (fc > 0 ? FOCUS_PER_DAY / fc : 0); // crafts a day, fractions kept so costly items show their gain
+  const rows = gains.map(g => {
+    const maxed = g.now >= 100, more = perDay(g.fcAfter) - perDay(g.fc);
+    const silver = e.priced && e.profitF > 0 ? more * e.profitF : null;
+    return `<tr><td><b>${esc(label(g))}</b></td><td>${maxed ? 'maxed' : `${g.now} → ${g.after}`}</td><td>${fmt(g.fc)} → ${fmt(g.fcAfter)}</td>
+      <td>${g.fc ? pct(1 - g.fcAfter / g.fc) : '—'}</td><td>${maxed ? '—' : '+' + fmt1(more)}</td><td class="${cls(silver)}">${ok(silver) ? fmtS(silver) : '—'}</td></tr>`;
+  }).join('');
+  return `<div style="margin-top:10px"><h3 style="font-size:13px">Which level to raise next</h3>
+    <div class="scroll"><table class="chain"><thead><tr><th>Raise</th><th>Levels</th><th>Focus per craft</th><th>Less focus</th><th>More crafts a day</th><th>More silver a day</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="note">For 10 more levels, with ${fmt(FOCUS_PER_DAY)} focus a day (Premium) spent on this item. This item's own specialization saves the most here; the mastery and the other ${esc(line.name)} specializations save a little on every item in it.</p></div>`;
 }
 
 function onBenchClick(ev) {

@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/v2.css?v=10">
+<link rel="stylesheet" href="css/v2.css?v=11">
 </head>
 <body>
 <header class="bar">
@@ -104,6 +104,10 @@
           <input type="number" id="stationFee" min="0" step="50" inputmode="numeric">
         </div>
         <div class="field">
+          <label class="lbl" for="tripMin" title="Buying, crafting, carrying and selling one batch: used for silver per hour">One trip takes (minutes)</label>
+          <input type="number" id="tripMin" min="1" step="5" inputmode="numeric">
+        </div>
+        <div class="field">
           <label class="lbl" for="focus">Focus you have</label>
           <input type="number" id="focus" min="0" step="1000" inputmode="numeric">
         </div>
@@ -118,6 +122,18 @@
       </div>
     </details>
   </section>
+
+  <details class="panel plan" id="planBox">
+    <summary><b>Today's plan</b> <span class="muted" id="planSum"></span></summary>
+    <div class="plan-body">
+      <div class="specs">
+        <label>Silver to spend <input type="number" id="planSilver" min="0" step="100000" inputmode="numeric" style="width:130px"></label>
+        <label title="Craft no more of an item than its sell city sells in this many days">Sell within (days) <input type="number" id="planDays" min="1" step="1" inputmode="numeric" style="width:70px"></label>
+        <span class="note" id="planNote"></span>
+      </div>
+      <div class="scroll"><table class="trade" id="planTable"></table></div>
+    </div>
+  </details>
 
   <div class="layout">
     <section class="panel list-card" aria-labelledby="list-h">
@@ -134,6 +150,8 @@
             <option value="spf">Silver per focus</option>
             <option value="margin">Best margin</option>
             <option value="perDay">Sells fastest</option>
+            <option value="roiDay">Best return on silver</option>
+            <option value="sph">Silver per hour</option>
           </select></span>
         </div>
       </div>
@@ -161,7 +179,7 @@
   <p class="note">Recipes, focus costs, city bonuses and journals come from the game files (<span id="dataInfo"></span>). Return rate = 1 − 1 ÷ (1 + production bonus): city 18%, city specialty +15%, focus +59%, daily bonus +10/20%. Focus cost = base × 0.5^(efficiency ÷ 10,000). Tax 4% with Premium (8% without), plus 2.5% for placing an order. Prices from the <a href="https://www.albion-online-data.com/" target="_blank" rel="noopener">Albion Online Data Project</a>, normal quality. Transport and risk aren't counted.</p>
 </div>
 
-<script type="module" src="js/app.js?v=10"></script>
+<script type="module" src="js/app.js?v=11"></script>
 <script type="module" src="js/calcpad.js"></script>
 <script type="module" src="js/theme.js"></script>
 </body>
