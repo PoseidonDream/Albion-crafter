@@ -65,7 +65,7 @@ select option,select optgroup{color:var(--text);background:var(--panel)}
 .saved.on{opacity:1}
 .saved.err{color:#ffb4a8}
 .bar .btn{border-color:#7cc4e4;color:#cfeaf6;background:transparent}
-.bar .theme-btn{border-color:var(--top-line);color:var(--top-muted);min-width:84px}
+.bar .theme-btn{border-color:var(--top-line);color:var(--top-muted);padding:7px 10px}
 .bar .theme-btn:hover{color:var(--top-ink);border-color:#7cc4e4}
 .status{color:var(--top-muted);font-size:13px} .status.err{color:#ffb4a8} .status.ok{color:#9fe0c2}
 .progress{width:120px;height:4px;background:var(--top-line);border-radius:4px;overflow:hidden}
@@ -353,3 +353,24 @@ table.mounts tr.short td:first-child b{font-weight:500}
 /* sell prices in a city you skip (Don't sell in Caerleon) */
 .pcb.off,.pc.off{opacity:.42}
 .pcb.off.best,.pc.off.best{background:transparent}
+
+/* favorites */
+.star{display:inline-block;width:18px;margin-right:4px;color:var(--muted);cursor:pointer;font-size:15px;line-height:1}
+.star.on,.star-btn.on{color:#f2b544}
+.star:hover{color:#f2b544}
+.star-btn{border:none;background:none;padding:0 2px;font-size:22px;line-height:1;cursor:pointer;color:var(--muted);vertical-align:-2px}
+.star-btn:hover{color:#f2b544}
+
+/* chain, enchant and quality tables; price trend */
+table.chain td small{display:block;font-family:Inter,system-ui,sans-serif;font-size:11.5px;font-weight:400;white-space:normal;max-width:420px}
+.split2{display:grid;gap:12px;align-items:start}
+@media (min-width:900px){.split2{grid-template-columns:minmax(0,340px) minmax(0,1fr)}}
+.trend{width:100%;height:auto;max-height:220px;display:block}
+.trend .tline{fill:none;stroke:var(--accent);stroke-width:2}
+.trend .tp{fill:var(--accent)}
+.trend .tv{fill:var(--ctl)}
+.trend .tg{stroke:var(--line);stroke-width:1}
+.trend .tl{fill:var(--muted);font-size:10px;font-family:var(--mono)}
+table.trade td small{display:block;font-family:Inter,system-ui,sans-serif;font-size:11.5px;font-weight:400;white-space:normal}
+table.trade td a{color:inherit;text-decoration:none;border-bottom:1px dotted var(--muted)}
+.nav{flex-wrap:wrap}

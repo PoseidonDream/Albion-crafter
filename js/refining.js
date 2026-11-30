@@ -1,9 +1,10 @@
 // Refining planner: one resource at a time, every tier and enchantment, with live prices.
-import * as C from './calc.js?v=6'; // ?v: a cached older copy can't be mixed in
+import * as C from './calc.js?v=9'; // ?v: a cached older copy can't be mixed in
 import * as M from './market.js';
 import * as P from './profile.js';
 import * as L from './levels.js';
-import * as H from './haul.js?v=6';
+import * as H from './haul.js?v=9';
+import * as I from './i18n.js';
 
 /* ---------- helpers ---------- */
 const $ = id => document.getElementById(id);
@@ -27,7 +28,8 @@ function ago(t) {
 
 /* ---------- state ---------- */
 const SHARED = 'aoc.settings.v1', OWN = 'aoc.refine.v1';
-const OWN_DEFAULTS = { res: 'ore', buyMode: 'order', buyWhere: 'craft', sellBasis: 'listing', sellWhere: 'craft', daily: 0, fee: 400, view: 'n', sel: null, N: 1000, useFocus: false };
+const OWN_DEFAULTS = { res: 'ore', buyMode: 'order', buyWhere: 'craft', sellBasis: 'listing', sellWhere: 'craft', daily: 0, fee: 400, view: 'n', sel: null, N: 1000, useFocus: false, fpScope: 'ref' };
+const FOCUS_PER_DAY = 10000, FOCUS_MAX = 30000; // Premium focus: 10,000 a day, up to 30,000
 const RESOURCES = [
   { key: 'ore', name: 'Metal bars', raw: 'ore' }, { key: 'wood', name: 'Planks', raw: 'logs' }, { key: 'fiber', name: 'Cloth', raw: 'fiber' },
   { key: 'hide', name: 'Leather', raw: 'hide' }, { key: 'rock', name: 'Stone blocks', raw: 'stone' }
@@ -75,6 +77,7 @@ async function boot() {
     setStatus('Couldn’t load data/items.json. Serve the folder over http.', 'err');
     return;
   }
+  await I.localizeData(D);
   items = D.items.filter(i => i.rf);
   for (const it of items) byId.set(it.id, it);
   for (const r of RESOURCES) resCity[r.key] = Object.keys(D.cities).find(c => (D.cities[c].mods[r.key] || 0) >= 0.4) || 'Caerleon';
@@ -155,6 +158,8 @@ function wire() {
     const one = e.target.closest('[data-onecity]');
     if (one) { own.buyWhere = one.dataset.onecity; saveOwn(); render(); return; }
     if (e.target.closest('[data-haulreset]')) { haulKg = null; render(true); return; }
+    const fps = e.target.closest('[data-fpscope]');
+    if (fps) { own.fpScope = fps.dataset.fpscope; saveOwn(); render(); return; }
     if (e.target.closest('[data-maxfocus]')) {
       const it = byId.get(own.sel), ev = C.evaluate(it, settings(), MK, D);
       own.N = C.focusCrafts(ev, settings()); own.useFocus = true; saveOwn(); render();
@@ -285,20 +290,26 @@ function renderMatrix(resItems, s) {
     <span><span class="tag focus">Focus</span> only with focus</span><span><span class="tag skip">Skip</span> loses silver</span>`;
 }
 
+// Ranks what to spend focus on by silver per focus point: refining only, or crafting too (crafted
+// items count once their prices have been loaded on the Crafting page, which shares this cache).
 function renderFocusPlan(s) {
-  const focus = +shared.focus || 0;
-  const list = items.map(i => C.evaluate(i, s, MK, D)).filter(e => e.priced && e.fc && e.profitF > 0).sort((a, b) => b.spf - a.spf).slice(0, 8);
-  $('fpSub').textContent = `${fmt(focus)} focus · all resources`;
+  const focus = +shared.focus || 0, all = own.fpScope === 'all';
+  const pool = all ? D.items.filter(i => i.f) : items;
+  const list = pool.map(i => C.evaluate(i, s, MK, D)).filter(e => e.priced && e.fc && e.profitF > 0).sort((a, b) => b.spf - a.spf).slice(0, all ? 12 : 8);
+  const regen = shared.premium ? (focus >= FOCUS_MAX ? ' · full' : ` · +${fmt(FOCUS_PER_DAY)} a day, full in ${Math.ceil((FOCUS_MAX - focus) / FOCUS_PER_DAY)} day${Math.ceil((FOCUS_MAX - focus) / FOCUS_PER_DAY) === 1 ? '' : 's'}`) : ' · focus refills only with Premium';
+  $('fpSub').innerHTML = `${fmt(focus)} focus${regen}
+    <span class="seg" style="margin-top:6px" role="group" aria-label="What to rank"><button type="button" data-fpscope="ref" aria-pressed="${!all}">Refining</button><button type="button" data-fpscope="all" aria-pressed="${all}">Refining and crafting</button></span>`;
+  const where = e => (e.item.rf ? resCity[resOf(e.item)] : e.craftCity);
   $('focusPlan').innerHTML = list.length ? list.map(e => {
     const n = Math.floor(focus / e.fc), it = e.item;
     const slow = ok(e.perDay) && n > e.perDay * 3;
-    return `<button type="button" class="focus-row rowline" data-pick="${esc(it.id)}">
-      <span style="display:grid;gap:1px;min-width:0"><span><b>${esc(nameOf(it.id))}</b> ${tag(it)}</span>
-        <span class="muted">${esc(resCity[resOf(it)])} · ${fmt(e.fc)} focus each · ${fmt(n)} with your focus${slow ? ' · <span class="neg">sells ~' + fmt1(e.perDay) + '/day</span>' : ''}</span></span>
-      <span style="display:grid;justify-items:end"><span class="mono big">${fmt1(e.spf)}</span><span class="muted mono">${fmtS(n * e.profitF)}</span></span>
-    </button>`;
-  }).join('') + '<p class="note" style="padding-top:8px">Silver per focus point. Spend focus from the top; flat T4–T6 usually pay without it.</p>'
-    : '<p class="note">No refine pays with focus at these prices yet.</p>';
+    const inner = `<span style="display:grid;gap:1px;min-width:0"><span><b>${esc(nameOf(it.id))}</b> ${tag(it)}${it.rf ? '' : ' <span class="tag focus">craft</span>'}</span>
+        <span class="muted">${esc(where(e))} · ${fmt(e.fc)} focus each · ${fmt(n)} with your focus${slow ? ' · <span class="neg">sells ~' + fmt1(e.perDay) + '/day</span>' : ''}</span></span>
+      <span style="display:grid;justify-items:end"><span class="mono big">${fmt1(e.spf)}</span><span class="muted mono">${fmtS(n * e.profitF)}</span></span>`;
+    return it.rf ? `<button type="button" class="focus-row rowline" data-pick="${esc(it.id)}">${inner}</button>`
+      : `<a class="focus-row rowline" href="index.html#item=${encodeURIComponent(it.id)}" style="text-decoration:none;color:inherit">${inner}</a>`;
+  }).join('') + `<p class="note" style="padding-top:8px">Silver per focus point. Spend focus from the top; flat T4–T6 usually pay without it.${all ? ' Crafted items count once their prices are loaded on the Crafting page; click one to open it there.' : ''}</p>`
+    : `<p class="note">Nothing pays with focus at these prices yet.${all ? ' Load some categories on the Crafting page to include crafted items.' : ''}</p>`;
 }
 
 function renderDetail(it, s) {

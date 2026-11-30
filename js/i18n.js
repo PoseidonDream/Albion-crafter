@@ -1,0 +1,273 @@
+// English / Turkish. The pages are written in English; in Turkish this module translates the text
+// and the placeholder / title / label attributes as the pages draw them (a MutationObserver), and
+// swaps item names for the game's own Turkish names (data/names-tr.json).
+const KEY = 'aoc.lang';
+export const lang = (() => { try { return localStorage.getItem(KEY) === 'tr' ? 'tr' : 'en'; } catch { return 'en'; } })();
+
+const TR = {
+  // pages and header
+  'Albion Crafter': 'Albion Crafter', 'Crafting': 'Üretim', 'Refining': 'Arıtma', 'Trade': 'Ticaret', 'Laborers': 'İşçiler', 'Your levels': 'Seviyelerin',
+  'Crafting · Albion Crafter': 'Üretim · Albion Crafter', 'Refining · Albion Crafter': 'Arıtma · Albion Crafter', 'Trade · Albion Crafter': 'Ticaret · Albion Crafter',
+  'Laborers · Albion Crafter': 'İşçiler · Albion Crafter', 'Your levels · Albion Crafter': 'Seviyelerin · Albion Crafter',
+  'Refresh': 'Yenile', 'Refresh prices': 'Fiyatları yenile', 'Loading…': 'Yükleniyor…', 'Character': 'Karakter', 'Game server': 'Oyun sunucusu', 'Pages': 'Sayfalar',
+  'No character yet': 'Henüz karakter yok', '+ Add a character…': '+ Karakter ekle…', '✓ Saved': '✓ Kaydedildi', 'Not saved: browser storage is off': 'Kaydedilemedi: tarayıcı depolaması kapalı',
+  'Your character: levels and focus are saved per character': 'Karakterin: seviyeler ve odak karakter başına kaydedilir',
+  'Your character: settings are saved per character': 'Karakterin: ayarlar karakter başına kaydedilir',
+  'Your levels and settings are saved in this browser': 'Seviyelerin ve ayarların bu tarayıcıda kaydedilir',
+  'Europe': 'Avrupa', 'Americas': 'Amerika', 'Asia': 'Asya',
+  '☀ Light': '☀ Açık', '☾ Dark': '☾ Koyu', 'Switch to the light theme': 'Açık temaya geç', 'Switch to the dark theme': 'Koyu temaya geç',
+  // calculator
+  'Calculator': 'Hesap makinesi', 'Copy': 'Kopyala', 'Copied': 'Kopyalandı', 'Hide the calculator': 'Hesap makinesini gizle', 'Hide': 'Gizle',
+  'Copy the result': 'Sonucu kopyala', 'Sum to work out': 'Hesaplanacak işlem', 'Earlier results': 'Önceki sonuçlar', 'Use this result': 'Bu sonucu kullan',
+  'Check the sum': 'İşlemi kontrol et', 'Take off the market tax and fees': 'Pazar vergisini ve ücretlerini düş',
+  'Sell now with Premium: 4% tax': 'Premium ile hemen sat: %4 vergi', 'Sell order with Premium: 4% tax + 2.5% setup fee': 'Premium ile satış emri: %4 vergi + %2,5 kurulum ücreti',
+  'Sell order without Premium: 8% tax + 2.5% setup fee': 'Premium olmadan satış emri: %8 vergi + %2,5 kurulum ücreti',
+  // crafting controls
+  'Category': 'Kategori', 'All categories': 'Tüm kategoriler', '★ Favorites': '★ Favoriler', 'Tier': 'Kademe', 'Enchantment': 'Efsun',
+  'Shop for materials in': 'Malzemeleri nereden al', 'Craft city only': 'Sadece üretim şehri', '+1 city': '+1 şehir', '+2 cities': '+2 şehir', 'Any city': 'Herhangi bir şehir',
+  'Sell in': 'Satış yeri', 'Craft city': 'Üretim şehri', 'Best city': 'En iyi şehir', "Don't sell in Caerleon": "Caerleon'da satma",
+  'Never pick Caerleon or its Black Market as the best place to sell': "Caerleon'u ve Karaborsa'yı asla en iyi satış yeri seçme",
+  'Never pick Caerleon as the best place to sell': "Caerleon'u asla en iyi satış yeri seçme",
+  'How many to craft': 'Kaç tane üretilecek', 'Use focus': 'Odak kullan', 'Journals': 'Günlükler', 'More settings': 'Diğer ayarlar', 'Craft in': 'Üretim yeri',
+  'Bonus city for each item': 'Her eşya için bonus şehri', 'Cities': 'Şehirler', 'Rests': 'Dinlenme yerleri', 'Hideout or island': 'Sığınak veya ada', 'Hideout bonus, %': 'Sığınak bonusu, %',
+  'How you buy materials': 'Malzemeyi nasıl alırsın', 'Buy now (instant)': 'Hemen al (anında)', 'Buy order (wait, cheaper)': 'Alış emri (bekle, daha ucuz)',
+  'How you sell': 'Nasıl satarsın', 'Sell order (wait)': 'Satış emri (bekle)', 'Sell now (instant)': 'Hemen sat (anında)', '7-day average': '7 günlük ortalama',
+  'Daily bonus': 'Günlük bonus', 'None': 'Yok', 'Station fee per 100 nutrition': '100 besin başına istasyon ücreti', 'Focus you have': 'Sahip olduğun odak',
+  'Ignore prices older than': 'Şundan eski fiyatları yok say', '6 hours': '6 saat', '12 hours': '12 saat', '1 day': '1 gün', '2 days': '2 gün', '1 week': '1 hafta', 'Any age': 'Ne kadar eski olursa olsun',
+  'Premium (4% tax instead of 8%)': 'Premium (%8 yerine %4 vergi)', 'Premium': 'Premium',
+  'Best crafts for this trip': 'Bu yolculuk için en iyi üretimler', 'Your favorites': 'Favorilerin', 'Find an item': 'Eşya ara', 'Find an item: claymore, bag, robe…': 'Eşya ara: kılıç, çanta, cüppe…',
+  'All': 'Tümü', 'Profitable': 'Kârlı', 'Only with focus': 'Sadece odakla', 'Loss': 'Zarar', 'No price': 'Fiyat yok', 'Show': 'Göster', 'Sort by': 'Sırala',
+  'Download CSV': 'CSV indir', 'Download this list as a spreadsheet file (CSV)': 'Bu listeyi tablo dosyası (CSV) olarak indir',
+  'Most profit': 'En çok kâr', 'Silver per focus': 'Odak başına gümüş', 'Best margin': 'En iyi marj', 'Sells fastest': 'En hızlı satan', 'Show more': 'Daha fazla göster',
+  'Makes money even without focus': 'Odaksız bile kâr eder', 'Only makes money if you spend focus': 'Sadece odak harcarsan kâr eder', 'Loses money at these prices': 'Bu fiyatlarla zarar eder', 'Some prices are missing': 'Bazı fiyatlar eksik',
+  'Add to favorites': 'Favorilere ekle', 'Remove from favorites': 'Favorilerden çıkar',
+  'Prices not loading?': 'Fiyatlar yüklenmiyor mu?', 'Load pasted data': 'Yapıştırılan veriyi yükle', 'Forget saved prices': 'Kayıtlı fiyatları unut',
+  'Pick an item on the left.': 'Soldan bir eşya seç.', 'Nothing matches. Pick another category or more tiers.': 'Eşleşen yok. Başka bir kategori veya daha fazla kademe seç.',
+  'No favorites yet. Click the ☆ next to an item to add it here.': 'Henüz favori yok. Buraya eklemek için bir eşyanın yanındaki ☆ işaretine tıkla.',
+  'Loading prices…': 'Fiyatlar yükleniyor…',
+  // item panel
+  'Every tier and enchantment': 'Tüm kademe ve efsunlar', 'Buy materials': 'Malzeme al', 'Craft': 'Üret', 'Craft and sell': 'Üret ve sat', 'Sell': 'Sat', 'Already have': 'Zaten var',
+  'Your own stock': 'Kendi stoğun', 'No price yet': 'Henüz fiyat yok', 'You spend': 'Harcadığın', 'You get after tax': 'Vergi sonrası eline geçen', 'Profit': 'Kâr', 'Focus used': 'Kullanılan odak',
+  'Days to sell': 'Satış süresi (gün)', 'none': 'yok', 'off': 'kapalı', 'no price': 'fiyat yok', 'no sales data': 'satış verisi yok',
+  'Buy everything in one city': 'Her şeyi tek şehirden al', 'Buy everything in': 'Hepsini al', 'Materials cost': 'Malzeme maliyeti', 'cheapest': 'en ucuz',
+  'Carry it: which mount': 'Taşıma: hangi binek', 'Mount': 'Binek', 'Carries (kg)': 'Taşır (kg)', 'Cheapest price': 'En ucuz fiyat', 'Silver per kg': 'Kg başına gümüş', 'Trips': 'Sefer',
+  'Plan another weight': 'Başka bir ağırlık planla', 'Back to this load': 'Bu yüke dön', 'Mount prices are the cheapest in any city.': 'Binek fiyatları herhangi bir şehirdeki en ucuz fiyattır.',
+  'Prices in every city': 'Her şehirdeki fiyatlar', 'Material': 'Malzeme', 'Price': 'Fiyat', 'Buy now': 'Hemen al', 'Buy order': 'Alış emri', 'Sell order': 'Satış emri', 'Sell now': 'Hemen sat',
+  'Sold for': 'Satıldığı fiyat', 'Sold / day': 'Satış / gün', 'your own price': 'kendi fiyatın', 'Back to the best route': 'En iyi rotaya dön',
+  'Green is the best price in each row. Click a price to buy or sell there.': 'Yeşil, her satırdaki en iyi fiyattır. Orada almak veya satmak için bir fiyata tıkla.',
+  'What do these prices mean?': 'Bu fiyatlar ne anlama geliyor?', 'Posting orders': 'Emir vermek', '✓': '✓',
+  'The cheapest price someone is selling for. You get the items instantly.': 'Birinin sattığı en ucuz fiyat. Eşyaları hemen alırsın.',
+  'The cheapest price someone is selling for. You get it instantly.': 'Birinin sattığı en ucuz fiyat. Hemen alırsın.',
+  'Sell instantly to the highest buy order. Tax only, usually less money.': 'En yüksek alış emrine hemen sat. Sadece vergi, genelde daha az para.',
+  'What it actually sold for on average over the last 7 days.': 'Son 7 günde ortalama gerçekte satıldığı fiyat.',
+  'Make the materials yourself': 'Malzemeleri kendin yap', 'You need': 'Gereken', 'Buy at': 'Alış fiyatı', 'Refine, no focus': 'Arıt, odaksız', 'Refine with focus': 'Odakla arıt', 'Saves': 'Kazanç',
+  'Refine them from raw resources in their bonus city instead of buying them.': 'Satın almak yerine onları bonus şehirlerinde ham kaynaktan arıt.',
+  'Buying the refined materials is cheaper than refining them at these prices.': 'Bu fiyatlarla arıtılmış malzemeyi almak arıtmaktan daha ucuz.',
+  'Enchant it yourself': 'Kendin efsunla', 'Craft directly': 'Doğrudan üret', 'Craft .0 + enchant': '.0 üret + efsunla', 'Cheaper': 'Daha ucuz', 'Sells for, after tax': 'Vergi sonrası satış', 'Enchant .0': '.0 efsunla',
+  'Craft the plain .0 item and use runes (.1), souls (.2) and relics (.3), instead of crafting with enchanted materials. Per item.': 'Efsunlu malzemeyle üretmek yerine düz .0 eşyayı üret ve rün (.1), ruh (.2) ve kalıntı (.3) kullan. Eşya başına.',
+  'Quality': 'Kalite', 'Chance': 'Şans', 'Normal': 'Normal', 'Good': 'İyi', 'Outstanding': 'Seçkin', 'Excellent': 'Mükemmel', 'Masterpiece': 'Şaheser',
+  'Crafted items sometimes come out better than Normal and sell for more.': 'Üretilen eşyalar bazen Normalden iyi çıkar ve daha pahalıya satılır.',
+  'Loading prices for each quality…': 'Her kalite için fiyatlar yükleniyor…', 'Price trend': 'Fiyat eğilimi', 'Loading 30 days of sales…': '30 günlük satışlar yükleniyor…',
+  'Average price (line) and how many sold (bars) each day, last 30 days.': 'Son 30 gün, her gün ortalama fiyat (çizgi) ve satılan adet (çubuklar).',
+  'No sales recorded in the last 30 days.': 'Son 30 günde satış kaydı yok.', 'No sales in this city in the last 30 days.': 'Bu şehirde son 30 günde satış yok.',
+  'Quick fill': 'Hızlı doldur', 'Level': 'Seviye', 'Clear': 'Temizle', 'Mastery': 'Ustalık', 'all items': 'tüm eşyalar', 'no reduction': 'azalma yok',
+  'Enter all your levels on one page →': 'Tüm seviyelerini tek sayfada gir →', 'All your levels →': 'Tüm seviyelerin →',
+  // refining
+  'Metal bars': 'Metal külçeler', 'Planks': 'Kalaslar', 'Cloth': 'Kumaş', 'Leather': 'Deri', 'Stone blocks': 'Taş bloklar', 'Resource': 'Kaynak', 'Settings': 'Ayarlar',
+  'How you buy': 'Nasıl alırsın', 'Buy in': 'Alış yeri', 'Refining city': 'Arıtma şehri', 'Cheapest city': 'En ucuz şehir', 'Daily bonus today': 'Bugünkü günlük bonus',
+  'Station fee': 'İstasyon ücreti', 'Focus': 'Odak', 'Profit, no focus': 'Kâr, odaksız', 'Profit, focus': 'Kâr, odaklı', 'Silver / focus': 'Gümüş / odak',
+  'Best use of your focus': 'Odağını en iyi nasıl kullanırsın', 'Refining and crafting': 'Arıtma ve üretim', 'No focus': 'Odaksız', 'Skip': 'Geç', 'craft': 'üretim',
+  'Profit per unit': 'Birim başına kâr', 'Scenario': 'Senaryo', 'Return': 'Geri dönüş', 'Cost': 'Maliyet', 'Margin': 'Marj', 'Per 1,000': '1.000 başına', 'Plan a batch': 'Parti planla',
+  'Units': 'Adet', 'As many as my focus allows': 'Odağımın yettiği kadar', 'All five resources': 'Beş kaynağın hepsi', 'Your settings': 'Senin ayarların', 'Your settings, with focus': 'Senin ayarların, odakla',
+  'Daily bonus +10%': 'Günlük bonus +%10', 'Daily bonus +20%': 'Günlük bonus +%20', 'Daily bonus +20%, with focus': 'Günlük bonus +%20, odakla', 'Total cost': 'Toplam maliyet',
+  'profitable as is': 'olduğu gibi kârlı', 'only on a daily bonus day': 'sadece günlük bonus gününde', 'only with focus': 'sadece odakla', 'loses silver': 'gümüş kaybettirir',
+  // trade
+  'What to trade': 'Ne ticareti yapılacak', 'Resources': 'Kaynaklar', 'Refined resources (bars, planks, cloth…)': 'Arıtılmış kaynaklar (külçe, kalas, kumaş…)', 'Raw resources (ore, logs, fiber…)': 'Ham kaynaklar (cevher, kütük, lif…)',
+  'You carry with': 'Taşıma aracı', 'Carry weight (kg)': 'Taşıma kapasitesi (kg)', 'Silver to spend': 'Harcanacak gümüş', 'Sells within (days)': 'Kaç günde satılır', 'Avoid Caerleon': "Caerleon'dan kaçın",
+  'Skip Caerleon and its Black Market for buying and selling': "Alış ve satışta Caerleon'u ve Karaborsa'yı atla", 'Buy no more than the destination sells in this many days (0 = no limit)': 'Hedefin bu kadar günde sattığından fazlasını alma (0 = sınır yok)',
+  'Your trip': 'Yolculuğun', 'Best trades': 'En iyi ticaretler', 'Most profit per trip': 'Sefer başına en çok kâr', 'Most profit each': 'Tanesi başına en çok kâr', 'Item': 'Eşya',
+  'Profit each': 'Tanesi başına kâr', 'Sold / day there': 'Orada satış / gün', 'Per trip': 'Sefer başına', 'Trip profit': 'Sefer kârı', 'Another weight': 'Başka bir ağırlık', 'no data': 'veri yok',
+  'Profit each = what it sells for after tax and fees − what it costs. Per trip = as many as your mount carries, your silver buys and the destination sells in the days you set, whichever is fewest. Travel time and danger aren\'t counted: routes through Caerleon cross red zones.':
+    'Tanesi başına kâr = vergi ve ücretlerden sonraki satış − maliyet. Sefer başına = bineğinin taşıdığı, gümüşünün yettiği ve hedefin belirlediğin günlerde sattığı miktarın en küçüğü. Yol süresi ve tehlike hesaba katılmaz: Caerleon üzerinden geçen rotalar kırmızı bölgelerden geçer.',
+  // laborers
+  'Laborer': 'İşçi', 'Market': 'Pazar', 'Happiness (%)': 'Mutluluk (%)', 'Full journals': 'Dolu günlükler', 'Journal': 'Günlük', 'Empty costs': 'Boş fiyatı', 'Full sells for': 'Dolu satış fiyatı',
+  'Laborer brings back': 'İşçinin getirdiği', 'Best': 'En iyisi', 'Over the empty journal': 'Boş günlüğe göre', 'Give to laborer': 'İşçiye ver', 'Sell it': 'Sat', 'Best city for each': 'Her biri için en iyi şehir',
+  'after tax': 'vergi sonrası', 'loot has no prices': 'ganimetin fiyatı yok', "A laborer's happiness, from their house's furniture: 50% to 150%": 'İşçinin evindeki mobilyalardan gelen mutluluğu: %50 ile %150 arası',
+  "A laborer brings back the journal's item count (from the game files) × their happiness, each item drawn with its chance; the value is what those items sell for after tax. Empty journals are bought and full ones sold in the market above.":
+    'İşçi, günlüğün eşya sayısı (oyun dosyalarından) × mutluluğu kadar eşya getirir, her eşya kendi şansıyla gelir; değer, bu eşyaların vergi sonrası satış fiyatıdır. Boş günlükler yukarıdaki pazardan alınır, dolular orada satılır.',
+  // your levels
+  'Welcome! Enter your crafting levels': 'Hoş geldin! Üretim seviyelerini gir', 'Done, show me what to craft': 'Tamam, ne üreteceğimi göster', 'Skip for now': 'Şimdilik geç',
+  'Find a mastery or item': 'Ustalık veya eşya ara', 'Fill everything': 'Hepsini doldur', 'Set every mastery': 'Tüm ustalıkları ayarla', 'Clear all': 'Hepsini temizle', 'Level for everything': 'Hepsi için seviye',
+  'claymore, bag, potion, planks…': 'kılıç, çanta, iksir, kalas…', 'Fill them in': 'Doldur', 'Not now': 'Şimdi değil',
+  // categories and masteries
+  'Weapons': 'Silahlar', 'Swords': 'Kılıçlar', 'Axes': 'Baltalar', 'Maces': 'Gürzler', 'Hammers': 'Çekiçler', 'War Gloves': 'Savaş Eldivenleri', 'Crossbows': 'Arbaletler', 'Bows': 'Yaylar',
+  'Spears': 'Mızraklar', 'Daggers': 'Hançerler', 'Quarterstaffs': 'Uzun Sopalar', 'Shapeshifter Staffs': 'Şekil Değiştirici Asaları', 'Nature Staffs': 'Doğa Asaları', 'Fire Staffs': 'Ateş Asaları',
+  'Holy Staffs': 'Kutsal Asalar', 'Arcane Staffs': 'Gizem Asaları', 'Frost Staffs': 'Buz Asaları', 'Cursed Staffs': 'Lanetli Asalar', 'Armor': 'Zırh', 'Plate Helmets': 'Plaka Miğferler',
+  'Plate Armor': 'Plaka Zırhlar', 'Plate Boots': 'Plaka Botlar', 'Leather Hoods': 'Deri Başlıklar', 'Leather Jackets': 'Deri Ceketler', 'Leather Shoes': 'Deri Ayakkabılar',
+  'Cloth Cowls': 'Kumaş Kukuletalar', 'Cloth Robes': 'Kumaş Cüppeler', 'Cloth Sandals': 'Kumaş Sandaletler', 'Off-hands': 'Yan El', 'Shields': 'Kalkanlar',
+  'Tomes, Orbs & Totems': 'Kitaplar, Küreler ve Totemler', 'Torches & Horns': 'Meşaleler ve Borular', 'Bags & Capes': 'Çantalar ve Pelerinler', 'Bags': 'Çantalar', 'Capes': 'Pelerinler',
+  'Faction & Artifact Capes': 'Grup ve Eser Pelerinleri', 'Gathering': 'Toplama', 'Tools': 'Aletler', 'Harvester Gear': 'Hasatçı Teçhizatı', 'Skinner Gear': 'Derici Teçhizatı',
+  'Miner Gear': 'Madenci Teçhizatı', 'Quarrier Gear': 'Taşçı Teçhizatı', 'Lumberjack Gear': 'Oduncu Teçhizatı', 'Fisherman Gear': 'Balıkçı Teçhizatı', 'Potions & Food': 'İksirler ve Yemekler',
+  'Potions': 'İksirler', 'Food': 'Yemekler', 'Cooking Ingredients': 'Yemek Malzemeleri', 'Butchering': 'Kasaplık', 'Metal Bars': 'Metal Külçeler', 'Stone Blocks': 'Taş Bloklar',
+  'Mounts & Furniture': 'Binekler ve Mobilyalar', 'Mounts': 'Binekler', 'Furniture': 'Mobilyalar', 'Cooking': 'Aşçılık', 'Siege Equipment': 'Kuşatma Teçhizatı', 'Tracking Toolkit': 'İz Sürme Takımı',
+  'Ore Smelter (metal bars)': 'Cevher Eritici (metal külçeler)', 'Wood Planer (planks)': 'Kalasçı (kalaslar)', 'Fiber Weaver (cloth)': 'Lif Dokumacısı (kumaş)', 'Hide Tanner (leather)': 'Deri Tabakçısı (deri)',
+  'Stone Cutter (stone blocks)': 'Taş Kesici (taş bloklar)', 'Mount Trainer (mounts)': 'Binek Eğitmeni (binekler)', 'Harvester (sickle and gear)': 'Hasatçı (orak ve teçhizat)',
+  'Skinner (skinning knife and gear)': 'Derici (yüzme bıçağı ve teçhizat)', 'Miner (pickaxe and gear)': 'Madenci (kazma ve teçhizat)', 'Quarrier (stone hammer and gear)': 'Taşçı (taş çekici ve teçhizat)',
+  'Lumberjack (axe and gear)': 'Oduncu (balta ve teçhizat)', 'Fisherman (fishing rod and gear)': 'Balıkçı (olta ve teçhizat)',
+  // longer sentences in the item panel
+  'Profit per craft without focus on this trip. Click one to switch.': 'Bu yolculukta odaksız üretim başına kâr. Geçmek için birine tıkla.',
+  'Profit per craft with focus on this trip. Click one to switch.': 'Bu yolculukta odakla üretim başına kâr. Geçmek için birine tıkla.',
+  'Buying on the way earns': 'Yolda alışveriş etmek', 'The materials weigh': 'Malzemelerin ağırlığı', 'Cheapest mount that carries it in one trip:': 'Tek seferde taşıyan en ucuz binek:',
+  'Planning a load of': 'Planlanan yük:', 'Least silver per kg:': 'Kg başına en az gümüş:', 'No single mount carries all of it: split it over the trips below.': 'Tek bir binek hepsini taşıyamaz: aşağıdaki seferlere böl.',
+  'No mount prices yet. Press Refresh.': 'Henüz binek fiyatı yok. Yenile’ye bas.',
+  "Carry weight is the mount's own load from the game files (Elder's Transport Ox 3,200 kg, Transport Mammoth 22,520 kg); your bag and character carry a bit more. Horses and mules add no carry weight. The Mammoth is the slowest (+30% speed).":
+    'Taşıma kapasitesi bineğin oyun dosyalarındaki kendi yüküdür (Yüce Yük Öküzü 3.200 kg, Yük Mamutu 22.520 kg); çantan ve karakterin biraz daha taşır. Atlar ve katırlar taşıma kapasitesi eklemez. Mamut en yavaşıdır (+%30 hız).',
+  'The highest price someone is offering. Post your own order at about this price and wait for sellers. Usually cheaper; adds a 2.5% fee.': 'Birinin önerdiği en yüksek fiyat. Kendi emrini bu fiyat civarında ver ve satıcıları bekle. Genelde daha ucuz; %2,5 ücret ekler.',
+  'List your items at about the cheapest current price and wait for buyers. 2.5% fee plus tax.': 'Eşyalarını şu anki en ucuz fiyat civarında listele ve alıcıları bekle. %2,5 ücret artı vergi.',
+  'List at about the cheapest current price and wait for buyers. 2.5% fee plus tax.': 'Şu anki en ucuz fiyat civarında listele ve alıcıları bekle. %2,5 ücret artı vergi.',
+  "How many sold a day in that city, on average over the last 7 days. Selling more than this takes longer; for materials it shows where they're traded most.": 'O şehirde son 7 günde ortalama günde kaç tane satıldığı. Bundan fazlasını satmak daha uzun sürer; malzemelerde en çok nerede alınıp satıldığını gösterir.',
+  'The kind of price the calculator is using. Switch it with the buttons above the table.': 'Hesaplamanın kullandığı fiyat türü. Tablonun üstündeki düğmelerle değiştir.',
+  'Your trip suggests 1 silver above the top buy order and 1 below the cheapest listing, so yours is first in line.': 'Yolculuğun, en yüksek alış emrinin 1 gümüş üstünü ve en ucuz ilanın 1 altını önerir; böylece seninki sırada ilk olur.',
+  'Click a city to plan with it.': 'Planlamak için bir şehre tıkla.', 'Sell it': 'Sat',
+  'Focus per craft shown in game': 'Oyunda görünen üretim başına odak',
+  'Counting the chance of a better quality, one sells for about': 'Daha iyi kalite şansı hesaba katılınca bir tanesi ortalama yaklaşık',
+  "more after tax. Chances are the game's base ones; your specialization and focus raise them a little. * no listing for that quality, so it counts at the price of the quality below.":
+    'vergi sonrası daha fazla eder. Şanslar oyunun temel değerleridir; uzmanlığın ve odağın onları biraz artırır. * O kalitede ilan yok, bir alt kalitenin fiyatından sayılır.',
+  'Recipes, focus costs, city bonuses and journals come from the game files (': 'Tarifler, odak maliyetleri, şehir bonusları ve günlükler oyun dosyalarından gelir (',
+  '). Return rate = 1 − 1 ÷ (1 + production bonus): city 18%, city specialty +15%, focus +59%, daily bonus +10/20%. Focus cost = base × 0.5^(efficiency ÷ 10,000). Tax 4% with Premium (8% without), plus 2.5% for placing an order. Prices from the':
+    '). Geri dönüş oranı = 1 − 1 ÷ (1 + üretim bonusu): şehir %18, şehir uzmanlığı +%15, odak +%59, günlük bonus +%10/20. Odak maliyeti = taban × 0,5^(verimlilik ÷ 10.000). Vergi Premium ile %4 (olmadan %8), emir vermek için +%2,5. Fiyatlar:',
+  ", normal quality. Transport and risk aren't counted.": ', normal kalite. Taşıma ve risk hesaba katılmaz.',
+  'Prices load from the Albion Online Data Project in your browser. If your network blocks it, open a link, copy the whole page, paste it here and press Load. One link at a time.':
+    'Fiyatlar tarayıcında Albion Online Data Project’ten yüklenir. Ağın engelliyorsa bir bağlantıyı aç, tüm sayfayı kopyala, buraya yapıştır ve Yükle’ye bas. Her seferinde bir bağlantı.',
+  "Your Destiny Board levels decide how much focus each craft costs. Enter them once here and every profit on the site will match your character. They're saved in this browser, so you won't need to enter them again. Playing more than one character? Add each one with the picker at the top right and they keep their own levels. You can skip this and come back any time from":
+    'Kader Tahtası seviyelerin her üretimin ne kadar odak harcadığını belirler. Onları burada bir kez gir; sitedeki her kâr karakterine uyar. Bu tarayıcıda kaydedilirler, tekrar girmen gerekmez. Birden fazla karakterin mi var? Her birini sağ üstteki seçiciden ekle; her biri kendi seviyelerini tutar. Bunu geçip istediğin zaman şuradan dönebilirsin:',
+  'at the top.': 'üstte.',
+  "Focus cost = base × 0.5^(efficiency ÷ 10,000). Each mastery level gives 30 efficiency, each level of an item's own specialization 250, and every specialization level in the same mastery adds 30 (18 for potions) to all its items. The percentage under each box is how much less focus that item costs with these levels. If a number doesn't match the game, type the focus cost the game shows for that item on the Crafting page.":
+    'Odak maliyeti = taban × 0,5^(verimlilik ÷ 10.000). Her ustalık seviyesi 30 verimlilik, eşyanın kendi uzmanlığının her seviyesi 250 verir ve aynı ustalıktaki her uzmanlık seviyesi tüm eşyalarına 30 (iksirlerde 18) ekler. Her kutunun altındaki yüzde, bu seviyelerle o eşyanın ne kadar daha az odak harcadığıdır. Bir sayı oyunla uyuşmazsa, oyunun gösterdiği odak maliyetini Üretim sayfasında o eşya için yaz.'
+};
+
+// Whole sentences with numbers or names in them: [pattern, replacement]
+const PATTERNS = [
+  [/^Your trip: ([\d,]+) crafts$/, 'Yolculuğun: $1 üretim'],
+  [/^([\d,]+) items · ([\d,]+) crafts each$/, '$1 eşya · her biri $2 üretim'],
+  [/^(Europe|Americas|Asia) · prices just updated$/, (m, s) => `${TR[s]} · fiyatlar yeni güncellendi`],
+  [/^(Europe|Americas|Asia) · prices saved$/, (m, s) => `${TR[s]} · fiyatlar kayıtlı`],
+  [/^(Europe|Americas|Asia) · prices from just now$/, (m, s) => `${TR[s]} · fiyatlar az önceki`],
+  [/^(Europe|Americas|Asia) · prices from (\d+)([mhd]) ago$/, (m, s, n, u) => `${TR[s]} · fiyatlar ${n} ${{ m: 'dk', h: 'sa', d: 'gün' }[u]} önceki`],
+  [/^(Europe|Americas|Asia) · prices (now|\d+[mhd]) old$/, (m, s, a) => `${TR[s]} · fiyatlar ${a === 'now' ? 'yeni' : a.replace(/m$/, ' dk').replace(/h$/, ' sa').replace(/d$/, ' gün') + ' eski'}`],
+  [/^Loading (Europe|Americas|Asia) prices (\d+)\/(\d+)$/, (m, s, a, b) => `${TR[s]} fiyatları yükleniyor ${a}/${b}`],
+  [/^Buy materials in (.+), craft ([\d,]+) in (.+?) and sell there\.$/, (m, a, n, c) => `Malzemeleri ${a.replace(/ and /g, ' ve ')} şehrinden al, ${c} şehrinde ${n} tane üret ve orada sat.`],
+  [/^Buy materials in (.+), craft ([\d,]+) in (.+?), sell in (.+)\.$/, (m, a, n, c, s) => `Malzemeleri ${a.replace(/ and /g, ' ve ')} şehrinden al, ${c} şehrinde ${n} tane üret, ${s} şehrinde sat.`],
+  [/^Profit ([+−][\d,]+)$/, 'Kâr $1'], [/^Loss ([+−][\d,]+)$/, 'Zarar $1'],
+  [/^\(([+−][\d,]+) each\)\.$/, '(tanesi $1).'],
+  [/^Buy everything in (.+)$/, '$1 şehrinden hepsini al'], [/^Shop in 1 more city$/, '1 şehirde daha alışveriş'], [/^Shop in 2 more cities$/, '2 şehirde daha alışveriş'], [/^Shop in any city$/, 'Herhangi bir şehirde alışveriş'],
+  [/^Your levels: (.+)$/, (m, a) => `Seviyelerin: ${TR[a] || a}`],
+  [/^(.+): full journals$/, '$1: dolu günlükler'],
+  [/^([\d,]+) of ([\d,]+) items make money · (.+)$/, '$2 eşyadan $1 tanesi kâr ediyor · $3'],
+  [/^([\d,]+) of ([\d,]+) masteries set$/, '$2 ustalıktan $1 tanesi ayarlı'],
+  [/^([+−][\d,]+) \/ craft$/, '$1 / üretim'],
+  [/^more than buying everything in (.+)\.$/, 'daha fazla kazandırır (hepsini $1 şehrinden almaya göre).'],
+  [/^, ([\d,.]+ kg) of it bought outside (.+)\.$/, ', $1 kadarı $2 dışında alındı.'], [/^, all bought outside (.+)\.$/, ', hepsi $1 dışında alındı.'],
+  [/^\(([\d,.]+ kg)\) for$/, '($1) fiyatı'], [/^in (.+?) · (\d+) trips? for this load\.$/, '$1 şehrinde · bu yük için $2 sefer.'], [/^in ([A-Z][A-Za-z ]+)\.$/, '$1 şehrinde.'], [/^in ([A-Z][A-Za-z ]+)$/, '$1 şehrinde'],
+  [/^All materials for ([\d,]+) crafts from one market, then carry them to (.+)\. Click a city to plan with it\.$/, 'Tüm malzemeleri ($1 üretim için) tek pazardan al, sonra $2 şehrine taşı. Planlamak için bir şehre tıkla.'],
+  [/^All materials for ([\d,]+) (.+) from one market, then carry them to (.+)\. Click a city to plan with it\.$/, '$1 $2 için tüm malzemeleri tek pazardan al, sonra $3 şehrine taşı. Planlamak için bir şehre tıkla.'],
+  [/^\(([+−][\d,]+) with focus\)\.$/, '(odakla $1).'], [/^([\d,]+) to sell$/, '$1 satılacak'],
+  [/^Buy (\d+) empty (.+?)s?$/, 'Boş günlük al: $1 × $2'], [/^Sell (\d+) full journals?$/, 'Dolu günlük sat: $1'],
+  [/^Craft and sell · (.+)$/, 'Üret ve sat · $1'], [/^Craft · (.+)$/, 'Üret · $1'],
+  [/^Refining them yourself adds$/, 'Kendin arıtırsan kazanç'], [/^without focus$/, 'odaksız'],
+  [/^on average instead of ([\d,]+) \(([+−-]?[\d.]+%)\)\. For your ([\d,]+) that is about$/, 'satılır ($1 yerine, $2). $3 tanen için bu yaklaşık'],
+  [/^(Sell order|Sell now) in (.+)$/, (m, a, c) => `${c}: ${a === 'Sell order' ? 'satış emri' : 'hemen sat'}`],
+  [/^Last 7 days: (.+?) on average,$/, 'Son 7 gün: ortalama $1,'],
+  [/^Last 7 days: (.+?) on average\. About ([\d.,]+) sold a day over 30 days\.$/, 'Son 7 gün: ortalama $1. 30 günde günde yaklaşık $2 satıldı.'],
+  [/^against the 30-day ([\d,]+)\. About ([\d.,]+) sold a day over 30 days\.$/, '(30 günlük ortalama $1). 30 günde günde yaklaşık $2 satıldı.'],
+  [/^About ([\d.,]+) sell a day in (.+?)\. (.*)$/, '$2 şehrinde günde yaklaşık $1 satılıyor. $3'],
+  [/^Type it to match the game exactly for every tier and enchantment of (.+)\.$/, '$1 için her kademe ve efsunda oyunla birebir eşleşmesi için yaz.'],
+  [/^Each craft fills ([\d.]+)% of an? (.+) \(([\d.]+) crafts per journal\)(?:: empty ([\d,]+), full sells for ([\d,]+))?\.$/, (m, p, j, n, e, f) => `Her üretim bir ${j} günlüğünün %${p} kadarını doldurur (günlük başına ${n} üretim)${e ? `: boş ${e}, dolu ${f}` : ''}.`],
+  [/^Every (.+) mastery$/, (m, a) => `Tüm ${TR[a] || a} ustalıkları`], [/^Fill (.+)$/, (m, a) => `${TR[a] || a} doldur`], [/^All of (.+)$/, (m, a) => `${TR[a] || a} hepsi`], [/^Clear (.+)$/, (m, a) => `${TR[a] || a} temizle`]
+];
+
+// Pieces inside longer sentences
+const TOKENS = [
+  [/(\d)\/day\b/g, '$1/gün'], [/ → sell /g, ' → sat: '], [/\bslow: ~([\d.,]+) days\b/g, 'yavaş: ~$1 gün'],
+  [/ · craft in /g, ' · üretim yeri: '], [/ · return /g, ' · geri dönüş '], [/, with focus /g, ', odakla '], [/ focus per craft\b/g, ' odak / üretim'], [/\bfocus each\b/g, 'odak / adet'],
+  [/\bwith your focus\b/g, 'odağınla'], [/ per craft · you need /g, ' / üretim · gereken '], [/ per craft\b/g, ' / üretim'], [/\bnever returned\b/g, 'geri dönmez'], [/ per refine\b/g, ' / arıtma'],
+  [/^Buy now: /, 'Hemen al: '], [/^Buy order: /, 'Alış emri: '], [/^Sell order: /, 'Satış emri: '], [/^Sell now: /, 'Hemen sat: '], [/^Use your own: /, 'Kendininkini kullan: '],
+  [/\(top bid; post at ([\d,]+)\)/, '(en yüksek teklif; $1 ile ver)'], [/\(cheapest listing; list at ([\d,]+)\)/, '(en ucuz ilan; $1 ile listele)'],
+  [/^Craft ([\d,]+) × /, 'Üret: $1 × '], [/\(([\d,]+) with focus\)/g, '($1 odakla)'], [/ bonus\b/g, ' bonus'],
+  [/\bcarry to\b/g, 'taşınacak yer:'], [/\bno price for\b/g, 'fiyatı yok:'], [/\bbuy where you make it: nothing to carry\b/g, 'ürettiğin yerden al: taşıma yok'],
+  [/\byour mount is full\b/g, 'binek dolu'], [/\byour silver runs out\b/g, 'gümüş biter'], [/\ball that sells in time\b/g, 'zamanında satılan kadar'], [/\bno sales data there\b/g, 'orada satış verisi yok'],
+  [/\bbuy now\b/g, 'hemen al'], [/\bbuy order\b/g, 'alış emri'], [/\bsell order\b/g, 'satış emri'], [/\bsell now\b/g, 'hemen sat'], [/, after tax\b/g, ', vergi sonrası'],
+  [/ sell a day in /g, ' satılıyor (gün): '], [/\bitems: /g, 'eşya: '], [/ silver each\b/g, ' gümüş / adet'], [/\bspeed\b/g, 'hız'],
+  [/^Silver per focus point\. Spend focus from the top; flat T4–T6 usually pay without it\./, 'Odak puanı başına gümüş. Odağı en üstten harca; düz T4–T6 genelde odaksız kâr eder.'],
+  [/ at ([\d,]+)(?= \(|$)/g, ' @ $1'], [/\bTax 4% with Premium\./g, 'Vergi: Premium ile %4.'], [/\bTax 8% without Premium\./g, 'Vergi: Premium olmadan %8.'],
+  [/\bStation fee ([\d,]+) per craft\./g, 'İstasyon ücreti: üretim başına $1.'], [/ sold a day\b/g, ' satılıyor (günde)'],
+  [/\bfull in (\d+) days?\b/g, '$1 günde dolar'], [/\ba day\b/g, 'günde'], [/\bfocus refills only with Premium\b/g, 'odak sadece Premium ile dolar']
+];
+
+export function tr(text) {
+  if (lang !== 'tr') return text;
+  const t = text.replace(/\s+/g, ' ');
+  if (TR[t] != null) return TR[t];
+  let out = t;
+  const p = PATTERNS.find(([re]) => re.test(t));
+  if (p) out = t.replace(p[0], p[1]);
+  for (const [re, rep] of TOKENS) out = out.replace(re, rep); // also finishes sentences a pattern only began
+  out = out.replace(/^([^·]+?) · /, (m, a) => (TR[a.trim()] ? TR[a.trim()] + ' · ' : m)); // "Swords · craft in …"
+  return out === t ? text : out;
+}
+
+const ATTRS = ['placeholder', 'title', 'aria-label', 'label'];
+function translateText(node) {
+  const raw = node.nodeValue, t = raw.trim();
+  if (!t || !/[A-Za-z]/.test(t)) return;
+  const out = tr(t);
+  if (out !== t) node.nodeValue = raw.match(/^\s*/)[0] + out + raw.match(/\s*$/)[0];
+}
+function translateAttrs(el) {
+  for (const a of ATTRS) {
+    const v = el.getAttribute && el.getAttribute(a);
+    if (v && /[A-Za-z]/.test(v)) { const out = tr(v.trim()); if (out !== v.trim()) el.setAttribute(a, out); }
+  }
+}
+function translateTree(root) {
+  if (root.nodeType === 3) { translateText(root); return; }
+  if (root.nodeType !== 1 || root.closest && root.closest('script,style,[data-no-tr]')) return;
+  translateAttrs(root);
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (n.nodeType === 3) { if (!n.parentElement.closest('script,style,[data-no-tr]')) translateText(n); }
+    else translateAttrs(n);
+  }
+}
+
+// Item names in Turkish: call after loading data/items.json
+export async function localizeData(D) {
+  if (lang !== 'tr' || !D) return;
+  try { const r = await fetch('data/names-tr.json'); if (r.ok) Object.assign(D.names, await r.json()); } catch { /* English names stay */ }
+}
+
+function mount() {
+  const bar = document.querySelector('.bar-right');
+  if (bar && !document.getElementById('langBtn')) {
+    bar.insertAdjacentHTML('beforeend', `<button type="button" class="btn theme-btn" id="langBtn" data-no-tr title="${lang === 'tr' ? 'Switch to English' : 'Türkçeye geç'}">${lang === 'tr' ? 'EN' : 'TR'}</button>`);
+    document.getElementById('langBtn').addEventListener('click', () => {
+      try { localStorage.setItem(KEY, lang === 'tr' ? 'en' : 'tr'); } catch { /* ignore */ }
+      location.reload();
+    });
+  }
+  if (lang !== 'tr') return;
+  document.documentElement.lang = 'tr';
+  document.title = tr(document.title);
+  translateTree(document.body);
+  new MutationObserver(list => {
+    for (const m of list) {
+      if (m.type === 'childList') m.addedNodes.forEach(translateTree);
+      else if (m.type === 'characterData') translateText(m.target);
+      else if (m.type === 'attributes') translateAttrs(m.target);
+    }
+  }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+}
+
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
+}
