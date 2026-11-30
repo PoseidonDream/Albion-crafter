@@ -273,26 +273,32 @@ export function routePlan(item, s, data, m, extra = 0, now = Date.now()) {
 /* ---------- a batch of crafts ---------- */
 
 // N crafts, the first ones with focus while it lasts. Returns the shopping list and totals.
+// Returned resources are reused for the next craft, so what you buy covers every craft but the
+// last one's returns, which are left over afterwards (`left`, in units; their value counts as profit).
 export function batch(e, s, N, useFocus) {
   N = Math.max(0, Math.floor(+N || 0));
   const focusCrafts = useFocus && e.fc ? Math.floor(Math.max(0, +s.focus || 0) / e.fc) : 0;
   const Nf = Math.min(N, focusCrafts), Nn = N - Nf;
   const keepsAll = r => r.noReturn || e.item.pr;
-  let mat = 0;
+  const rLast = !N ? 0 : Nn > 0 ? e.rN : e.rF;
+  let mat = 0, leftValue = 0;
   const rows = e.rows.map(r => {
-    const need = keepsAll(r) ? r.qty * N : r.qty * (Nf * (1 - e.rF) + Nn * (1 - e.rN));
+    const returned = keepsAll(r) ? 0 : r.qty * (Nf * e.rF + Nn * e.rN);
+    const lastBack = keepsAll(r) ? 0 : r.qty * rLast;
+    const need = r.qty * N - (returned - lastBack);
     const buy = Math.ceil(need - 1e-9);
     const u = r.unit ? r.unit.u : 0;
-    mat += buy * u;
-    return { ...r, buy, total: buy * u };
+    const left = buy - need + lastBack;
+    mat += buy * u; leftValue += left * u;
+    return { ...r, buy, total: buy * u, left };
   });
   const extra = N * (e.fee + e.silver);
   const items = Nf * e.outF + Nn * e.outN;
   const net = e.sale ? e.sale.net : 0;
   const cost = mat + extra, revenue = items * net, journals = N * (e.jv || 0);
   return { N, Nf, Nn, rows, mat, extra, cost, items, revenue, journals, journalCount: e.journal ? N * e.journal.share : 0,
-    profit: revenue + journals - cost, focusUsed: Nf * e.fc,
-    breakEven: items && e.sale ? cost / items / (net / e.sale.p) : 0 };
+    leftValue, profit: revenue + journals - cost + leftValue, focusUsed: Nf * e.fc,
+    breakEven: items && e.sale ? (cost - leftValue) / items / (net / e.sale.p) : 0 };
 }
 
 // How many crafts your focus covers.
@@ -463,4 +469,58 @@ export function laborerValue(journal, s, m, sellCity, happiness = 1.5, now = Dat
   }
   const items = journal.n * happiness;
   return { items, perItem: per, value: items * per, covered: known, missing };
+}
+
+
+/* ---------- what to craft today ---------- */
+
+// Best mix for today from evaluated crafts `evals`: spend `focus` on the most silver per focus point,
+// then spend the remaining `silver` on what pays best for the silver without focus. No item is
+// crafted beyond what its sell city sells in `days` days; items with no sales data are left out.
+// Returns { picks: [{ e, nf, nn, focus, silver, profit }], focus, silver, profit }.
+export function dayPlan(evals, { focus = 0, silver = 0, days = 1 } = {}) {
+  let F = Math.max(0, focus), B = Math.max(0, silver);
+  const capOf = new Map(), picks = new Map();
+  const cap = e => (capOf.has(e) ? capOf.get(e) : (capOf.set(e, Number.isFinite(e.perDay) && e.perDay > 0 ? e.perDay * days : 0), capOf.get(e)));
+  const pick = e => picks.get(e) || (picks.set(e, { e, nf: 0, nn: 0, focus: 0, silver: 0, profit: 0 }), picks.get(e));
+  const usable = evals.filter(e => e.priced);
+  for (const e of usable.filter(x => x.fc && x.profitF > 0 && x.costF > 0).sort((a, b) => b.spf - a.spf)) {
+    const n = Math.min(Math.floor(F / e.fc), Math.floor(cap(e) / e.outF), Math.floor(B / e.costF));
+    if (n <= 0) continue;
+    const p = pick(e);
+    p.nf += n; p.focus += n * e.fc; p.silver += n * e.costF; p.profit += n * e.profitF;
+    F -= n * e.fc; B -= n * e.costF; capOf.set(e, cap(e) - n * e.outF);
+  }
+  for (const e of usable.filter(x => x.profitN > 0 && x.costN > 0).sort((a, b) => b.profitN / b.costN - a.profitN / a.costN)) {
+    const n = Math.min(Math.floor(cap(e) / e.outN), Math.floor(B / e.costN));
+    if (n <= 0) continue;
+    const p = pick(e);
+    p.nn += n; p.silver += n * e.costN; p.profit += n * e.profitN;
+    B -= n * e.costN; capOf.set(e, cap(e) - n * e.outN);
+  }
+  const list = [...picks.values()].sort((a, b) => b.profit - a.profit);
+  return { picks: list, focus: focus - F, silver: silver - B, profit: list.reduce((a, p) => a + p.profit, 0) };
+}
+
+/* ---------- which level to raise next ---------- */
+
+// Focus cost of `item` after raising the mastery, its own specialization, or another one in the same
+// mastery by `by` levels (capped at 100). Rows: { what, spec, now, after, fc, fcAfter }.
+export function specGains(item, s, data, by = 10) {
+  const line = data.lines[item.l] || {};
+  if (!item.f || line.noLevels) return [];
+  const lv = (s.levels || {})[item.l] || {}, specs = lv.s || {};
+  const other = Object.keys(data.specs).map(k => k.split('|')).find(([l, sp]) => l === item.l && sp !== item.s);
+  const fc = focusCost(item, s, data);
+  const tries = [];
+  if (line.mastery !== false) tries.push(['mastery', 'm']);
+  if (item.s) tries.push(['own', item.s]);
+  if (other) tries.push(['other', other[1]]);
+  return tries.map(([what, spec]) => {
+    const now = spec === 'm' ? +lv.m || 0 : +specs[spec] || 0, after = Math.min(100, now + by);
+    const next = { ...lv, s: { ...specs } };
+    if (spec === 'm') next.m = after; else next.s[spec] = after;
+    const s2 = { ...s, levels: { ...s.levels, [item.l]: next }, fce: {} };
+    return { what, spec, now, after, fc, fcAfter: focusCost(item, s2, data) };
+  });
 }

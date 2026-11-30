@@ -129,6 +129,14 @@ const TR = {
   'The kind of price the calculator is using. Switch it with the buttons above the table.': 'Hesaplamanın kullandığı fiyat türü. Tablonun üstündeki düğmelerle değiştir.',
   'Your trip suggests 1 silver above the top buy order and 1 below the cheapest listing, so yours is first in line.': 'Yolculuğun, en yüksek alış emrinin 1 gümüş üstünü ve en ucuz ilanın 1 altını önerir; böylece seninki sırada ilk olur.',
   'Click a city to plan with it.': 'Planlamak için bir şehre tıkla.', 'Sell it': 'Sat',
+  "Today's plan": 'Bugünün planı', 'Sell within (days)': 'Kaç günde satılsın', 'With focus': 'Odakla', 'Without': 'Odaksız', 'Silver needed': 'Gereken gümüş',
+  'Nothing to plan yet.': 'Henüz planlanacak bir şey yok.', 'Best return on silver': 'Gümüşe en iyi getiri', 'Silver per hour': 'Saat başına gümüş',
+  'One trip takes (minutes)': 'Bir sefer sürer (dakika)', 'Return on silver': 'Gümüş getirisi', 'Which level to raise next': 'Sıradaki hangi seviyeyi yükseltmeli',
+  'Raise': 'Yükselt', 'Levels': 'Seviyeler', 'Focus per craft': 'Üretim başına odak', 'Less focus': 'Daha az odak', 'More crafts a day': 'Günde daha fazla üretim',
+  'More silver a day': 'Günde daha fazla gümüş', 'maxed': 'en üstte', 'nothing pays within your silver and what sells': 'gümüşün ve satılanlar içinde kâr eden yok',
+  'load prices first': 'önce fiyatları yükle', 'Craft no more of an item than its sell city sells in this many days': 'Bir eşyadan, satış şehrinin bu kadar günde sattığından fazla üretme',
+  'Buying, crafting, carrying and selling one batch: used for silver per hour': 'Bir partiyi almak, üretmek, taşımak ve satmak: saat başına gümüş için kullanılır',
+  'You typed the focus cost from the game, so the level table is off for this item.': 'Odak maliyetini oyundan yazdın; bu yüzden bu eşya için seviye tablosu kapalı.',
   'Focus per craft shown in game': 'Oyunda görünen üretim başına odak',
   'Counting the chance of a better quality, one sells for about': 'Daha iyi kalite şansı hesaba katılınca bir tanesi ortalama yaklaşık',
   "more after tax. Chances are the game's base ones; your specialization and focus raise them a little. * no listing for that quality, so it counts at the price of the quality below.":
@@ -183,6 +191,16 @@ const PATTERNS = [
   [/^About ([\d.,]+) sell a day in (.+?)\. (.*)$/, '$2 şehrinde günde yaklaşık $1 satılıyor. $3'],
   [/^Type it to match the game exactly for every tier and enchantment of (.+)\.$/, '$1 için her kademe ve efsunda oyunla birebir eşleşmesi için yaz.'],
   [/^Each craft fills ([\d.]+)% of an? (.+) \(([\d.]+) crafts per journal\)(?:: empty ([\d,]+), full sells for ([\d,]+))?\.$/, (m, p, j, n, e, f) => `Her üretim bir ${j} günlüğünün %${p} kadarını doldurur (günlük başına ${n} üretim)${e ? `: boş ${e}, dolu ${f}` : ''}.`],
+  [/^([+−][\d,]+) from ([\d,]+) crafts of ([\d,]+) items?, using ([\d,]+) focus and ([\d,]+) silver$/, '$2 üretimden $1 ($3 eşya), $4 odak ve $5 gümüş ile'],
+  [/^From the ([\d,]+) items in view \(change the category or tiers above\)\. Uses your ([\d,]+) focus(?:; Premium adds ([\d,]+) a day)?\. Items without sales data are left out\.$/,
+    (m, n, f, p) => `Görünen ${n} eşyadan (yukarıdan kategori veya kademeyi değiştir). ${f} odağını kullanır${p ? `; Premium günde ${p} ekler` : ''}. Satış verisi olmayan eşyalar dışarıda kalır.`],
+  [/^(.+) · sells ~([\d.,]+)\/day in (.+)$/, '$1 · $3 şehrinde günde ~$2 satılıyor'],
+  [/^([\d.]+%) a day while it sells$/, 'satılırken günde $1'], [/^for a ([\d,]+)-minute trip$/, '$1 dakikalık sefer için'],
+  [/^Left over after the batch \(the last craft's returns, and rounding up\): (.+), worth about ([\d,]+)\. That's counted in the profit; use it in your next batch\.$/,
+    'Partiden artan (son üretimin geri dönüşü ve yuvarlama): $1, değeri yaklaşık $2. Kâra dahil; bir sonraki partide kullan.'],
+  [/^For 10 more levels, with ([\d,]+) focus a day \(Premium\) spent on this item\. This item's own specialization saves the most here; the mastery and the other (.+) specializations save a little on every item in it\.$/,
+    (m, f, l) => `10 seviye daha için, günde ${f} odak (Premium) bu eşyaya harcanırsa. En çok bu eşyanın kendi uzmanlığı kazandırır; ${TR[l] || l} ustalığı ve diğer uzmanlıklar içindeki her eşyada biraz kazandırır.`],
+  [/^(?!Every )(.+) mastery$/, (m, a) => (TR[a] ? `${TR[a]} ustalığı` : m)], [/^Another (.+) specialization$/, (m, a) => `Başka bir ${TR[a] || a} uzmanlığı`],
   [/^Every (.+) mastery$/, (m, a) => `Tüm ${TR[a] || a} ustalıkları`], [/^Fill (.+)$/, (m, a) => `${TR[a] || a} doldur`], [/^All of (.+)$/, (m, a) => `${TR[a] || a} hepsi`], [/^Clear (.+)$/, (m, a) => `${TR[a] || a} temizle`]
 ];
 
@@ -199,7 +217,9 @@ const TOKENS = [
   [/\bbuy now\b/g, 'hemen al'], [/\bbuy order\b/g, 'alış emri'], [/\bsell order\b/g, 'satış emri'], [/\bsell now\b/g, 'hemen sat'], [/, after tax\b/g, ', vergi sonrası'],
   [/ sell a day in /g, ' satılıyor (gün): '], [/\bitems: /g, 'eşya: '], [/ silver each\b/g, ' gümüş / adet'], [/\bspeed\b/g, 'hız'],
   [/^Silver per focus point\. Spend focus from the top; flat T4–T6 usually pay without it\./, 'Odak puanı başına gümüş. Odağı en üstten harca; düz T4–T6 genelde odaksız kâr eder.'],
-  [/ at ([\d,]+)(?= \(|$)/g, ' @ $1'], [/\bTax 4% with Premium\./g, 'Vergi: Premium ile %4.'], [/\bTax 8% without Premium\./g, 'Vergi: Premium olmadan %8.'],
+  [/ · ~([\d.,]+) days of trading here(, may fill slowly)?/g, (m, d, slow) => ` · burada ~${d} günlük ticaret${slow ? ', yavaş dolabilir' : ''}`],
+  [/ · ([\d.]+%) a day on your silver/g, ' · gümüşüne günde $1'], [/\/hour\b/g, '/saat'],
+  [/ at ([\d,]+)(?= \(|$| ·)/g, ' @ $1'], [/\bTax 4% with Premium\./g, 'Vergi: Premium ile %4.'], [/\bTax 8% without Premium\./g, 'Vergi: Premium olmadan %8.'],
   [/\bStation fee ([\d,]+) per craft\./g, 'İstasyon ücreti: üretim başına $1.'], [/ sold a day\b/g, ' satılıyor (günde)'],
   [/\bfull in (\d+) days?\b/g, '$1 günde dolar'], [/\ba day\b/g, 'günde'], [/\bfocus refills only with Premium\b/g, 'odak sadece Premium ile dolar']
 ];

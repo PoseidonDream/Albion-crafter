@@ -27,13 +27,23 @@ and how many sell a day. Each item is crafted in its bonus city unless you pick 
 Batches that would take more than 3 days to sell at the current pace are marked *slow*. Click ☆ to add an item to
 **★ Favorites** (in the category list) for a quick daily check, and **Download CSV** saves the list as a spreadsheet.
 
+**Today's plan** (above the list): the best mix of the crafts in view for your focus and the silver you set: focus
+goes to the most silver per focus point first, then your silver to what pays best without focus, and no item beyond what
+its sell city sells in the days you choose. It ends with what you'd make today. Click a row to open that craft.
+
+Sort the list by **Best return on silver** (profit for the silver you put in, per day it takes to sell; a 5% margin
+that sells out in a day can beat 30% that takes a week) or by **Silver per hour** (set how long one trip takes you
+under *More settings*).
+
 **Right: the item you clicked.**
 
 - **Every tier and enchantment** of that item with its profit per craft, so you can see which version pays best.
 - **Your trip** as numbered stops: what to buy (or which buy orders to place) in each city, where to craft, where to sell,
-  empty and full journals, what you spend and get, how many days the batch takes to sell, and how much buying on the
-  way earns compared with buying everything in the craft city. Orders show the price to post at: 1 silver above the
-  top buy order, 1 below the cheapest listing. Below it, the same trip with fewer or more stops.
+  empty and full journals, what you spend and get, how many days the batch takes to sell, the return on your silver,
+  silver per hour, and how much buying on the way earns compared with buying everything in the craft city. Orders show
+  the price to post at (1 silver above the top buy order, 1 below the cheapest listing), and a buy order bigger than a
+  day of that city's trading says how many days it may take to fill. What's left over after the batch (the last craft's
+  returns and rounding up) is listed and counted at its price. Below it, the same trip with fewer or more stops.
 - **Make the materials yourself**: for each refined material (bars, planks, cloth, leather, blocks), what it costs to
   refine it yourself in its bonus city, with and without focus, against buying it, and the profit of the whole chain.
 - **Enchant it yourself**: for .1 to .3, crafting the plain item and upgrading it with runes, souls and relics (the
@@ -56,6 +66,8 @@ Batches that would take more than 3 days to sell at the current pace are marked 
 - **Price trend**: the last 30 days of average price and sales in each city, and the last week against the month.
 - **Your levels**: mastery and specialization levels for focus cost, or the focus cost the game shows, to match it exactly.
   **Quick fill** sets a whole mastery (or every mastery in a group, such as all Weapons) to one level in one click.
+  **Which level to raise next** shows what 10 more levels in the mastery, this item's specialization or another one
+  save in focus, and the extra crafts and silver a day that gives with 10,000 focus a day.
 
 **Türkçe / English**: the TR button at the top right switches the site to Turkish, item names included (the game's own
 Turkish names); EN switches back.
@@ -161,6 +173,8 @@ share of a journal × (full journal price after tax − empty journal price) to 
 | Laborer | journal's item count × happiness × Σ chance × sale price after tax |
 | Trade per trip | units = fewest of carry weight ÷ item weight, silver ÷ buy price, sold per day × days; profit = units × (sale after tax − buy) |
 | Profit per craft | items × price after tax − resources used after returns − station fee |
+| Batch | buys what N crafts need when each craft's returns go into the next; the last craft's returns are left over and counted at their price |
+| Return per day | profit ÷ silver spent ÷ days to sell (at least 1) |
 
 Artifacts, hearts, Avalonian energy, capes, crests, rare potion ingredients and farm animals are never returned,
 as marked in the game data. Butchering returns extra meat instead of resources. Faction points needed for faction
