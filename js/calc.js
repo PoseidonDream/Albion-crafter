@@ -12,11 +12,13 @@
 //   overrides { marketId: price }                  prices you typed in yourself
 //   journals   true to add laborer journal profit (crafting gear fills Blacksmith, Fletcher, Imbuer, Tinker journals)
 //   buyPlan    { resourceId: city } to buy given resources in given cities (see routePlan)
+//   skipSell   markets never picked as the best place to sell (e.g. CAERLEON: Caerleon and its Black Market)
 // Market object `m`: { prices: { id: { city: { s, sd, b, bd } } }, hist: { id: { city: { avg, n } } } }
 //   s = lowest sell listing, b = highest buy order, sd/bd = when seen (ms), avg/n = 7-day average and sold per day.
 
 export const MARKETS = ['Caerleon', 'Bridgewatch', 'Fort Sterling', 'Lymhurst', 'Martlock', 'Thetford', 'Brecilien'];
 export const SELL_MARKETS = [...MARKETS, 'Black Market'];
+export const CAERLEON = ['Caerleon', 'Black Market']; // the Black Market is in Caerleon
 export const FOCUS_BONUS = 0.59;          // production bonus from using focus
 export const SETUP_FEE = 0.025;           // placing a sell or buy order
 export const NUTRITION_PER_VALUE = 0.1125; // station nutrition used per point of item value
@@ -154,6 +156,7 @@ export function salePrice(m, id, sellCity, s, now = Date.now()) {
   if (sellCity === 'best') {
     let best = null;
     for (const c of SELL_MARKETS) {
+      if ((s.skipSell || []).includes(c)) continue;
       const x = saleIn(m, id, c, s, now);
       if (x && (!best || x.net > best.net)) best = x;
     }

@@ -321,3 +321,13 @@ test('calculator', () => {
   assert.throws(() => v('alert(1)'));
   assert.equal(K.format(1234567.891), '1,234,567.89');
 });
+
+test("don't sell in Caerleon", () => {
+  const m = { prices: { X: {
+    Caerleon: { s: 500, sd: at, b: 0, bd: 0 }, 'Black Market': { s: 0, sd: 0, b: 600, bd: at }, Martlock: { s: 300, sd: at, b: 0, bd: 0 }
+  } }, hist: {} };
+  const best = s => C.salePrice(m, 'X', 'best', S({ sellBasis: 'listing', ...s }), T);
+  assert.equal(best({}).city, 'Black Market');                       // the Black Market pays most
+  assert.equal(best({ skipSell: C.CAERLEON }).city, 'Martlock');      // skipping Caerleon skips its Black Market too
+  assert.equal(C.salePrice(m, 'X', 'Caerleon', S({ sellBasis: 'listing', skipSell: C.CAERLEON }), T).city, 'Caerleon'); // picking it yourself still works
+});

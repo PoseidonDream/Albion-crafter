@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/v2.css">
+<link rel="stylesheet" href="css/v2.css?v=6">
 </head>
 <body>
 <header class="bar">
@@ -50,6 +50,7 @@
     <label class="ctl"><span>Station fee</span><input type="number" id="fee" min="0" step="50" inputmode="numeric" title="Silver per 100 nutrition, shown on the station"></label>
     <label class="ctl"><span>Focus</span><input type="number" id="focus" min="0" step="1000" inputmode="numeric"></label>
     <label class="ctl"><input type="checkbox" id="premium"><span>Premium</span></label>
+    <label class="ctl" title="Never pick Caerleon as the best place to sell"><input type="checkbox" id="noCaerleon"><span>Don't sell in Caerleon</span></label>
   </section>
 
   <div class="split">
@@ -74,7 +75,7 @@
   <p class="note" id="foot"></p>
 </div>
 
-<script type="module" src="js/refining.js?v=5"></script>
+<script type="module" src="js/refining.js?v=6"></script>
 <script type="module" src="js/calcpad.js"></script>
 </body>
 </html>
