@@ -45,6 +45,9 @@ and how many sell a day. Each item is crafted in its bonus city unless you pick 
 - **Your levels**: mastery and specialization levels for focus cost, or the focus cost the game shows, to match it exactly.
   **Quick fill** sets a whole mastery (or every mastery in a group, such as all Weapons) to one level in one click.
 
+**Light / dark**: the site is dark by default; the ☀ Light / ☾ Dark button at the top right switches it. The choice is
+saved in your browser and every page and open tab follows it.
+
 **Don't sell in Caerleon** (next to *Sell in*, on both pages) keeps Caerleon and its Black Market out of the best place
 to sell, for players who don't want to go through the red zones. You can still click a Caerleon price to sell there.
 
@@ -157,6 +160,7 @@ js/profile.js         characters saved in the browser
 js/levels.js          quick fill for Destiny Board levels, levels links
 js/haul.js            buy everything in one city, mount picker
 js/calcpad.js         the calculator on the right
+js/theme.js           the light / dark switch
 js/profile-page.js    your levels page
 data/items.json       recipes, names, weights, mounts and city bonuses, generated
 tools/build-data.mjs  rebuilds data/items.json from the game's data files
