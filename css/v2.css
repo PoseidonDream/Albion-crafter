@@ -1,4 +1,5 @@
-/* Albion Crafter: one dark, dense style for every page. */
+/* Albion Crafter: one dense style for every page. Dark by default; the header switch sets
+   data-theme="light" on <html> (js/theme.js), which swaps in the light palette below. */
 :root{
   --bg:#0d141b; --panel:#161f29; --panel2:#1c2733; --row:#22303d; --sel:#153447;
   --line:#2b3a48; --line2:#223040; --ctl:#3a4b5b;
@@ -12,13 +13,30 @@
   --skip-bg:#25303b; --skip-fg:#a9b5c0;
   --down-bg:#3a1d17; --loss-bg:#40201a; --loss-fg:#f6a28f;
   --top:#081017; --top-ink:#f2f5f8; --top-muted:#9fb0bf; --top-line:#22313e;
+  --band:#16212c; --field:#0d141b; --welcome-line:#2a5a73; --note-line:#2c6b54;
   --head:'Space Grotesk', Inter, system-ui, sans-serif;
   --mono:'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   color-scheme: dark;
 }
+:root[data-theme="light"]{
+  --bg:#d9dfe6; --panel:#f8f9fb; --panel2:#eceff3; --row:#e4e9ee; --sel:#dcebf4;
+  --line:#c9d1da; --line2:#dfe4ea; --ctl:#b5bfca;
+  --shade:0 1px 2px rgba(15,30,45,.07),0 6px 18px rgba(15,30,45,.08);
+  --text:#111827; --soft:#374151; --muted:#4b5563;
+  --accent:#0b6e99; --accent-ink:#ffffff;
+  --pos:#0b6e5c; --neg:#b4361e;
+  --go-bg:#dff3ea; --go-fg:#0b5a45;
+  --bonus-bg:#fdf0d5; --bonus-fg:#7a4f00;
+  --focus-bg:#e2edfb; --focus-fg:#1d4f9a;
+  --skip-bg:#e2e6eb; --skip-fg:#4b5563;
+  --down-bg:#fbe9e3; --loss-bg:#fbe3dc; --loss-fg:#8f2a14;
+  --top:#13202b; --top-ink:#f2f5f8; --top-muted:#b7c3ce; --top-line:#2a3946;
+  --band:#c3ccd6; --field:#ffffff; --welcome-line:#b8dcec; --note-line:#a9dcc0;
+  color-scheme: light;
+}
 *{box-sizing:border-box}
 html,body{margin:0}
-body{background:var(--bg) linear-gradient(180deg,#16212c 0,rgba(13,20,27,0) 420px) no-repeat;color:var(--text);font-family:Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:14px;line-height:1.45;-webkit-text-size-adjust:100%;font-variant-numeric:tabular-nums}
+body{background:var(--bg) linear-gradient(180deg,var(--band) 0,transparent 420px) no-repeat;color:var(--text);font-family:Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:14px;line-height:1.45;-webkit-text-size-adjust:100%;font-variant-numeric:tabular-nums}
 [hidden]{display:none !important}
 a{color:var(--accent)}
 h1,h2,h3{margin:0;font-family:var(--head);font-weight:600;letter-spacing:-.005em}
@@ -47,6 +65,8 @@ select option,select optgroup{color:var(--text);background:var(--panel)}
 .saved.on{opacity:1}
 .saved.err{color:#ffb4a8}
 .bar .btn{border-color:#7cc4e4;color:#cfeaf6;background:transparent}
+.bar .theme-btn{border-color:var(--top-line);color:var(--top-muted);min-width:84px}
+.bar .theme-btn:hover{color:var(--top-ink);border-color:#7cc4e4}
 .status{color:var(--top-muted);font-size:13px} .status.err{color:#ffb4a8} .status.ok{color:#9fe0c2}
 .progress{width:120px;height:4px;background:var(--top-line);border-radius:4px;overflow:hidden}
 .progress span{display:block;height:100%;width:0;background:#7cc4e4;transition:width .2s}
@@ -71,7 +91,7 @@ select option,select optgroup{color:var(--text);background:var(--panel)}
 .seg button + button{border-left:1px solid var(--line2)}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
 .seg button:hover:not([aria-pressed="true"]){background:var(--row)}
-select,input[type=number],input[type=search],input[type=text]{background:var(--bg);color:var(--text);border:1px solid var(--ctl);border-radius:6px;padding:7px 10px;min-height:38px}
+select,input[type=number],input[type=search],input[type=text]{background:var(--field);color:var(--text);border:1px solid var(--ctl);border-radius:6px;padding:7px 10px;min-height:38px}
 input[type=number]{width:96px}
 input[type=search]{min-width:0;width:100%}
 input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);margin:0}
@@ -208,7 +228,7 @@ tr.cur td{background:var(--sel)}
 #manual > summary{cursor:pointer;font-weight:600;padding:12px 14px}
 .manual-body{display:grid;gap:10px;padding:0 14px 14px}
 .links{display:grid;gap:4px;font-size:13px;max-height:160px;overflow:auto}
-textarea{width:100%;font-family:var(--mono);font-size:12px;border:1px solid var(--ctl);border-radius:6px;padding:8px;background:var(--bg);color:var(--text)}
+textarea{width:100%;font-family:var(--mono);font-size:12px;border:1px solid var(--ctl);border-radius:6px;padding:8px;background:var(--field);color:var(--text)}
 
 .wrap > *{min-width:0}
 @media (max-width:640px){
@@ -223,10 +243,10 @@ textarea{width:100%;font-family:var(--mono);font-size:12px;border:1px solid var(
 }
 
 /* ---------- your levels page ---------- */
-.welcome{background:var(--sel);border:1px solid #2a5a73;border-radius:10px;padding:16px 18px;display:grid;gap:10px}
+.welcome{background:var(--sel);border:1px solid var(--welcome-line);border-radius:10px;padding:16px 18px;display:grid;gap:10px}
 .welcome h1{font-size:22px}
 .welcome p{margin:0;max-width:80ch}
-.linknote{background:var(--go-bg);border:1px solid #2c6b54;color:var(--go-fg);border-radius:10px;padding:12px 16px;margin:0;font-size:14px;display:grid;gap:10px}
+.linknote{background:var(--go-bg);border:1px solid var(--note-line);color:var(--go-fg);border-radius:10px;padding:12px 16px;margin:0;font-size:14px;display:grid;gap:10px}
 .linknote[hidden]{display:none}
 .linknote p{margin:0;max-width:90ch}
 a.btn{text-decoration:none;display:inline-flex;align-items:center}
@@ -298,7 +318,7 @@ table.mounts tr.short td:first-child b{font-weight:500}
 .cp-head{display:flex;justify-content:space-between;align-items:center}
 .cp-x{border:none;background:transparent;font-size:22px;line-height:1;width:36px;height:36px;border-radius:8px;cursor:pointer;color:var(--muted)}
 .cp-x:hover{background:var(--panel2)}
-.cp-in{width:100%;min-height:40px;font-family:var(--mono);font-size:15px;padding:6px 10px;border:1px solid var(--ctl);border-radius:8px;box-sizing:border-box;background:var(--bg);color:var(--text)}
+.cp-in{width:100%;min-height:40px;font-family:var(--mono);font-size:15px;padding:6px 10px;border:1px solid var(--ctl);border-radius:8px;box-sizing:border-box;background:var(--field);color:var(--text)}
 .cp-out{display:flex;justify-content:space-between;align-items:center;gap:8px;font-family:var(--mono);font-size:22px;font-weight:700;padding:2px 2px 4px;border-bottom:1px solid var(--line2);min-height:40px}
 .cp-out.err .cp-val{color:var(--neg);font-size:14px;font-family:Inter,system-ui,sans-serif;font-weight:500}
 .cp-val{overflow-wrap:anywhere}
