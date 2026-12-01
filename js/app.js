@@ -36,7 +36,7 @@ const DEFAULTS = {
   server: 'europe', cat: 'all', q: '', tiers: [4, 5, 6, 7, 8], enchants: [0], extra: 1, sellWhere: 'craft', crafts: 10,
   useFocus: false, journals: true, show: 'all', sort: 'profit', sel: null,
   craftCity: 'auto', customBonus: 25, buyMode: 'instant', sellBasis: 'listing', daily: 0, stationFee: 0, focus: 10000,
-  maxAge: 48, premium: true, noCaerleon: false, noBrecilien: false, favs: [], tripMin: 30, planSilver: 5000000, planDays: 1, planCraft: false, planOpen: false, levels: {}, fce: {}, overrides: {}
+  maxAge: 48, premium: true, noCaerleon: false, noBrecilien: false, favs: [], tripMin: 30, planSilver: 5000000, planDays: 1, planCraft: false, planOpen: false, rawDeep: false, rawFocus: false, rawSilver: 0, levels: {}, fce: {}, overrides: {}
 };
 const FOCUS_PER_DAY = 10000; // Premium focus a day
 const PAGE = 60;
@@ -325,6 +325,9 @@ function benchExtraIds(it) {
     for (const [id] of v.r) { const ref = refItems.get(id); if (ref) for (const [rid] of ref.r) ids.add(rid); }
     if (v.up) ids.add(v.up[0]);
   }
+  // the open item's whole chain down to T2, for refining the lower tiers from raw too
+  const down = id => { const ref = refItems.get(id); if (ref) for (const [rid] of ref.r) if (!ids.has(rid) || refItems.has(rid)) { ids.add(rid); down(rid); } };
+  for (const [id] of it.r) down(id);
   return [...ids];
 }
 
@@ -519,6 +522,71 @@ function chainSection(it, e, b) {
     <div class="sec-head"><h3>Make the materials yourself</h3><span class="note">Refine them from raw resources in their bonus city instead of buying them.</span></div>
     <div class="scroll"><table class="chain"><thead><tr><th>Material</th><th>You need</th><th>Buy at</th><th>Refine, no focus</th><th>Refine with focus</th><th>Saves</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="note">${ch.save > 0.5 ? `Refining them yourself adds <b class="pos">${fmtS(ch.save)}</b> without focus${ch.saveF > ch.save + 0.5 ? `, or <b class="pos">${fmtS(ch.saveF)}</b> using ${fmt(ch.focus)} focus` : ''}. Whole chain: <b class="${cls(total)}">${fmtS(total)}</b>${ch.saveF > ch.save + 0.5 ? ` (${fmtS(totalF)} with focus)` : ''}.` : 'Buying the refined materials is cheaper than refining them at these prices.'}</p>
+  </section>`;
+}
+
+// Buy raw resources, refine them in their bonus city, then craft: how much raw to buy for your
+// crafts, or for the silver you set, with the refining and crafting returns at every step.
+const idTag = id => { const t = /^T(\d)/.exec(id), x = /@(\d)$/.exec(id); return t ? `<span class="tier">${t[1]}.${x ? x[1] : 0}</span>` : ''; };
+function rawSection(it, e, b) {
+  if (!b.rows.some(r => refItems.has(r.id) && !(r.unit && r.unit.how === 'manual'))) return '';
+  const rs = { ...calcS(), craftCity: 'auto', buyCity: 'craft', sellCity: 'craft', journals: false };
+  const craftAt = e.craftCity === 'custom' ? 'your hideout' : e.craftCity;
+  const memo = new Map();
+  const planFor = N => {
+    if (!memo.has(N)) {
+      const bb = N === b.N ? b : C.batch(e, e.ss, N, S.useFocus);
+      const focus = S.rawFocus ? Math.max(0, (+S.focus || 0) - bb.focusUsed) : 0;
+      memo.set(N, { bb, p: C.rawPlan(e, bb, refItems, rs, MK, D, { deep: !!S.rawDeep, focus }) });
+    }
+    return memo.get(N);
+  };
+  const silver = +S.rawSilver || 0;
+  let x = planFor(b.N), most = null;
+  const priced = !x.p.missing.length;
+  if (silver > 0 && priced) {
+    most = C.mostCrafts(silver, N => planFor(N).p.cost, 100000);
+    if (most.N > 0) x = planFor(most.N);
+  }
+  const { bb, p } = x;
+  const kg = C.loadKg(D, p.buys.map(y => [y.id, y.count]));
+  const cities = [...new Set(p.steps.map(y => y.e.craftCity))];
+  const lower = p.steps.some(y => y.e.item.r.some(([id]) => refItems.has(id)));
+  const other = bb.rows.filter(r => !(refItems.has(r.id) && !(r.unit && r.unit.how === 'manual')));
+  const buyRows = p.buys.map(y => `<tr><td><b>${esc(nm(y.id))}</b> ${idTag(y.id)}${refItems.has(y.id) ? '<small class="muted">lower tier, bought refined</small>' : ''}</td>
+      <td><b>${fmt(y.count)}</b></td><td>${y.unit ? fmt1(y.unit.u) + `<small class="muted">${esc(y.unit.city)}</small>` : '<span class="neg">no price</span>'}</td><td>${y.unit ? fmt(y.cost) : '—'}</td></tr>`).join('')
+    + (other.length ? `<tr><td><b>Other materials</b><small class="muted">${other.map(r => `${fmt(r.buy)} × ${esc(nm(r.id))}`).join(', ')}</small></td><td>—</td><td>—</td><td>${fmt(p.other)}</td></tr>` : '');
+  const ret = (ev, bt) => (bt.Nf && bt.Nn ? `${pct(ev.rF)} / ${pct(ev.rN)}<small class="muted">${fmt(bt.Nf)} with focus / ${fmt(bt.Nn)} without</small>`
+    : pct(bt.Nf ? ev.rF : ev.rN) + (bt.Nf ? '<small class="muted">with focus</small>' : ''));
+  const stepRows = p.steps.map(y => `<tr><td>Refine <b>${esc(nm(y.id))}</b> ${idTag(y.id)}<small class="muted">${y.e.item.r.map(([id, q]) => `${q} × ${esc(nm(id))}`).join(' + ')}</small></td>
+      <td>${fmt(y.count)}</td><td>${esc(y.e.craftCity)}</td><td>${ret(y.e, y.b)}</td><td>${y.b.focusUsed ? fmt(y.b.focusUsed) : '—'}</td></tr>`).join('')
+    + `<tr class="cur"><td>Craft <b>${esc(it.name)}</b> ${tierTag(it)}<small class="muted">${it.r.map(([id, q]) => `${q} × ${esc(nm(id))}`).join(' + ')}</small></td>
+      <td>${fmt(bb.N)}${bb.items !== bb.N ? `<small class="muted">${fmt1(bb.items)} items</small>` : ''}</td><td>${esc(craftAt)}</td><td>${ret(e, bb)}</td><td>${bb.focusUsed ? fmt(bb.focusUsed) : '—'}</td></tr>`;
+  // whole sentences, one text node each, so the Turkish switch can translate them
+  const head = silver > 0
+    ? (!priced ? `Prices are missing, so the most crafts for ${fmt(silver)} silver can't be worked out yet.`
+      : most && most.N > 0 ? `With ${fmt(silver)} silver you can make ${fmt(bb.N)} crafts, spending ${fmt(p.cost)}.`
+      : `${fmt(silver)} silver isn't enough for one craft from raw (one costs about ${fmt(planFor(1).p.cost)}). Showing your ${fmt(b.N)} crafts.`)
+    : `For your ${fmt(bb.N)} crafts.`;
+  const how = `Buy the amounts below, refine in ${cities.join(' and ')}, then carry the refined materials to ${craftAt} and craft. Everything you buy weighs ${H.kgText(kg)}.`;
+  const diff = p.profit - bb.profit;
+  return `<section class="sec">
+    <div class="sec-head"><h3>From raw resources</h3><span class="note">Buy the raw resources, refine them in their bonus city, then craft. The return rates count at every step, so you buy less than the recipes add up to.</span></div>
+    <div class="specs">
+      ${lower ? `<div class="seg" role="group" aria-label="Lower tier material"><button type="button" data-rawdeep="0" aria-pressed="${!S.rawDeep}">Buy the lower tier refined</button><button type="button" data-rawdeep="1" aria-pressed="${!!S.rawDeep}">Refine it from raw too</button></div>` : ''}
+      <label class="check" title="Refine with the focus your crafting leaves over"><input type="checkbox" data-rawfocus${S.rawFocus ? ' checked' : ''}><span>Use focus to refine</span></label>
+      <label>Silver to spend <input type="number" min="0" step="100000" inputmode="numeric" data-rawsilver value="${silver > 0 ? silver : ''}" placeholder="for ${fmt(b.N)} crafts" style="width:130px"></label>
+    </div>
+    <p><b>${esc(head)}</b> ${p.buys.length ? esc(how) : ''}</p>
+    <div class="scroll"><table class="chain"><thead><tr><th>Buy</th><th>Amount</th><th>Price each</th><th>Cost</th></tr></thead><tbody>${buyRows}</tbody></table></div>
+    <div class="scroll"><table class="chain"><thead><tr><th>Then</th><th>How many</th><th>Where</th><th>Return rate</th><th>Focus</th></tr></thead><tbody>${stepRows}</tbody></table></div>
+    <div class="totals">
+      <div class="tot"><span>You spend</span><b>${priced ? fmt(p.cost) : '—'}</b><span>raw ${fmt(p.raw)}${p.other ? ` · other ${fmt(p.other)}` : ''} · fees ${fmt(p.fees + bb.extra)}</span></div>
+      <div class="tot"><span>Profit</span><b class="${cls(priced && e.sale ? p.profit : null)}">${priced && e.sale ? fmtS(p.profit) : '—'}</b></div>
+      <div class="tot"><span>Against buying refined</span><b class="${cls(priced && e.priced ? diff : null)}">${priced && e.priced ? fmtS(diff) : '—'}</b><span>${priced && e.priced ? (diff >= 0 ? 'more from refining yourself' : 'buying refined pays more') : 'needs refined prices'}</span></div>
+      <div class="tot"><span>Focus to refine</span><b>${p.focus ? fmt(p.focus) : 'none'}</b></div>
+    </div>
+    ${p.left > 0.5 ? `<p class="note">Refining leaves about ${fmt(p.left)} of raw resources over (the last refine's returns, and rounding up); that's counted in the profit.</p>` : ''}
   </section>`;
 }
 
@@ -747,7 +815,7 @@ function renderBench() {
   // Keep the cursor in the input being typed in across the re-render
   const act = document.activeElement;
   const keep = act && act.closest && act.closest('#bench') && act.matches('input')
-    ? (act.dataset.ov != null ? `[data-ov="${act.dataset.ov}"]` : act.dataset.lv != null ? `[data-lv="${act.dataset.lv}"]` : act.dataset.cal != null ? '[data-cal]' : act.dataset.haulkg != null ? '[data-haulkg]' : null) : null;
+    ? (act.dataset.ov != null ? `[data-ov="${act.dataset.ov}"]` : act.dataset.lv != null ? `[data-lv="${act.dataset.lv}"]` : act.dataset.cal != null ? '[data-cal]' : act.dataset.haulkg != null ? '[data-haulkg]' : act.dataset.rawsilver != null ? '[data-rawsilver]' : null) : null;
   const levelsOpen = $('bench').querySelector('details.levels') ? $('bench').querySelector('details.levels').open : (lv.m || Object.keys(lv.s || {}).length || S.fce[calKey] != null);
 
   $('bench').innerHTML = `
@@ -784,6 +852,7 @@ function renderBench() {
     </section>
 
     ${chainSection(it, e, b)}
+    ${rawSection(it, e, b)}
     ${enchantSection(it)}
 
     <section class="sec">
@@ -878,6 +947,8 @@ function onBenchClick(ev) {
   const one = t.closest('[data-onecity]');
   if (one) { const it = byId.get(S.sel); bench.picks = Object.fromEntries(it.r.map(([id]) => [id, one.dataset.onecity])); renderBench(); return; }
   if (t.closest('[data-haulreset]')) { bench.haulKg = null; renderBench(); return; }
+  const rd = t.closest('[data-rawdeep]');
+  if (rd) { S.rawDeep = rd.dataset.rawdeep === '1'; save(); renderBench(); return; }
   const tr = t.closest('[data-trend]');
   if (tr) { bench.trendCity = tr.dataset.trend; renderBench(); return; }
   const ex = t.closest('[data-extra]');
@@ -908,6 +979,8 @@ function onBenchInput(ev) {
   const el = ev.target, it = byId.get(S.sel);
   if (!it || !el.matches('input')) return;
   if (el.dataset.haulkg != null) { const v = +el.value; bench.haulKg = v > 0 ? v : null; renderBench(); return; }
+  if (el.dataset.rawsilver != null) { S.rawSilver = Math.max(0, +el.value || 0); save(); renderBench(); return; }
+  if (el.dataset.rawfocus != null) { if (S.rawFocus !== el.checked) { S.rawFocus = el.checked; save(); renderBench(); } return; }
   if (el.dataset.ov != null) {
     const v = +el.value;
     if (v > 0) S.overrides[el.dataset.ov] = v; else delete S.overrides[el.dataset.ov];

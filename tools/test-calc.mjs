@@ -390,6 +390,40 @@ test('avoid Brecilien', () => {
   assert.equal(tr(avoid), null);                                         // Martlock to Martlock is no trade
 });
 
+test('from raw resources to the item', () => {
+  const ids = ['T6_METALBAR', 'T6_LEATHER', 'T6_ORE', 'T6_HIDE', 'T5_METALBAR', 'T5_LEATHER', 'T5_ORE', 'T5_HIDE', 'T4_METALBAR', 'T4_LEATHER',
+    'T4_ORE', 'T4_HIDE', 'T3_METALBAR', 'T3_LEATHER', 'T3_ORE', 'T3_HIDE', 'T2_METALBAR', 'T2_LEATHER', 'T2_ORE', 'T2_HIDE', 'T6_MAIN_SWORD'];
+  const prices = {};
+  for (const id of ids) prices[id] = Object.fromEntries(C.MARKETS.map(c => [c, { s: id === 'T6_MAIN_SWORD' ? 90000 : 100 * +id[1], sd: at, b: 0, bd: 0 }]));
+  const m = { prices, hist: {} };
+  const refs = new Map(data.items.filter(i => i.rf).map(i => [i.id, i]));
+  const s = S({ journals: false }), rs = S({ journals: false, craftCity: 'auto' });
+  const e = C.evaluate(item('T6_MAIN_SWORD'), s, m, data, T), b = C.batch(e, s, 10, false);
+  const p = C.rawPlan(e, b, refs, rs, m, data, {}, T);
+  const bars = b.rows.find(r => r.id === 'T6_METALBAR').buy;
+  assert.ok(bars < 160 && bars > 100);                                   // crafting returns: fewer than 16 x 10
+  const step = p.steps.find(x => x.id === 'T6_METALBAR');
+  assert.equal(step.count, bars);
+  assert.equal(step.e.craftCity, 'Thetford');                            // ore is refined in its bonus city
+  const ore = p.buys.find(x => x.id === 'T6_ORE').count;
+  assert.equal(ore, C.batch(step.e, rs, bars, false).rows.find(r => r.id === 'T6_ORE').buy);
+  assert.ok(ore < 4 * bars && ore > 2 * bars);                           // refining returns: fewer than 4 per bar
+  assert.ok(p.buys.some(x => x.id === 'T5_METALBAR'));                   // lower tier bought refined
+  near(p.profit, b.revenue - p.cost + b.leftValue + p.left);
+  near(p.cost, p.raw + p.fees + b.extra);
+  const deep = C.rawPlan(e, b, refs, rs, m, data, { deep: true }, T);
+  assert.ok(!deep.buys.some(x => refs.has(x.id)));                       // only raw resources
+  for (const t of [2, 3, 4, 5, 6]) assert.ok(deep.buys.some(x => x.id === `T${t}_ORE`), `T${t}_ORE`);
+  const withFocus = C.rawPlan(e, b, refs, { ...rs, focus: 0 }, m, data, { focus: 30000 }, T);
+  assert.ok(withFocus.focus > 0 && withFocus.focus <= 30000);
+  assert.ok(withFocus.raw < p.raw);                                      // focus returns more
+  // most crafts for a budget
+  const cost = N => C.rawPlan(e, C.batch(e, s, N, false), refs, rs, m, data, {}, T).cost;
+  const most = C.mostCrafts(cost(25) + 1, cost);
+  assert.ok(most.N >= 25 && cost(most.N + 1) > cost(25) + 1);
+  assert.equal(C.mostCrafts(1, cost).N, 0);
+});
+
 test('quality chances', () => {
   near(C.QUALITY.reduce((a, b) => a + b, 0), 1);
   const q = C.qualityValue([100, 150, 300, null, null]);   // Excellent and Masterpiece sell like Outstanding

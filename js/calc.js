@@ -398,6 +398,59 @@ export function chainPlan(rows, refs, rs, m, data, now = Date.now()) {
   return { rows: out, save, saveF, focus };
 }
 
+/* ---------- from raw resources ---------- */
+
+// Buy raw resources, refine them, then craft. For the batch `b` of the craft `e`, every refined
+// material it needs is refined from raw resources with the settings `rs` (its bonus city), refining
+// returns counted. With `deep`, the lower-tier material each refining step needs is refined from
+// raw too, down the chain; otherwise it's bought refined. `focus` goes to refining, highest tier
+// first. Materials that aren't refined (artifacts, hearts…) are bought as in the batch.
+// Returns { buys: [{ id, count, unit, cost }], steps: [{ id, count, e, b }], raw, other, fees, left,
+//   cost (all the silver you put in), focus, missing: [ids without a price], profit }.
+export function rawPlan(e, b, refs, rs, m, data, { deep = false, focus = 0 } = {}, now = Date.now()) {
+  const need = new Map(), buys = new Map(), steps = [], missing = new Set();
+  let other = 0, fees = 0, left = 0, F = Math.max(0, +focus || 0), used = 0;
+  const refined = r => refs.has(r.id) && !(r.unit && r.unit.how === 'manual');
+  const want = (id, n) => need.set(id, (need.get(id) || 0) + n);
+  for (const r of b.rows) {
+    if (refined(r)) want(r.id, r.buy);
+    else { other += r.total; if (!r.unit) missing.add(r.id); }
+  }
+  while (need.size) {
+    const id = [...need.keys()].sort((x, y) => refs.get(y).t - refs.get(x).t)[0];
+    const count = need.get(id);
+    need.delete(id);
+    if (count <= 0) continue;
+    const ev = evaluate(refs.get(id), rs, m, data, now);
+    const bb = batch(ev, { ...rs, focus: F }, count, F > 0);
+    F -= bb.focusUsed; used += bb.focusUsed; fees += bb.extra; left += bb.leftValue;
+    steps.push({ id, count, e: ev, b: bb });
+    for (const r of bb.rows) {
+      if (deep && refined(r)) { want(r.id, r.buy); continue; }
+      const x = buys.get(r.id) || { id: r.id, count: 0, unit: r.unit, cost: 0 };
+      x.count += r.buy; x.cost += r.buy * (r.unit ? r.unit.u : 0);
+      buys.set(r.id, x);
+      if (!r.unit) missing.add(r.id);
+    }
+  }
+  const list = [...buys.values()].sort((x, y) => y.cost - x.cost);
+  const raw = list.reduce((a, x) => a + x.cost, 0);
+  const cost = raw + other + fees + b.extra;
+  return { buys: list, steps, raw, other, fees, left, cost, focus: used, missing: [...missing],
+    profit: b.revenue + b.journals - cost + b.leftValue + left };
+}
+
+// Most crafts of `e` whose whole raw-to-item plan costs no more than `silver`. `plan(N)` returns
+// that plan's cost. Returns { N, cost } (N = 0 when not even one fits).
+export function mostCrafts(silver, plan, cap = 1e6) {
+  if (!(silver > 0) || !(plan(1) <= silver)) return { N: 0, cost: 0 };
+  let lo = 1, hi = 2;
+  while (hi < cap && plan(hi) <= silver) { lo = hi; hi *= 2; }
+  hi = Math.min(hi, cap + 1);
+  while (hi - lo > 1) { const mid = Math.floor((lo + hi) / 2); if (plan(mid) <= silver) lo = mid; else hi = mid; }
+  return { N: lo, cost: plan(lo) };
+}
+
 /* ---------- enchanting it yourself ---------- */
 
 // Crafting the plain item and enchanting it up with runes, souls and relics, against crafting the
