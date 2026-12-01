@@ -14,12 +14,15 @@
 //   buyPlan    { resourceId: city } to buy given resources in given cities (see routePlan)
 //   skipSell   markets never picked as the best place to sell (e.g. CAERLEON: Caerleon and its Black Market)
 //   skipBuy    markets never picked as the cheapest place to buy
+//   avoid      markets never used at all: not to buy, sell or craft in, not on a route (e.g. BRECILIEN, in the mists)
 // Market object `m`: { prices: { id: { city: { s, sd, b, bd } } }, hist: { id: { city: { avg, n } } } }
 //   s = lowest sell listing, b = highest buy order, sd/bd = when seen (ms), avg/n = 7-day average and sold per day.
 
 export const MARKETS = ['Caerleon', 'Bridgewatch', 'Fort Sterling', 'Lymhurst', 'Martlock', 'Thetford', 'Brecilien'];
 export const SELL_MARKETS = [...MARKETS, 'Black Market'];
 export const CAERLEON = ['Caerleon', 'Black Market']; // the Black Market is in Caerleon
+export const BRECILIEN = ['Brecilien']; // reached only through the mists
+const avoided = (s, c) => !!(s && s.avoid && s.avoid.includes(c));
 export const FOCUS_BONUS = 0.59;          // production bonus from using focus
 export const SETUP_FEE = 0.025;           // placing a sell or buy order
 export const NUTRITION_PER_VALUE = 0.1125; // station nutrition used per point of item value
@@ -49,6 +52,7 @@ export function craftCityFor(item, s, data) {
   if (s.craftCity !== 'auto') return s.craftCity;
   let best = null, bestV = -1;
   for (const c of MARKETS) {
+    if (avoided(s, c)) continue;
     const v = cityBonus(item, c, data);
     if (v > bestV + 1e-9) { best = c; bestV = v; }
   }
@@ -131,7 +135,7 @@ export function resourceUnit(m, id, buyCity, s, now = Date.now()) {
   if (buyCity === 'cheapest') {
     let best = null;
     for (const c of MARKETS) {
-      if ((s.skipBuy || []).includes(c)) continue;
+      if ((s.skipBuy || []).includes(c) || avoided(s, c)) continue;
       const x = unitIn(m, id, c, s, now);
       if (x && (!best || x.u < best.u)) best = x;
     }
@@ -158,7 +162,7 @@ export function salePrice(m, id, sellCity, s, now = Date.now()) {
   if (sellCity === 'best') {
     let best = null;
     for (const c of SELL_MARKETS) {
-      if ((s.skipSell || []).includes(c)) continue;
+      if ((s.skipSell || []).includes(c) || avoided(s, c)) continue;
       const x = saleIn(m, id, c, s, now);
       if (x && (!best || x.net > best.net)) best = x;
     }
@@ -241,7 +245,7 @@ export function routePlan(item, s, data, m, extra = 0, now = Date.now()) {
     for (const c of MARKETS) { const u = unitIn(m, id, c, s, now); if (u) prices[c] = u.u; }
     return { id, w: qty * (noReturn || item.pr ? 1 : 1 - r.rN), prices };
   });
-  const others = MARKETS.filter(c => c !== home);
+  const others = MARKETS.filter(c => c !== home && !avoided(s, c));
   const k = Math.min(Math.max(0, extra | 0), others.length);
   const sets = [[]];
   (function grow(start, cur) {
@@ -310,7 +314,7 @@ export const focusCrafts = (e, s) => (e.fc ? Math.floor(Math.max(0, +s.focus || 
 // ({ id, buy, unit }). Materials you priced yourself or that aren't traded keep their cost.
 // Returns one entry per market: { city, cost, missing: [ids] }, cheapest complete city first.
 export function cityTotals(rows, s, m, now = Date.now()) {
-  return MARKETS.map(city => {
+  return MARKETS.filter(c => !avoided(s, c)).map(city => {
     let cost = 0;
     const missing = [];
     for (const r of rows) {
@@ -335,6 +339,7 @@ export function mountOptions(data, m, s, kg, now = Date.now()) {
   const list = (data.mounts || []).map(x => {
     let best = null;
     for (const c of MARKETS) {
+      if (avoided(s, c)) continue;
       const p = marketPrice(m, x.id, c, 'listing', s, now) || marketPrice(m, x.id, c, 'buyorder', s, now);
       if (p && (!best || p.p < best.price)) best = { price: p.p, city: c };
     }
@@ -423,7 +428,7 @@ export function enchantPath(item, byId, s, m, data, now = Date.now()) {
 // capacity, budget: silver, days: cap units at what sells in this many days (0 = no cap) }.
 // Returns null when no pair makes money, else { buy, sell, profit (per unit), margin, units, limit, trip, perDay }.
 export function bestTrade(id, s, m, data, opts = {}, now = Date.now()) {
-  const plain = { ...s, overrides: {} }, skip = opts.skip || [];
+  const plain = { ...s, overrides: {} }, skip = [...(opts.skip || []), ...(s.avoid || [])];
   const w = weightOf(data, id);
   let best = null;
   for (const bc of MARKETS) {

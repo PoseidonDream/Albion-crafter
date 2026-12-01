@@ -1,9 +1,9 @@
 // Refining planner: one resource at a time, every tier and enchantment, with live prices.
-import * as C from './calc.js?v=11'; // ?v: a cached older copy can't be mixed in
+import * as C from './calc.js?v=12'; // ?v: a cached older copy can't be mixed in
 import * as M from './market.js';
 import * as P from './profile.js';
 import * as L from './levels.js';
-import * as H from './haul.js?v=11';
+import * as H from './haul.js?v=12';
 import * as I from './i18n.js';
 
 /* ---------- helpers ---------- */
@@ -46,7 +46,7 @@ const resCity = {};
 
 function saveShared() {
   const all = read(SHARED);
-  for (const k of ['server', 'premium', 'focus', 'levels', 'fce', 'overrides', 'noCaerleon']) all[k] = shared[k];
+  for (const k of ['server', 'premium', 'focus', 'levels', 'fce', 'overrides', 'noCaerleon', 'noBrecilien']) all[k] = shared[k];
   write(SHARED, all);
   P.syncActive(shared);
   P.flashSaved(true);
@@ -60,7 +60,7 @@ function settings(extra = {}) {
     levels: shared.levels, fce: shared.fce, overrides: shared.overrides,
     craftCity: 'auto', buyCity: own.buyWhere === 'cheapest' ? 'cheapest' : C.MARKETS.includes(own.buyWhere) ? own.buyWhere : 'craft', sellCity: own.sellWhere === 'best' ? 'best' : 'craft',
     sellBasis: own.sellBasis, buyMode: own.buyMode, daily: +own.daily || 0, stationFee: +own.fee || 0, journals: false,
-    skipSell: shared.noCaerleon ? C.CAERLEON : [], ...extra
+    skipSell: shared.noCaerleon ? C.CAERLEON : [], avoid: shared.noBrecilien ? C.BRECILIEN : [], ...extra
   };
 }
 const nameOf = id => D.names[id.replace(/@\d$/, '')] || id;
@@ -175,6 +175,7 @@ function wire() {
   $('focus').addEventListener('input', debounce(e => { shared.focus = Math.max(0, +e.target.value || 0); saveShared(); render(); }, 250));
   $('premium').addEventListener('change', e => { shared.premium = e.target.checked; saveShared(); render(); });
   $('noCaerleon').addEventListener('change', e => { shared.noCaerleon = e.target.checked; saveShared(); render(); });
+  if ($('noBrecilien')) $('noBrecilien').addEventListener('change', e => { shared.noBrecilien = e.target.checked; saveShared(); render(); });
   $('detail').addEventListener('input', debounce(onDetailInput, 500));
   $('detail').addEventListener('change', onDetailInput);
 }
@@ -265,6 +266,7 @@ function renderControls() {
   if (document.activeElement !== $('focus')) $('focus').value = shared.focus;
   $('premium').checked = !!shared.premium;
   $('noCaerleon').checked = !!shared.noCaerleon;
+  if ($('noBrecilien')) $('noBrecilien').checked = !!shared.noBrecilien;
 }
 
 function renderMatrix(resItems, s) {
@@ -330,10 +332,10 @@ function renderDetail(it, s) {
   const head = `<span class="h">Item</span><span class="h">Price</span>` + C.MARKETS.map(c => `<span class="h">${esc(c)}</span>`).join('');
   const row = (id, kind, label, used, sell) => {
     const vals = C.MARKETS.map(c => ({ c, x: C.marketPrice(MK, id, c, kind, plainS) }));
-    const off = c => sell && shared.noCaerleon && C.CAERLEON.includes(c); // skipped for selling
+    const off = c => (sell && shared.noCaerleon && C.CAERLEON.includes(c)) || (shared.noBrecilien && C.BRECILIEN.includes(c)); // skipped
     const have = vals.filter(v => v.x && !off(v.c)).map(v => v.x.p), best = have.length ? (sell ? Math.max(...have) : Math.min(...have)) : 0;
     return `<span class="rl${used ? ' used' : ''}">${label}${used ? ' \u2713' : ''}</span>` +
-      vals.map(v => `<span class="pc${v.x && v.x.p === best && !off(v.c) ? ' best' : ''}${off(v.c) ? ' off' : ''}${v.c === city ? ' home' : ''}" title="${esc(v.c)}${v.x && v.x.at ? ', ' + ago(v.x.at) + ' old' : ''}${off(v.c) ? ' (you skip Caerleon when selling)' : ''}">${v.x ? fmt(v.x.p) : '\u2014'}</span>`).join('');
+      vals.map(v => `<span class="pc${v.x && v.x.p === best && !off(v.c) ? ' best' : ''}${off(v.c) ? ' off' : ''}${v.c === city ? ' home' : ''}" title="${esc(v.c)}${v.x && v.x.at ? ', ' + ago(v.x.at) + ' old' : ''}${off(v.c) ? (C.BRECILIEN.includes(v.c) ? ' (you avoid Brecilien)' : ' (you skip Caerleon when selling)') : ''}">${v.x ? fmt(v.x.p) : '\u2014'}</span>`).join('');
   };
   const vol = id => {
     const vals = C.MARKETS.map(c => (MK.hist[id] || {})[c] || null);

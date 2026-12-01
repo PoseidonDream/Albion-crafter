@@ -81,6 +81,11 @@ saved in your browser and every page and open tab follows it.
 **Don't sell in Caerleon** (next to *Sell in*, on both pages) keeps Caerleon and its Black Market out of the best place
 to sell, for players who don't want to go through the red zones. You can still click a Caerleon price to sell there.
 
+**Avoid Brecilien** (on every page, next to the Caerleon box) leaves Brecilien out entirely: it's never picked as the
+city to buy, sell or craft in (potions, bags and capes then go to their next best city), nor on a buying route, in the
+one-city totals, for mount prices or in trades, so nothing has to be carried through the mists. Picking Brecilien
+yourself still works. The setting is shared by all pages.
+
 *More settings* has the craft city, buy orders vs instant buy, sell order vs instant sell vs 7-day average, the daily bonus,
 station fee, your focus, the maximum price age and Premium. Everything is saved in your browser.
 

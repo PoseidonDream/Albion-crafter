@@ -129,6 +129,7 @@ const TR = {
   'The kind of price the calculator is using. Switch it with the buttons above the table.': 'Hesaplamanın kullandığı fiyat türü. Tablonun üstündeki düğmelerle değiştir.',
   'Your trip suggests 1 silver above the top buy order and 1 below the cheapest listing, so yours is first in line.': 'Yolculuğun, en yüksek alış emrinin 1 gümüş üstünü ve en ucuz ilanın 1 altını önerir; böylece seninki sırada ilk olur.',
   'Click a city to plan with it.': 'Planlamak için bir şehre tıkla.', 'Sell it': 'Sat',
+  'Avoid Brecilien': "Brecilien'den kaçın", 'Never buy, sell or craft in Brecilien, so nothing has to be carried through the mists': "Brecilien'de asla alma, satma veya üretme; böylece sisler içinden hiçbir şey taşınmaz",
   "Today's plan": 'Bugünün planı', 'Include crafting (high crafting levels)': 'Üretimi de kat (yüksek üretim seviyeleri)', 'Refine': 'Arıt', 'Refine or craft': 'Arıt veya üret',
   'Open on the Refining page': 'Arıtma sayfasında aç', 'Crafted items in view join the plan. Worth it only if your crafting levels are high': 'Görünen üretim eşyaları da plana katılır. Yalnızca üretim seviyelerin yüksekse değer',
   'refining: open to load prices': 'arıtma: fiyatları yüklemek için aç', 'Loading refining prices…': 'Arıtma fiyatları yükleniyor…', 'Sell within (days)': 'Kaç günde satılsın', 'With focus': 'Odakla', 'Without': 'Odaksız', 'Silver needed': 'Gereken gümüş',

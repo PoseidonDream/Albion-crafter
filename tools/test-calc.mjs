@@ -366,6 +366,30 @@ test("don't sell in Caerleon", () => {
   assert.equal(C.salePrice(m, 'X', 'Caerleon', S({ sellBasis: 'listing', skipSell: C.CAERLEON }), T).city, 'Caerleon'); // picking it yourself still works
 });
 
+test('avoid Brecilien', () => {
+  const avoid = { avoid: C.BRECILIEN };
+  const bag = item('T4_BAG');
+  assert.equal(C.craftCityFor(bag, S(), data), 'Brecilien');             // its +15% for bags
+  assert.notEqual(C.craftCityFor(bag, S(avoid), data), 'Brecilien');
+  assert.equal(C.craftCityFor(bag, S({ ...avoid, craftCity: 'Brecilien' }), data), 'Brecilien'); // picked yourself
+  const m = { prices: {
+    X: { Brecilien: { s: 100, sd: at, b: 900, bd: at }, Martlock: { s: 300, sd: at, b: 500, bd: at } },
+    T8_MOUNT_OX: { Brecilien: { s: 800000, sd: at, b: 0, bd: 0 }, Martlock: { s: 900000, sd: at, b: 0, bd: 0 } }
+  }, hist: {} };
+  assert.equal(C.resourceUnit(m, 'X', 'cheapest', S(), T).city, 'Brecilien');
+  assert.equal(C.resourceUnit(m, 'X', 'cheapest', S(avoid), T).city, 'Martlock');
+  assert.equal(C.salePrice(m, 'X', 'best', S({ sellBasis: 'buyorder' }), T).city, 'Brecilien');
+  assert.equal(C.salePrice(m, 'X', 'best', S({ sellBasis: 'buyorder', ...avoid }), T).city, 'Martlock');
+  assert.ok(C.cityTotals([{ id: 'X', buy: 1 }], S(), m, T).some(t => t.city === 'Brecilien'));
+  assert.ok(!C.cityTotals([{ id: 'X', buy: 1 }], S(avoid), m, T).some(t => t.city === 'Brecilien'));
+  const ox = o => C.mountOptions(data, m, S(o), 1000, T).list.find(x => x.id === 'T8_MOUNT_OX');
+  assert.equal(ox({}).city, 'Brecilien');
+  assert.equal(ox(avoid).city, 'Martlock');
+  const tr = o => C.bestTrade('X', S({ sellBasis: 'buyorder', buyMode: 'instant', ...o }), m, data, { days: 0 }, T);
+  assert.equal(tr({}).sell.city, 'Brecilien');                          // buy in Martlock, sell in Brecilien
+  assert.equal(tr(avoid), null);                                         // Martlock to Martlock is no trade
+});
+
 test('quality chances', () => {
   near(C.QUALITY.reduce((a, b) => a + b, 0), 1);
   const q = C.qualityValue([100, 150, 300, null, null]);   // Excellent and Masterpiece sell like Outstanding
