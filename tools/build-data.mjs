@@ -268,7 +268,14 @@ async function main() {
   await writeFile(join(ROOT, 'data', 'items.json'), json);
   // Turkish item names, loaded only when the site is switched to Turkish
   const tr = {};
-  for (const x of names) if (x.UniqueName && x.UniqueName in nameMap && x.LocalizedNames && x.LocalizedNames['TR-TR']) tr[x.UniqueName] = x.LocalizedNames['TR-TR'];
+  // Enchanted resources and some mounts are listed only as ID@N (T4_CLOTH_LEVEL1@1), so match those
+  // without the @N too, after the exact names.
+  const trName = x => x.UniqueName && x.LocalizedNames && x.LocalizedNames['TR-TR'];
+  for (const x of names) if (trName(x) && x.UniqueName in nameMap) tr[x.UniqueName] = trName(x);
+  for (const x of names) {
+    const base = trName(x) && x.UniqueName.replace(/@\d+$/, '');
+    if (base && base in nameMap && !(base in tr)) tr[base] = trName(x);
+  }
   await writeFile(join(ROOT, 'data', 'names-tr.json'), JSON.stringify(tr));
   const per = {};
   for (const x of out) per[x.c] = (per[x.c] || 0) + 1;

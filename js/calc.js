@@ -14,12 +14,15 @@
 //   buyPlan    { resourceId: city } to buy given resources in given cities (see routePlan)
 //   skipSell   markets never picked as the best place to sell (e.g. CAERLEON: Caerleon and its Black Market)
 //   skipBuy    markets never picked as the cheapest place to buy
+//   avoid      markets never used at all: not to buy, sell or craft in, not on a route (e.g. BRECILIEN, in the mists)
 // Market object `m`: { prices: { id: { city: { s, sd, b, bd } } }, hist: { id: { city: { avg, n } } } }
 //   s = lowest sell listing, b = highest buy order, sd/bd = when seen (ms), avg/n = 7-day average and sold per day.
 
 export const MARKETS = ['Caerleon', 'Bridgewatch', 'Fort Sterling', 'Lymhurst', 'Martlock', 'Thetford', 'Brecilien'];
 export const SELL_MARKETS = [...MARKETS, 'Black Market'];
 export const CAERLEON = ['Caerleon', 'Black Market']; // the Black Market is in Caerleon
+export const BRECILIEN = ['Brecilien']; // reached only through the mists
+const avoided = (s, c) => !!(s && s.avoid && s.avoid.includes(c));
 export const FOCUS_BONUS = 0.59;          // production bonus from using focus
 export const SETUP_FEE = 0.025;           // placing a sell or buy order
 export const NUTRITION_PER_VALUE = 0.1125; // station nutrition used per point of item value
@@ -49,6 +52,7 @@ export function craftCityFor(item, s, data) {
   if (s.craftCity !== 'auto') return s.craftCity;
   let best = null, bestV = -1;
   for (const c of MARKETS) {
+    if (avoided(s, c)) continue;
     const v = cityBonus(item, c, data);
     if (v > bestV + 1e-9) { best = c; bestV = v; }
   }
@@ -131,7 +135,7 @@ export function resourceUnit(m, id, buyCity, s, now = Date.now()) {
   if (buyCity === 'cheapest') {
     let best = null;
     for (const c of MARKETS) {
-      if ((s.skipBuy || []).includes(c)) continue;
+      if ((s.skipBuy || []).includes(c) || avoided(s, c)) continue;
       const x = unitIn(m, id, c, s, now);
       if (x && (!best || x.u < best.u)) best = x;
     }
@@ -158,7 +162,7 @@ export function salePrice(m, id, sellCity, s, now = Date.now()) {
   if (sellCity === 'best') {
     let best = null;
     for (const c of SELL_MARKETS) {
-      if ((s.skipSell || []).includes(c)) continue;
+      if ((s.skipSell || []).includes(c) || avoided(s, c)) continue;
       const x = saleIn(m, id, c, s, now);
       if (x && (!best || x.net > best.net)) best = x;
     }
@@ -241,7 +245,7 @@ export function routePlan(item, s, data, m, extra = 0, now = Date.now()) {
     for (const c of MARKETS) { const u = unitIn(m, id, c, s, now); if (u) prices[c] = u.u; }
     return { id, w: qty * (noReturn || item.pr ? 1 : 1 - r.rN), prices };
   });
-  const others = MARKETS.filter(c => c !== home);
+  const others = MARKETS.filter(c => c !== home && !avoided(s, c));
   const k = Math.min(Math.max(0, extra | 0), others.length);
   const sets = [[]];
   (function grow(start, cur) {
@@ -310,7 +314,7 @@ export const focusCrafts = (e, s) => (e.fc ? Math.floor(Math.max(0, +s.focus || 
 // ({ id, buy, unit }). Materials you priced yourself or that aren't traded keep their cost.
 // Returns one entry per market: { city, cost, missing: [ids] }, cheapest complete city first.
 export function cityTotals(rows, s, m, now = Date.now()) {
-  return MARKETS.map(city => {
+  return MARKETS.filter(c => !avoided(s, c)).map(city => {
     let cost = 0;
     const missing = [];
     for (const r of rows) {
@@ -335,6 +339,7 @@ export function mountOptions(data, m, s, kg, now = Date.now()) {
   const list = (data.mounts || []).map(x => {
     let best = null;
     for (const c of MARKETS) {
+      if (avoided(s, c)) continue;
       const p = marketPrice(m, x.id, c, 'listing', s, now) || marketPrice(m, x.id, c, 'buyorder', s, now);
       if (p && (!best || p.p < best.price)) best = { price: p.p, city: c };
     }
@@ -393,6 +398,59 @@ export function chainPlan(rows, refs, rs, m, data, now = Date.now()) {
   return { rows: out, save, saveF, focus };
 }
 
+/* ---------- from raw resources ---------- */
+
+// Buy raw resources, refine them, then craft. For the batch `b` of the craft `e`, every refined
+// material it needs is refined from raw resources with the settings `rs` (its bonus city), refining
+// returns counted. With `deep`, the lower-tier material each refining step needs is refined from
+// raw too, down the chain; otherwise it's bought refined. `focus` goes to refining, highest tier
+// first. Materials that aren't refined (artifacts, hearts…) are bought as in the batch.
+// Returns { buys: [{ id, count, unit, cost }], steps: [{ id, count, e, b }], raw, other, fees, left,
+//   cost (all the silver you put in), focus, missing: [ids without a price], profit }.
+export function rawPlan(e, b, refs, rs, m, data, { deep = false, focus = 0 } = {}, now = Date.now()) {
+  const need = new Map(), buys = new Map(), steps = [], missing = new Set();
+  let other = 0, fees = 0, left = 0, F = Math.max(0, +focus || 0), used = 0;
+  const refined = r => refs.has(r.id) && !(r.unit && r.unit.how === 'manual');
+  const want = (id, n) => need.set(id, (need.get(id) || 0) + n);
+  for (const r of b.rows) {
+    if (refined(r)) want(r.id, r.buy);
+    else { other += r.total; if (!r.unit) missing.add(r.id); }
+  }
+  while (need.size) {
+    const id = [...need.keys()].sort((x, y) => refs.get(y).t - refs.get(x).t)[0];
+    const count = need.get(id);
+    need.delete(id);
+    if (count <= 0) continue;
+    const ev = evaluate(refs.get(id), rs, m, data, now);
+    const bb = batch(ev, { ...rs, focus: F }, count, F > 0);
+    F -= bb.focusUsed; used += bb.focusUsed; fees += bb.extra; left += bb.leftValue;
+    steps.push({ id, count, e: ev, b: bb });
+    for (const r of bb.rows) {
+      if (deep && refined(r)) { want(r.id, r.buy); continue; }
+      const x = buys.get(r.id) || { id: r.id, count: 0, unit: r.unit, cost: 0 };
+      x.count += r.buy; x.cost += r.buy * (r.unit ? r.unit.u : 0);
+      buys.set(r.id, x);
+      if (!r.unit) missing.add(r.id);
+    }
+  }
+  const list = [...buys.values()].sort((x, y) => y.cost - x.cost);
+  const raw = list.reduce((a, x) => a + x.cost, 0);
+  const cost = raw + other + fees + b.extra;
+  return { buys: list, steps, raw, other, fees, left, cost, focus: used, missing: [...missing],
+    profit: b.revenue + b.journals - cost + b.leftValue + left };
+}
+
+// Most crafts of `e` whose whole raw-to-item plan costs no more than `silver`. `plan(N)` returns
+// that plan's cost. Returns { N, cost } (N = 0 when not even one fits).
+export function mostCrafts(silver, plan, cap = 1e6) {
+  if (!(silver > 0) || !(plan(1) <= silver)) return { N: 0, cost: 0 };
+  let lo = 1, hi = 2;
+  while (hi < cap && plan(hi) <= silver) { lo = hi; hi *= 2; }
+  hi = Math.min(hi, cap + 1);
+  while (hi - lo > 1) { const mid = Math.floor((lo + hi) / 2); if (plan(mid) <= silver) lo = mid; else hi = mid; }
+  return { N: lo, cost: plan(lo) };
+}
+
 /* ---------- enchanting it yourself ---------- */
 
 // Crafting the plain item and enchanting it up with runes, souls and relics, against crafting the
@@ -423,7 +481,7 @@ export function enchantPath(item, byId, s, m, data, now = Date.now()) {
 // capacity, budget: silver, days: cap units at what sells in this many days (0 = no cap) }.
 // Returns null when no pair makes money, else { buy, sell, profit (per unit), margin, units, limit, trip, perDay }.
 export function bestTrade(id, s, m, data, opts = {}, now = Date.now()) {
-  const plain = { ...s, overrides: {} }, skip = opts.skip || [];
+  const plain = { ...s, overrides: {} }, skip = [...(opts.skip || []), ...(s.avoid || [])];
   const w = weightOf(data, id);
   let best = null;
   for (const bc of MARKETS) {

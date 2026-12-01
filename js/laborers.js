@@ -1,6 +1,6 @@
 // Laborers page: for each journal tier, what a laborer brings back for a full journal against
 // selling the full journal, with live prices.
-import * as C from './calc.js?v=11';
+import * as C from './calc.js?v=12';
 import * as M from './market.js';
 import * as P from './profile.js';
 import * as I from './i18n.js';
@@ -25,7 +25,7 @@ const types = new Map(); // type key -> [journal ids by tier]
 
 function saveShared() {
   const all = read(SHARED);
-  for (const k of ['server', 'premium', 'noCaerleon']) all[k] = shared[k];
+  for (const k of ['server', 'premium', 'noCaerleon', 'noBrecilien']) all[k] = shared[k];
   write(SHARED, all); P.syncActive({ ...all }); P.flashSaved(true);
 }
 const saveOwn = debounce(() => { write(OWN, own); P.flashSaved(true); }, 250);
@@ -98,6 +98,7 @@ function wire() {
   $('city').addEventListener('change', e => { own.city = e.target.value; saveOwn(); render(); });
   $('happy').addEventListener('input', debounce(e => { own.happy = Math.min(150, Math.max(50, +e.target.value || 150)); saveOwn(); render(); }, 300));
   $('noCaerleon').addEventListener('change', e => { shared.noCaerleon = e.target.checked; saveShared(); render(); });
+  if ($('noBrecilien')) $('noBrecilien').addEventListener('change', e => { shared.noBrecilien = e.target.checked; saveShared(); render(); });
   $('premium').addEventListener('change', e => { shared.premium = e.target.checked; saveShared(); render(); });
   document.addEventListener('click', e => {
     const seg = e.target.closest('.seg[data-key] button[data-v]');
@@ -112,10 +113,11 @@ function render() {
   $('server').value = shared.server; $('city').value = own.city;
   if (document.activeElement !== $('happy')) $('happy').value = own.happy;
   $('noCaerleon').checked = !!shared.noCaerleon; $('premium').checked = !!shared.premium;
+  if ($('noBrecilien')) $('noBrecilien').checked = !!shared.noBrecilien;
   document.querySelectorAll('.seg[data-key]').forEach(seg => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(own[seg.dataset.key]) === b.dataset.v)));
   $('types').innerHTML = [...types.keys()].map(k => `<button type="button" class="tab" role="tab" data-type="${esc(k)}" aria-selected="${k === own.type}"><b>${esc(typeName(k))}</b><small>T${D.journals[types.get(k)[0]].t}–T${D.journals[types.get(k)[types.get(k).length - 1]].t}</small></button>`).join('');
 
-  const s = { ...C.DEFAULTS, premium: shared.premium, maxAge: shared.maxAge ?? C.DEFAULTS.maxAge, sellBasis: own.sellBasis, buyMode: 'instant', skipSell: shared.noCaerleon ? C.CAERLEON : [], skipBuy: shared.noCaerleon ? C.CAERLEON : [] };
+  const s = { ...C.DEFAULTS, premium: shared.premium, maxAge: shared.maxAge ?? C.DEFAULTS.maxAge, sellBasis: own.sellBasis, buyMode: 'instant', skipSell: shared.noCaerleon ? C.CAERLEON : [], skipBuy: shared.noCaerleon ? C.CAERLEON : [], avoid: shared.noBrecilien ? C.BRECILIEN : [] };
   const city = own.city, buyCity = city === 'best' ? 'cheapest' : city, happy = own.happy / 100;
   $('l-h').textContent = `${typeName(own.type)}: full journals`;
   $('lSub').textContent = `${own.happy}% happiness · ${city === 'best' ? 'best city for each' : city}`;

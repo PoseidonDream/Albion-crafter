@@ -27,6 +27,14 @@ and how many sell a day. Each item is crafted in its bonus city unless you pick 
 Batches that would take more than 3 days to sell at the current pace are marked *slow*. Click ☆ to add an item to
 **★ Favorites** (in the category list) for a quick daily check, and **Download CSV** saves the list as a spreadsheet.
 
+**From raw resources** (in the item panel): buy the raw resources, refine them in their bonus city, then craft. It
+works backwards through the return rates at every step: the crafting returns set how many refined materials you need, and
+the refining returns set how much raw resource to buy for them, so you buy less than the recipes add up to. Choose whether
+the lower tier material each refining step needs (a T5 bar for a T6 bar) is bought refined or refined from raw too, all
+the way down. **Use focus to refine** spends the focus your crafting leaves over, highest tier first. Type **Silver to
+spend** and it finds the most crafts that silver pays for, raw resources, other materials and fees included, and shows
+what to buy for them. It ends with what you spend, the profit, and how that compares with buying the refined materials.
+
 **Today's plan** (above the list) is refining: unless your crafting levels are high, focus earns more there. It takes
 every refined material (T2–T8, all enchantments), refined in its bonus city with the buy and sell choices saved on the
 Refining page, and finds the best mix for your focus and the silver you set: focus goes to the most silver per focus
@@ -80,6 +88,11 @@ saved in your browser and every page and open tab follows it.
 
 **Don't sell in Caerleon** (next to *Sell in*, on both pages) keeps Caerleon and its Black Market out of the best place
 to sell, for players who don't want to go through the red zones. You can still click a Caerleon price to sell there.
+
+**Avoid Brecilien** (on every page, next to the Caerleon box) leaves Brecilien out entirely: it's never picked as the
+city to buy, sell or craft in (potions, bags and capes then go to their next best city), nor on a buying route, in the
+one-city totals, for mount prices or in trades, so nothing has to be carried through the mists. Picking Brecilien
+yourself still works. The setting is shared by all pages.
 
 *More settings* has the craft city, buy orders vs instant buy, sell order vs instant sell vs 7-day average, the daily bonus,
 station fee, your focus, the maximum price age and Premium. Everything is saved in your browser.
