@@ -27,9 +27,12 @@ and how many sell a day. Each item is crafted in its bonus city unless you pick 
 Batches that would take more than 3 days to sell at the current pace are marked *slow*. Click ☆ to add an item to
 **★ Favorites** (in the category list) for a quick daily check, and **Download CSV** saves the list as a spreadsheet.
 
-**Today's plan** (above the list): the best mix of the crafts in view for your focus and the silver you set: focus
-goes to the most silver per focus point first, then your silver to what pays best without focus, and no item beyond what
-its sell city sells in the days you choose. It ends with what you'd make today. Click a row to open that craft.
+**Today's plan** (above the list) is refining: unless your crafting levels are high, focus earns more there. It takes
+every refined material (T2–T8, all enchantments), refined in its bonus city with the buy and sell choices saved on the
+Refining page, and finds the best mix for your focus and the silver you set: focus goes to the most silver per focus
+point first, then your silver to what pays best without focus, and no item beyond what its sell city sells in the days
+you choose. Refining prices load when you open it. Click a row to open that material on the Refining page. Tick
+**Include crafting** if your crafting levels are high, and the crafts in view join the plan too.
 
 Sort the list by **Best return on silver** (profit for the silver you put in, per day it takes to sell; a 5% margin
 that sells out in a day can beat 30% that takes a week) or by **Silver per hour** (set how long one trip takes you

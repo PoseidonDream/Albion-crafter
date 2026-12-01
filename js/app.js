@@ -36,7 +36,7 @@ const DEFAULTS = {
   server: 'europe', cat: 'all', q: '', tiers: [4, 5, 6, 7, 8], enchants: [0], extra: 1, sellWhere: 'craft', crafts: 10,
   useFocus: false, journals: true, show: 'all', sort: 'profit', sel: null,
   craftCity: 'auto', customBonus: 25, buyMode: 'instant', sellBasis: 'listing', daily: 0, stationFee: 0, focus: 10000,
-  maxAge: 48, premium: true, noCaerleon: false, favs: [], tripMin: 30, planSilver: 5000000, planDays: 1, levels: {}, fce: {}, overrides: {}
+  maxAge: 48, premium: true, noCaerleon: false, favs: [], tripMin: 30, planSilver: 5000000, planDays: 1, planCraft: false, planOpen: false, levels: {}, fce: {}, overrides: {}
 };
 const FOCUS_PER_DAY = 10000; // Premium focus a day
 const PAGE = 60;
@@ -81,6 +81,24 @@ function calcS(extra = {}) {
     skipSell: S.noCaerleon ? C.CAERLEON : [], ...extra
   };
 }
+
+// Settings for today's plan, which is refining: the buy and sell choices saved on the Refining page,
+// so the plan matches that page, refining each resource in its bonus city.
+const REFINE_STORE = 'aoc.refine.v1';
+const REFINE_DEFAULTS = { buyMode: 'order', buyWhere: 'craft', sellBasis: 'listing', sellWhere: 'craft', daily: 0, fee: 400 };
+function refineS() {
+  let r = {};
+  try { r = JSON.parse(localStorage.getItem(REFINE_STORE) || '{}') || {}; } catch { /* ignore */ }
+  r = { ...REFINE_DEFAULTS, ...r };
+  return {
+    ...C.DEFAULTS, premium: S.premium, focus: S.focus, levels: S.levels, fce: S.fce, overrides: S.overrides, maxAge: +S.maxAge,
+    craftCity: 'auto', buyCity: r.buyWhere === 'cheapest' ? 'cheapest' : C.MARKETS.includes(r.buyWhere) ? r.buyWhere : 'craft',
+    sellCity: r.sellWhere === 'best' ? 'best' : 'craft', sellBasis: r.sellBasis, buyMode: r.buyMode, daily: +r.daily || 0,
+    stationFee: +r.fee || 0, journals: false, skipSell: S.noCaerleon ? C.CAERLEON : []
+  };
+}
+const planOpen = () => !!($('planBox') && $('planBox').open);
+let planFetched = false; // refining prices have been asked for since the plan was opened
 
 // One item on a trip: buy each resource in the cheapest allowed city, then price it.
 function trip(it, extra = +S.extra, picks = null, sellPin = null) {
@@ -143,7 +161,9 @@ async function boot() {
   for (const it of D.items) if (it.rf) refItems.set(it.id, it);
   $('dataInfo').textContent = `${D.items.length.toLocaleString('en-US')} recipes, ${D.generated}`;
   S = loadSettings();
-  const linked = /^#item=([A-Za-z0-9_@]+)$/.exec(location.hash);
+  let hash = location.hash;
+  try { hash = decodeURIComponent(hash); } catch { /* keep it as it is */ }
+  const linked = /^#item=([A-Za-z0-9_@]+)$/.exec(hash); // links encode @ as %40
   if (linked && byId.has(linked[1])) { S.sel = linked[1]; autoSel = false; history.replaceState(null, '', location.pathname + location.search); }
   MK = M.loadMarket(S.server);
   wire();
@@ -186,7 +206,17 @@ function wire() {
   const num = (id, key, min = 0) => $(id) && $(id).addEventListener('input', debounce(e => { S[key] = Math.max(min, +e.target.value || min); save(); recompute(); }, 300));
   num('crafts', 'crafts', 1); num('stationFee', 'stationFee'); num('focus', 'focus'); num('customBonus', 'customBonus');
   num('tripMin', 'tripMin', 1); num('planSilver', 'planSilver'); num('planDays', 'planDays', 1);
-  if ($('planTable')) $('planTable').addEventListener('click', e => { const r = e.target.closest('[data-sel]'); if (r) select(r.dataset.sel); });
+  if ($('planTable')) $('planTable').addEventListener('click', e => {
+    const r = e.target.closest('[data-sel]');
+    if (r) { select(r.dataset.sel); return; }
+    const ref = e.target.closest('[data-ref]');
+    if (ref && !e.target.closest('a')) location.href = 'refining.html#item=' + encodeURIComponent(ref.dataset.ref);
+  });
+  if ($('planBox')) $('planBox').addEventListener('toggle', () => {
+    if (S.planOpen !== planOpen()) { S.planOpen = planOpen(); save(); }
+    if (planOpen()) { renderPlan(); if (!planFetched) fetchSoon(); }
+  });
+  if ($('planCraft')) $('planCraft').addEventListener('change', e => { S.planCraft = e.target.checked; save(); renderPlan(); });
   $('maxAge').addEventListener('change', e => { S.maxAge = +e.target.value; save(); recompute(); });
   $('craftCity').addEventListener('change', e => { S.craftCity = e.target.value; $('f-custom').hidden = S.craftCity !== 'custom'; save(); recompute(); });
   for (const k of ['useFocus', 'journals', 'premium', 'noCaerleon']) $(k).addEventListener('change', e => { S[k] = e.target.checked; save(); recompute(); });
@@ -246,6 +276,8 @@ function writeControls() {
   $('q').value = S.q; $('sort').value = S.sort;
   $('crafts').value = S.crafts; $('stationFee').value = S.stationFee; $('focus').value = S.focus; $('customBonus').value = S.customBonus;
   for (const k of ['tripMin', 'planSilver', 'planDays']) if ($(k)) $(k).value = S[k];
+  if ($('planCraft')) $('planCraft').checked = !!S.planCraft;
+  if ($('planBox') && S.planOpen && !planOpen()) $('planBox').open = true;
   $('maxAge').value = String(S.maxAge); $('craftCity').value = S.craftCity; $('f-custom').hidden = S.craftCity !== 'custom';
   for (const k of ['useFocus', 'journals', 'premium', 'noCaerleon']) $(k).checked = !!S[k];
   writeSegs();
@@ -304,6 +336,8 @@ async function fetchPrices(force) {
   const items = viewItems();
   const sel = byId.get(S.sel);
   if (sel) items.push(...(byBase.get(sel.base) || []));
+  planFetched = planOpen();
+  if (planFetched) items.push(...refItems.values()); // today's plan is refining
   const { priceIds, histIds } = idsFor(items);
   if (sel) priceIds.push(...benchExtraIds(sel));
   const server = S.server;
@@ -352,21 +386,28 @@ function recompute() {
   renderPlan();
 }
 
-// Today's plan: the best mix of the crafts in view for your focus and silver, within what sells.
+// Today's plan: the best mix of refining for your focus and silver, within what sells. Focus goes
+// further on refining unless your crafting levels are high, so crafted items join only if you ask.
 function renderPlan() {
   if (!$('planBox')) return;
-  const p = C.dayPlan(ranked, { focus: +S.focus || 0, silver: +S.planSilver || 0, days: +S.planDays || 1 });
-  const crafts = p.picks.reduce((a, x) => a + x.nf + x.nn, 0);
+  const s = refineS();
+  const refs = [...refItems.values()].map(it => C.evaluate(it, s, MK, D));
+  const craft = !!S.planCraft && !!$('planCraft'); // an older cached page has no switch: refining only
+  const crafts = craft ? ranked.filter(e => !e.item.rf) : [];
+  const p = C.dayPlan(refs.concat(crafts), { focus: +S.focus || 0, silver: +S.planSilver || 0, days: +S.planDays || 1 });
+  const n = p.picks.reduce((a, x) => a + x.nf + x.nn, 0);
+  const anyPriced = refs.some(e => e.priced) || crafts.some(e => e.priced);
   $('planSum').textContent = p.picks.length
-    ? `${fmtS(p.profit)} from ${fmt(crafts)} crafts of ${fmt(p.picks.length)} item${p.picks.length === 1 ? '' : 's'}, using ${fmt(p.focus)} focus and ${fmt(p.silver)} silver`
-    : (ranked.some(e => e.priced) ? 'nothing pays within your silver and what sells' : 'load prices first');
-  $('planNote').textContent = `From the ${fmt(ranked.length)} items in view (change the category or tiers above). Uses your ${fmt(S.focus)} focus${S.premium ? `; Premium adds ${fmt(FOCUS_PER_DAY)} a day` : ''}. Items without sales data are left out.`;
-  $('planTable').innerHTML = `<thead><tr><th>Craft</th><th>With focus</th><th>Without</th><th>Focus</th><th>Silver needed</th><th>Profit</th></tr></thead><tbody>` +
+    ? `${fmtS(p.profit)} from ${fmt(n)} ${craft ? 'crafts' : 'refines'} of ${fmt(p.picks.length)} item${p.picks.length === 1 ? '' : 's'}, using ${fmt(p.focus)} focus and ${fmt(p.silver)} silver`
+    : !planOpen() && !anyPriced ? 'refining: open to load prices' : anyPriced ? 'nothing pays within your silver and what sells' : 'load prices first';
+  $('planNote').textContent = `Refining only: unless your crafting levels are high, focus earns more on refining. Every refined material, T2–T8 and all enchantments, refined in its bonus city with the buy and sell choices from the Refining page.${craft ? ` Plus the ${fmt(crafts.length)} crafts in view.` : ''} Uses your ${fmt(S.focus)} focus${S.premium ? `; Premium adds ${fmt(FOCUS_PER_DAY)} a day` : ''}. Items without sales data are left out.`;
+  $('planTable').innerHTML = `<thead><tr><th>${craft ? 'Refine or craft' : 'Refine'}</th><th>With focus</th><th>Without</th><th>Focus</th><th>Silver needed</th><th>Profit</th></tr></thead><tbody>` +
     (p.picks.length ? p.picks.slice(0, 15).map(x => {
-      const it = x.e.item;
-      return `<tr class="rowlink" data-sel="${esc(it.id)}"><td><b>${esc(it.name)}</b> ${tierTag(it)}<small class="muted">${esc(x.e.craftCity)} · sells ~${fmt1(x.e.perDay)}/day in ${esc(x.e.sellCity)}</small></td>
+      const it = x.e.item, sub = `${esc(x.e.craftCity)} · sells ~${fmt1(x.e.perDay)}/day in ${esc(x.e.sellCity)}`;
+      const name = it.rf ? `<a href="refining.html#item=${encodeURIComponent(it.id)}" title="Open on the Refining page">${esc(it.name)}</a>` : `<b>${esc(it.name)}</b> <span class="tag focus">craft</span>`;
+      return `<tr class="rowlink" ${it.rf ? 'data-ref' : 'data-sel'}="${esc(it.id)}"><td>${name} ${tierTag(it)}<small class="muted">${sub}</small></td>
         <td>${x.nf ? fmt(x.nf) : '—'}</td><td>${x.nn ? fmt(x.nn) : '—'}</td><td>${x.focus ? fmt(x.focus) : '—'}</td><td>${fmt(x.silver)}</td><td class="pos"><b>${fmtS(x.profit)}</b></td></tr>`;
-    }).join('') : '<tr><td colspan="6" class="muted" style="text-align:left">Nothing to plan yet.</td></tr>') + '</tbody>';
+    }).join('') : `<tr><td colspan="6" class="muted" style="text-align:left">${loading && planOpen() ? 'Loading refining prices…' : 'Nothing to plan yet.'}</td></tr>`) + '</tbody>';
 }
 function sortList(list) {
   const key = { profit: e => e.b.profit, spf: e => e.spf, margin: e => (S.useFocus && e.fc ? e.marginF : e.marginN), perDay: e => e.perDay,

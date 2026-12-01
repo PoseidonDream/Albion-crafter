@@ -85,9 +85,15 @@ async function boot() {
   for (const k of ['levels', 'fce', 'overrides']) shared[k] = { ...(shared[k] || {}) };
   if (!M.SERVERS[shared.server]) shared.server = 'europe';
   own = { ...OWN_DEFAULTS, ...read(OWN) };
+  // refining.html#item=ID (from today's plan on the Crafting page) opens that refined material
+  let hash = location.hash;
+  try { hash = decodeURIComponent(hash); } catch { /* keep it as it is */ }
+  const linked = /^#item=([A-Za-z0-9_@]+)$/.exec(hash); // links encode @ as %40
+  if (linked && byId.has(linked[1])) { own.sel = linked[1]; own.res = resOf(byId.get(linked[1])); saveOwn(); history.replaceState(null, '', location.pathname + location.search); }
   MK = M.loadMarket(shared.server);
   wire();
   render();
+  if (linked && byId.has(linked[1]) && $('detail')) $('detail').scrollIntoView({ block: 'start' });
   fetchPrices(false);
 }
 

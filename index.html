@@ -129,6 +129,7 @@
       <div class="specs">
         <label>Silver to spend <input type="number" id="planSilver" min="0" step="100000" inputmode="numeric" style="width:130px"></label>
         <label title="Craft no more of an item than its sell city sells in this many days">Sell within (days) <input type="number" id="planDays" min="1" step="1" inputmode="numeric" style="width:70px"></label>
+        <label class="check" title="Crafted items in view join the plan. Worth it only if your crafting levels are high"><input type="checkbox" id="planCraft"><span>Include crafting (high crafting levels)</span></label>
         <span class="note" id="planNote"></span>
       </div>
       <div class="scroll"><table class="trade" id="planTable"></table></div>
@@ -179,7 +180,7 @@
   <p class="note">Recipes, focus costs, city bonuses and journals come from the game files (<span id="dataInfo"></span>). Return rate = 1 − 1 ÷ (1 + production bonus): city 18%, city specialty +15%, focus +59%, daily bonus +10/20%. Focus cost = base × 0.5^(efficiency ÷ 10,000). Tax 4% with Premium (8% without), plus 2.5% for placing an order. Prices from the <a href="https://www.albion-online-data.com/" target="_blank" rel="noopener">Albion Online Data Project</a>, normal quality. Transport and risk aren't counted.</p>
 </div>
 
-<script type="module" src="js/app.js?v=11"></script>
+<script type="module" src="js/app.js?v=12"></script>
 <script type="module" src="js/calcpad.js"></script>
 <script type="module" src="js/theme.js"></script>
 </body>
