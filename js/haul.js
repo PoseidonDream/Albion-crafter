@@ -1,6 +1,6 @@
 // Hauling, shared by the crafting and refining pages: what the materials cost if you buy all of
 // them in one city, how much the load weighs, and which mount carries it for the least silver.
-import * as C from './calc.js?v=12'; // ?v: a cached older copy can't be mixed in
+import * as C from './calc.js?v=13'; // ?v: a cached older copy can't be mixed in
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ok = n => n != null && Number.isFinite(n);

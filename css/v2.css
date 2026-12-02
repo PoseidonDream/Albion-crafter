@@ -135,6 +135,7 @@ details.more[open] > summary::after{content:"\00a0\25B4"}
 .tag.focus{background:var(--focus-bg);color:var(--focus-fg)}
 .tag.skip,.tag.nodata{background:var(--skip-bg);color:var(--skip-fg)}
 .tag.loss{background:var(--loss-bg);color:var(--loss-fg)}
+.tag.est{background:transparent;color:var(--muted);border:1px dashed var(--line2);padding:0 6px}
 .tier{display:inline-block;font-family:var(--mono);font-size:11.5px;font-weight:600;padding:0 6px;border-radius:4px;background:var(--row);color:var(--soft);border:1px solid var(--line);vertical-align:1px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--muted);font-size:12px;align-items:center}
 

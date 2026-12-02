@@ -1,9 +1,9 @@
 // Crafting page: rank crafts for the trip you're willing to make (left), work out one item in detail (right).
-import * as C from './calc.js?v=12'; // ?v: a cached older copy can't be mixed in
+import * as C from './calc.js?v=13'; // ?v: a cached older copy can't be mixed in
 import * as M from './market.js';
 import * as P from './profile.js';
 import * as L from './levels.js';
-import * as H from './haul.js?v=12';
+import * as H from './haul.js?v=13';
 import * as I from './i18n.js';
 
 /* ---------- helpers ---------- */
@@ -36,7 +36,7 @@ const DEFAULTS = {
   server: 'europe', cat: 'all', q: '', tiers: [4, 5, 6, 7, 8], enchants: [0], extra: 1, sellWhere: 'craft', crafts: 10,
   useFocus: false, journals: true, show: 'all', sort: 'profit', sel: null,
   craftCity: 'auto', customBonus: 25, buyMode: 'instant', sellBasis: 'listing', daily: 0, stationFee: 0, focus: 10000,
-  maxAge: 48, premium: true, noCaerleon: false, noBrecilien: false, favs: [], tripMin: 30, planSilver: 5000000, planDays: 1, planCraft: false, planOpen: false, rawDeep: false, rawFocus: false, rawSilver: 0, levels: {}, fce: {}, overrides: {}
+  maxAge: 48, premium: true, noCaerleon: false, noBrecilien: false, favs: [], tripMin: 30, planSilver: 5000000, planDays: 1, planCraft: false, planOpen: false, rawDeep: false, rawFocus: false, rawSilver: 0, estimate: true, levels: {}, fce: {}, overrides: {}
 };
 const FOCUS_PER_DAY = 10000; // Premium focus a day
 const PAGE = 60;
@@ -78,7 +78,7 @@ function calcS(extra = {}) {
     ...C.DEFAULTS, premium: S.premium, focus: S.focus, levels: S.levels, fce: S.fce, overrides: S.overrides, journals: S.journals,
     daily: +S.daily || 0, stationFee: +S.stationFee || 0, maxAge: +S.maxAge, buyMode: S.buyMode, sellBasis: S.sellBasis,
     craftCity: S.craftCity, customBonus: S.customBonus, buyCity: 'craft', sellCity: S.sellWhere === 'best' ? 'best' : 'craft',
-    skipSell: S.noCaerleon ? C.CAERLEON : [], avoid: S.noBrecilien ? C.BRECILIEN : [], ...extra
+    skipSell: S.noCaerleon ? C.CAERLEON : [], avoid: S.noBrecilien ? C.BRECILIEN : [], estimate: S.estimate !== false, ...extra
   };
 }
 
@@ -94,7 +94,7 @@ function refineS() {
     ...C.DEFAULTS, premium: S.premium, focus: S.focus, levels: S.levels, fce: S.fce, overrides: S.overrides, maxAge: +S.maxAge,
     craftCity: 'auto', buyCity: r.buyWhere === 'cheapest' ? 'cheapest' : C.MARKETS.includes(r.buyWhere) ? r.buyWhere : 'craft',
     sellCity: r.sellWhere === 'best' ? 'best' : 'craft', sellBasis: r.sellBasis, buyMode: r.buyMode, daily: +r.daily || 0,
-    stationFee: +r.fee || 0, journals: false, skipSell: S.noCaerleon ? C.CAERLEON : [], avoid: S.noBrecilien ? C.BRECILIEN : []
+    stationFee: +r.fee || 0, journals: false, skipSell: S.noCaerleon ? C.CAERLEON : [], avoid: S.noBrecilien ? C.BRECILIEN : [], estimate: S.estimate !== false
   };
 }
 const planOpen = () => !!($('planBox') && $('planBox').open);
@@ -221,6 +221,7 @@ function wire() {
   $('craftCity').addEventListener('change', e => { S.craftCity = e.target.value; $('f-custom').hidden = S.craftCity !== 'custom'; save(); recompute(); });
   for (const k of ['useFocus', 'journals', 'premium', 'noCaerleon']) $(k).addEventListener('change', e => { S[k] = e.target.checked; save(); recompute(); });
   if ($('noBrecilien')) $('noBrecilien').addEventListener('change', e => { S.noBrecilien = e.target.checked; save(); recompute(); }); // missing in an older cached page
+  if ($('estimate')) $('estimate').addEventListener('change', e => { S.estimate = e.target.checked; save(); recompute(); });
 
   document.addEventListener('click', e => {
     const star = e.target.closest('[data-fav]');
@@ -282,6 +283,7 @@ function writeControls() {
   $('maxAge').value = String(S.maxAge); $('craftCity').value = S.craftCity; $('f-custom').hidden = S.craftCity !== 'custom';
   for (const k of ['useFocus', 'journals', 'premium', 'noCaerleon']) $(k).checked = !!S[k];
   if ($('noBrecilien')) $('noBrecilien').checked = !!S.noBrecilien;
+  if ($('estimate')) $('estimate').checked = S.estimate !== false;
   writeSegs();
 }
 function viewChanged() { shown = PAGE; save(); writeSegs(); recompute(); fetchSoon(); }
@@ -435,25 +437,46 @@ function listed() {
 const daysToSell = e => (ok(e.perDay) && e.perDay > 0 ? e.b.items / e.perDay : null);
 function renderList() {
   const list = listed();
+  // Items without a price still show, at the end, with what's missing, so you can click one and type a price.
+  const unpriced = S.show === 'all' ? ranked.filter(e => !e.priced) : [];
+  const all = list.concat(unpriced);
   $('list-h').textContent = S.cat === 'fav' ? 'Your favorites' : 'Best crafts for this trip';
-  const total = list.length, missing = ranked.length - ranked.filter(e => e.priced).length;
-  $('listSub').textContent = `${total.toLocaleString('en-US')} items · ${fmt(S.crafts)} crafts each`;
-  if (!list.length) {
-    $('list').innerHTML = `<p class="empty">${S.cat === 'fav' && !S.favs.length ? 'No favorites yet. Click the ☆ next to an item to add it here.' : !ranked.length ? 'Nothing matches. Pick another category or more tiers.' : loading ? 'Loading prices…' : missing ? 'No prices yet for these items. Press Refresh prices.' : 'Nothing in this group. Try All.'}</p>`;
+  const total = all.length;
+  $('listSub').textContent = `${list.length.toLocaleString('en-US')} items · ${fmt(S.crafts)} crafts each${unpriced.length ? ` · ${fmt(unpriced.length)} without prices` : ''}`;
+  if (!all.length) {
+    $('list').innerHTML = `<p class="empty">${S.cat === 'fav' && !S.favs.length ? 'No favorites yet. Click the ☆ next to an item to add it here.' : !ranked.length ? 'Nothing matches. Pick another category or more tiers.' : loading ? 'Loading prices…' : 'Nothing in this group. Try All.'}</p>`;
     $('more').hidden = true;
     return;
   }
-  $('list').innerHTML = list.slice(0, shown).map(e => {
-    const it = e.item, st = STATUS[e.status], days = daysToSell(e), fav = isFav(it.id);
+  const hint = !list.length && unpriced.length
+    ? `<p class="note" style="padding:8px 14px">${loading ? 'Loading prices…' : `None of these has a price where you buy and sell${S.sellWhere === 'craft' ? ', and you sell in the craft city: try Best city' : ''}. Click one to see what's missing or type your own price.`}</p>` : '';
+  $('list').innerHTML = hint + all.slice(0, shown).map(e => {
+    const it = e.item, st = STATUS[e.status], days = daysToSell(e), fav = isFav(it.id), est = e.priced && e.est.length;
     return `<button type="button" class="rank" data-sel="${esc(it.id)}" aria-current="${it.id === S.sel}">
       ${icon(it.id)}
-      <span class="main"><span class="name"><span class="star${fav ? ' on' : ''}" data-fav="${esc(it.id)}" title="${fav ? 'Remove from favorites' : 'Add to favorites'}" aria-hidden="true">${fav ? '★' : '☆'}</span>${esc(it.name)} ${tierTag(it)} <span class="tag ${st[0]}" title="${STATUS_HELP[e.status]}">${st[1]}</span></span>
-        <span class="sub">${esc(routeText(e))}${ok(e.perDay) ? ' · ' + fmt1(e.perDay) + '/day' : ''}${S.sort === 'roiDay' && ok(e.roiDay) ? ` · ${pct(e.roiDay)} a day on your silver` : ''}${S.sort === 'sph' ? ` · ${fmtS(e.sph)}/hour` : ''}${days > SLOW_DAYS ? ` · <span class="neg" title="Your ${fmt(e.b.items)} take about ${fmt1(days)} days to sell at the current pace">slow: ~${fmt1(days)} days</span>` : ''}</span></span>
-      <span class="right"><span class="p ${cls(e.b.profit)}">${fmtS(e.b.profit)}</span><span class="pp">${fmtS(perCraft(e))} / craft</span></span>
+      <span class="main"><span class="name"><span class="star${fav ? ' on' : ''}" data-fav="${esc(it.id)}" title="${fav ? 'Remove from favorites' : 'Add to favorites'}" aria-hidden="true">${fav ? '★' : '☆'}</span>${esc(it.name)} ${tierTag(it)} <span class="tag ${st[0]}" title="${STATUS_HELP[e.status]}">${st[1]}</span>${est ? ` <span class="tag est" title="${esc(estText(e))}">≈ estimate</span>` : ''}</span>
+        <span class="sub">${!e.priced ? esc(missingText(e)) : esc(routeText(e)) + `${ok(e.perDay) ? ' · ' + fmt1(e.perDay) + '/day' : ''}${S.sort === 'roiDay' && ok(e.roiDay) ? ` · ${pct(e.roiDay)} a day on your silver` : ''}${S.sort === 'sph' ? ` · ${fmtS(e.sph)}/hour` : ''}${days > SLOW_DAYS ? ` · <span class="neg" title="Your ${fmt(e.b.items)} take about ${fmt1(days)} days to sell at the current pace">slow: ~${fmt1(days)} days</span>` : ''}`}</span></span>
+      <span class="right">${e.priced ? `<span class="p ${cls(e.b.profit)}">${est ? '≈' : ''}${fmtS(e.b.profit)}</span><span class="pp">${fmtS(perCraft(e))} / craft</span>` : '<span class="p muted">—</span>'}</span>
     </button>`;
-  }).join('') + (missing ? `<p class="note" style="padding:8px 14px">${missing.toLocaleString('en-US')} more have missing prices.</p>` : '');
+  }).join('');
   $('more').hidden = total <= shown;
   $('more').textContent = `Show more (${(total - shown).toLocaleString('en-US')} left)`;
+}
+// What an unpriced craft is missing, and which prices of a priced one are estimates.
+function missingText(e) {
+  const city = c => (c === 'best' ? 'any city' : c === 'cheapest' ? 'any city' : c);
+  const parts = [];
+  if (e.missing.length) parts.push(`no price for ${e.missing.map(nm).join(', ')} in ${city(e.buyCity)}`);
+  if (!e.sale) parts.push(`no sell price in ${city(e.sellCity)}`);
+  return parts.join('; ') || 'no price';
+}
+function estText(e) {
+  const sale = e.sale && e.sale.est;
+  const parts = [];
+  if (sale) parts.push(`${e.item.name} has no current ${e.sale.basis === 'buyorder' ? 'buy order' : 'sell order'} in ${e.sale.city}: ${sale === 'avg' ? `this uses the 7-day average it sold for there (${fmt1(e.sale.n)} a day)` : 'this uses the last price seen there, older than your price age limit'}.`);
+  const mats = e.rows.filter(r => r.unit && r.unit.est);
+  if (mats.length) parts.push(`No current price in ${[...new Set(mats.map(r => r.unit.city))].join(', ')} for ${mats.map(r => nm(r.id)).join(', ')}: estimated from recent sales.`);
+  return parts.join(' ');
 }
 
 /* ---------- spreadsheet export ---------- */
@@ -697,9 +720,9 @@ function renderBench() {
       const v = variants.find(y => y.t === t && y.e === x);
       if (!v) { mx += '<span class="cell none" aria-hidden="true">·</span>'; continue; }
       const ev = v.id === it.id ? e : trip(v);
-      const p = ev.priced ? perCraft(ev) : null;
+      const p = ev.priced ? perCraft(ev) : null, approx = ev.priced && ev.est.length ? '≈' : '';
       mx += `<button type="button" class="cell ${ok(p) ? (p > 0 ? 'up' : 'down') : ''}" data-sel="${esc(v.id)}" aria-pressed="${v.id === it.id}" aria-label="${esc(v.name)} ${t}.${x}: ${ok(p) ? fmtS(p) : 'no price'} per craft">
-        <span class="v ${cls(p)}">${ok(p) ? fmtS(p) : '—'}</span><span class="m">${ok(p) ? pct(S.useFocus && ev.fc ? ev.marginF : ev.marginN) : ''}</span></button>`;
+        <span class="v ${cls(p)}">${ok(p) ? approx + fmtS(p) : '—'}</span><span class="m">${ok(p) ? pct(S.useFocus && ev.fc ? ev.marginF : ev.marginN) : ''}</span></button>`;
     }
   }
 
@@ -724,7 +747,7 @@ function renderBench() {
   if (jOn && jCount > 0) add(home, `Buy ${jCount} empty ${journalName(j.id)}${jCount > 1 ? 's' : ''}`, jCount * j.empty.u, 'buy');
   add(craftKey, `Craft ${fmt(N)} × ${it.name}${b.Nf ? ` (${fmt(b.Nf)} with focus)` : ''}`, null, 'craft');
   const sellHow = !e.sale ? 'Sell' : e.sale.basis === 'buyorder' ? 'Sell now' : e.sale.basis === 'listing' ? 'Sell order' : 'Sell';
-  add(sellCity, `${sellHow}: ${fmt(b.items)}${e.sale ? ' at ' + fmt(e.sale.p) : ''}${e.sale && e.sale.basis === 'listing' && e.sale.p > 1 ? ` (cheapest listing; list at ${fmt(e.sale.p - 1)})` : ''}`, e.sale ? b.revenue : null, 'sell');
+  add(sellCity, `${sellHow}: ${fmt(b.items)}${e.sale ? ' at ' + (e.sale.est ? '≈' : '') + fmt(e.sale.p) : ''}${e.sale && e.sale.basis === 'listing' && e.sale.p > 1 ? ` (cheapest listing; list at ${fmt(e.sale.p - 1)})` : ''}`, e.sale ? b.revenue : null, 'sell');
   if (jOn && jCount > 0) add(sellCity === 'Black Market' ? home : sellCity, `Sell ${jCount} full journal${jCount > 1 ? 's' : ''}`, jCount * j.full.net, 'sell');
   const order = (c) => (c === 'Your own stock' ? 0 : c === 'No price yet' ? 1 : c === craftKey ? 3 : groups.get(c).every(l => l.kind === 'sell') ? 4 : 2);
   const stops = [...groups.keys()].sort((a, c) => order(a) - order(c)).map((c, i) => {
@@ -804,7 +827,8 @@ function renderBench() {
   const buyCities = [...new Set(e.rows.filter(r => r.unit && C.MARKETS.includes(r.unit.city)).map(r => r.unit.city))];
   const summary = e.priced
     ? `Buy materials in ${buyCities.length ? buyCities.map(esc).join(' and ') : 'your own stock'}, craft ${fmt(N)} in ${esc(craftAt)}${sellCity === e.craftCity ? ' and sell there' : `, sell in ${esc(sellCity)}`}. <b class="${cls(b.profit)}">${b.profit >= 0 ? 'Profit' : 'Loss'} ${fmtS(b.profit)}</b> (${fmtS(b.profit / N)} each).`
-    : 'Some prices are missing, so the profit can’t be worked out yet. Press Refresh prices, or type your own price in the table below.';
+    : `Some prices are missing (${esc(missingText(e))}${S.estimate === false ? '' : ', and nothing sold there in the last 7 days'}), so the profit can’t be worked out yet. ${S.sellWhere === 'craft' && !e.sale ? 'Try selling in the Best city, or type' : 'Type'} your own price in the table below.`;
+  const estNote = e.priced && e.est.length ? `<p class="callout">≈ ${esc(estText(e))} Type your own price in the table below to replace it.</p>` : '';
 
   // Levels
   const lv = S.levels[it.l] || {}, line = D.lines[it.l] || { name: it.l }, calKey = it.l + '|' + it.s;
@@ -826,6 +850,7 @@ function renderBench() {
       <span class="tag ${st[0]}" style="font-size:13px;padding:3px 10px">${st[1]}</span>
     </div>
     <p class="summary">${summary}</p>
+    ${estNote}
 
     <section class="sec">
       <div class="sec-head"><h3>Every tier and enchantment</h3><span class="note">Profit per craft ${S.useFocus ? 'with' : 'without'} focus on this trip. Click one to switch.</span></div>

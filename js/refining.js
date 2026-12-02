@@ -1,9 +1,9 @@
 // Refining planner: one resource at a time, every tier and enchantment, with live prices.
-import * as C from './calc.js?v=12'; // ?v: a cached older copy can't be mixed in
+import * as C from './calc.js?v=13'; // ?v: a cached older copy can't be mixed in
 import * as M from './market.js';
 import * as P from './profile.js';
 import * as L from './levels.js';
-import * as H from './haul.js?v=12';
+import * as H from './haul.js?v=13';
 import * as I from './i18n.js';
 
 /* ---------- helpers ---------- */

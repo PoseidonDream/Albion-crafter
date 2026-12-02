@@ -14,6 +14,8 @@
 //   buyPlan    { resourceId: city } to buy given resources in given cities (see routePlan)
 //   skipSell   markets never picked as the best place to sell (e.g. CAERLEON: Caerleon and its Black Market)
 //   skipBuy    markets never picked as the cheapest place to buy
+//   estimate   true: with no current price in a city, use its 7-day average sale price, then an older
+//              price (past maxAge); those prices carry est: 'avg' | 'old'. Real prices still win.
 //   avoid      markets never used at all: not to buy, sell or craft in, not on a route (e.g. BRECILIEN, in the mists)
 // Market object `m`: { prices: { id: { city: { s, sd, b, bd } } }, hist: { id: { city: { avg, n } } } }
 //   s = lowest sell listing, b = highest buy order, sd/bd = when seen (ms), avg/n = 7-day average and sold per day.
@@ -117,6 +119,19 @@ export function marketPrice(m, id, city, basis, s, now = Date.now()) {
   return p > 0 && fresh(at, s, now) ? { p, at } : null;
 }
 
+// An estimate when `city` has no current price (only with s.estimate): the 7-day average it sold
+// for there, else the last price seen, however old.
+function estimatePrice(m, id, city, basis, s, now) {
+  if (!s.estimate) return null;
+  const a = marketPrice(m, id, city, 'average', s, now);
+  if (a) return { p: a.p, at: null, est: 'avg', n: a.n };
+  const q = ((m.prices || {})[id] || {})[city];
+  const p = q && (basis === 'buyorder' ? q.b : q.s), at = q && (basis === 'buyorder' ? q.bd : q.sd);
+  return p > 0 ? { p, at, est: 'old' } : null;
+}
+// A real price beats an estimate; otherwise the better value wins.
+const better = (x, best, isBetter) => !!x && (!best || (!x.est && !!best.est) || (!x.est === !best.est && isBetter(x, best)));
+
 // Cost of one unit of a resource bought in `city`. Buy orders add the setup fee; with no buy
 // order up, the lowest listing is used.
 function unitIn(m, id, city, s, now) {
@@ -125,7 +140,9 @@ function unitIn(m, id, city, s, now) {
     if (b) return { u: b.p * (1 + SETUP_FEE), at: b.at, city, how: 'order' };
   }
   const l = marketPrice(m, id, city, 'listing', s, now);
-  return l ? { u: l.p, at: l.at, city, how: 'listing' } : null;
+  if (l) return { u: l.p, at: l.at, city, how: 'listing' };
+  const x = estimatePrice(m, id, city, 'listing', s, now);
+  return x ? { u: x.p * (s.buyMode === 'order' ? 1 + SETUP_FEE : 1), at: x.at, city, how: s.buyMode === 'order' ? 'order' : 'listing', est: x.est } : null;
 }
 
 export function resourceUnit(m, id, buyCity, s, now = Date.now()) {
@@ -137,7 +154,7 @@ export function resourceUnit(m, id, buyCity, s, now = Date.now()) {
     for (const c of MARKETS) {
       if ((s.skipBuy || []).includes(c) || avoided(s, c)) continue;
       const x = unitIn(m, id, c, s, now);
-      if (x && (!best || x.u < best.u)) best = x;
+      if (better(x, best, (a, b) => a.u < b.u)) best = x;
     }
     return best;
   }
@@ -147,10 +164,10 @@ export function resourceUnit(m, id, buyCity, s, now = Date.now()) {
 // What one item sells for in `city`, before and after tax and fees.
 function saleIn(m, id, city, s, now) {
   const basis = city === 'Black Market' && s.sellBasis === 'listing' ? 'buyorder' : s.sellBasis;
-  const x = marketPrice(m, id, city, basis, s, now);
+  const x = marketPrice(m, id, city, basis, s, now) || estimatePrice(m, id, city, basis, s, now);
   if (!x) return null;
   const net = x.p * (1 - tax(s) - (basis === 'buyorder' ? 0 : SETUP_FEE));
-  return { p: x.p, net, at: x.at, city, basis };
+  return { p: x.p, net, at: x.at, city, basis, ...(x.est ? { est: x.est, n: x.n } : {}) };
 }
 
 export function salePrice(m, id, sellCity, s, now = Date.now()) {
@@ -164,7 +181,7 @@ export function salePrice(m, id, sellCity, s, now = Date.now()) {
     for (const c of SELL_MARKETS) {
       if ((s.skipSell || []).includes(c) || avoided(s, c)) continue;
       const x = saleIn(m, id, c, s, now);
-      if (x && (!best || x.net > best.net)) best = x;
+      if (better(x, best, (a, b) => a.net > b.net)) best = x;
     }
     return best;
   }
@@ -227,7 +244,8 @@ export function evaluate(item, s, m, data, now = Date.now()) {
     profitN, profitF, fc, spf: fc && priced ? profitF / fc : null,
     marginN: costN + extra > 0 ? profitN / (costN + extra) : 0,
     marginF: fc && costF + extra > 0 ? profitF / (costF + extra) : 0,
-    perDay: hist ? hist.n : null, avg: hist ? hist.avg : null, priced, status
+    perDay: hist ? hist.n : null, avg: hist ? hist.avg : null, priced, status,
+    est: [...rows.filter(r => r.unit && r.unit.est).map(r => r.id), ...(sale && sale.est ? [item.id] : [])]
   };
 }
 
@@ -242,7 +260,8 @@ export function routePlan(item, s, data, m, extra = 0, now = Date.now()) {
   const r = rates(item, craft, s, data);
   const res = item.r.filter(([id]) => !((s.overrides || {})[id] > 0) && !FREE.test(id)).map(([id, qty, noReturn]) => {
     const prices = {};
-    for (const c of MARKETS) { const u = unitIn(m, id, c, s, now); if (u) prices[c] = u.u; }
+    for (const c of MARKETS) { const u = unitIn(m, id, c, s, now); if (u && !u.est) prices[c] = u.u; }
+    if (!Object.keys(prices).length) for (const c of MARKETS) { const u = unitIn(m, id, c, s, now); if (u) prices[c] = u.u; } // estimates only if nothing real
     return { id, w: qty * (noReturn || item.pr ? 1 : 1 - r.rN), prices };
   });
   const others = MARKETS.filter(c => c !== home && !avoided(s, c));

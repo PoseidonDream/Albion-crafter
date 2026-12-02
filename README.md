@@ -86,6 +86,13 @@ Turkish names); EN switches back.
 **Light / dark**: the site is dark by default; the ☀ Light / ☾ Dark button at the top right switches it. The choice is
 saved in your browser and every page and open tab follows it.
 
+**Missing prices.** Enchanted gear often has no sell order up in a city. With **Estimate missing prices from recent
+sales** (More settings, on by default), a city with no current price uses what the item sold for there on average over
+the last 7 days, or else the last price seen; those profits are marked **≈ estimate** and the item panel says which
+price was estimated. A real price always beats an estimate, and the Trade page never uses them. Items with no price at
+all stay in the list, at the end, with what's missing (for example "no sell price in Bridgewatch"); click one to type
+your own price, or try selling in the Best city.
+
 **Don't sell in Caerleon** (next to *Sell in*, on both pages) keeps Caerleon and its Black Market out of the best place
 to sell, for players who don't want to go through the red zones. You can still click a Caerleon price to sell there.
 

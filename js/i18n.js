@@ -132,7 +132,8 @@ const TR = {
   'Avoid Brecilien': "Brecilien'den kaçın", 'Never buy, sell or craft in Brecilien, so nothing has to be carried through the mists': "Brecilien'de asla alma, satma veya üretme; böylece sisler içinden hiçbir şey taşınmaz",
   'From raw resources': 'Ham kaynaktan', 'Buy the raw resources, refine them in their bonus city, then craft. The return rates count at every step, so you buy less than the recipes add up to.': 'Ham kaynakları al, bonus şehirlerinde arıt, sonra üret. Geri dönüş oranları her adımda sayılır; bu yüzden tariflerin toplamından daha azını alırsın.',
   'Buy the lower tier refined': 'Alt kademeyi arıtılmış al', 'Refine it from raw too': 'Onu da hamdan arıt', 'Use focus to refine': 'Arıtırken odak kullan', 'Refine with the focus your crafting leaves over': 'Üretimden artan odakla arıt',
-  'Buy': 'Al', 'with focus': 'odakla', 'Amount': 'Miktar', 'Price each': 'Birim fiyat', 'Then': 'Sonra', 'How many': 'Kaç tane', 'Where': 'Nerede', 'Return rate': 'Geri dönüş oranı', 'Against buying refined': 'Arıtılmış almaya göre',
+  'Buy': 'Al', 'with focus': 'odakla', '≈ estimate': '≈ tahmini', 'Estimate missing prices from recent sales': 'Eksik fiyatları son satışlardan tahmin et',
+  'When a city has no current price, use what it sold for on average over the last 7 days (marked ≈)': 'Bir şehirde güncel fiyat yoksa, son 7 günde ortalama satıldığı fiyatı kullan (≈ ile işaretli)', 'Amount': 'Miktar', 'Price each': 'Birim fiyat', 'Then': 'Sonra', 'How many': 'Kaç tane', 'Where': 'Nerede', 'Return rate': 'Geri dönüş oranı', 'Against buying refined': 'Arıtılmış almaya göre',
   'more from refining yourself': 'kendin arıtınca daha fazla', 'buying refined pays more': 'arıtılmış almak daha kârlı', 'needs refined prices': 'arıtılmış fiyatları gerekli', 'Focus to refine': 'Arıtma odağı',
   'Other materials': 'Diğer malzemeler', 'lower tier, bought refined': 'alt kademe, arıtılmış alınır', 'Lower tier material': 'Alt kademe malzeme',
   "Today's plan": 'Bugünün planı', 'Include crafting (high crafting levels)': 'Üretimi de kat (yüksek üretim seviyeleri)', 'Refine': 'Arıt', 'Refine or craft': 'Arıt veya üret',
@@ -163,7 +164,27 @@ const TR = {
 };
 
 // Whole sentences with numbers or names in them: [pattern, replacement]
+// Missing and estimated prices on the crafting page
+const missTr = t => t.split('; ').map(x => x
+  .replace(/^no price for (.+) in (.+)$/, (m, n, c) => `${c === 'any city' ? 'hiçbir şehirde' : c + ' şehrinde'} ${n} için fiyat yok`)
+  .replace(/^no sell price in (.+)$/, (m, c) => `${c === 'any city' ? 'hiçbir şehirde' : c + ' şehrinde'} satış fiyatı yok`)
+  .replace(/^no price$/, 'fiyat yok')).join('; ');
+const estTr = t => t
+  .replace(/(.+?) has no current (sell order|buy order) in (.+?): this uses the 7-day average it sold for there \(([\d.,]+) a day\)\./,
+    (m, n, k, c, d) => `${n} için ${c} şehrinde şu an ${k === 'sell order' ? 'satış emri' : 'alış emri'} yok: orada son 7 günde satıldığı ortalama fiyat kullanılıyor (günde ${d}).`)
+  .replace(/(.+?) has no current (sell order|buy order) in (.+?): this uses the last price seen there, older than your price age limit\./,
+    (m, n, k, c) => `${n} için ${c} şehrinde şu an ${k === 'sell order' ? 'satış emri' : 'alış emri'} yok: orada görülen son fiyat kullanılıyor (fiyat yaşı sınırından eski).`)
+  .replace(/No current price in (.+?) for (.+?): estimated from recent sales\./, (m, c, n) => `${c} şehrinde ${n} için güncel fiyat yok: son satışlardan tahmin edildi.`)
+  .replace(/ ?Type your own price in the table below to replace it\.$/, ' Yerine kendi fiyatını aşağıdaki tabloya yazabilirsin.');
+
 const PATTERNS = [
+  [/^([\d,]+) items · ([\d,]+) crafts each · ([\d,]+) without prices$/, '$1 eşya · her biri $2 üretim · $3 fiyatsız'],
+  [/^no (?:sell )?price(?: .+)?$/, t => missTr(t)],
+  [/^(?:≈ )?(?:.+ has no current (?:sell|buy) order in |No current price in ).+$/, t => estTr(t)],
+  [/^Some prices are missing \((.+?)(, and nothing sold there in the last 7 days)?\), so the profit can’t be worked out yet\. (Try selling in the Best city, or type|Type) your own price in the table below\.$/,
+    (m, a, b, c) => `Bazı fiyatlar eksik (${missTr(a)}${b ? ' ve son 7 günde orada hiç satılmadı' : ''}), bu yüzden kâr henüz hesaplanamıyor. ${c === 'Type' ? 'K' : 'En iyi şehirde satmayı dene ya da k'}endi fiyatını aşağıdaki tabloya yaz.`],
+  [/^None of these has a price where you buy and sell(, and you sell in the craft city: try Best city)?\. Click one to see what's missing or type your own price\.$/,
+    (m, c) => `Bunların hiçbirinin aldığın ve sattığın yerde fiyatı yok${c ? '; üretim şehrinde satıyorsun: En iyi şehri dene' : ''}. Neyin eksik olduğunu görmek ya da kendi fiyatını yazmak için birine tıkla.`],
   [/^Your trip: ([\d,]+) crafts$/, 'Yolculuğun: $1 üretim'],
   [/^([\d,]+) items · ([\d,]+) crafts each$/, '$1 eşya · her biri $2 üretim'],
   [/^(Europe|Americas|Asia) · prices just updated$/, (m, s) => `${TR[s]} · fiyatlar yeni güncellendi`],
