@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark light">
 <script>try{if(localStorage.getItem('aoc.theme')==='light')document.documentElement.dataset.theme='light'}catch(e){}</script>
+<script>/* Site version: when a newer one is published, load it instead of a copy the browser kept (bump with version.json) */
+(function(){var mine='15',hash=location.hash;try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
+if(!j||String(j.v)===mine||new URLSearchParams(location.search).get('v')===String(j.v))return;
+location.replace(location.pathname+'?v='+encodeURIComponent(j.v)+hash)}).catch(function(){})}catch(e){}})();</script>
 <title>Albion Crafter</title>
 <meta name="description" content="Albion Online crafting profit for every item, with and without focus, with the cheapest cities to buy resources in, journal profit and live market prices.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2313202b'/%3E%3Cpath d='M9 23l9-9m-4-4l8 8m-12 5l-2 2m14-14l3-3' stroke='%237cc4e4' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">

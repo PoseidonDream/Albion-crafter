@@ -262,3 +262,11 @@ npm test
 
 Market data © the Albion Online Data Project contributors. Albion Online is a trademark of Sandbox Interactive GmbH;
 this is a fan-made tool and isn't affiliated with them.
+
+## Releasing a change
+
+Browsers keep a copy of each page for a while, so every page asks for `version.json` when it opens. If the version
+there differs from the one written in the page (the `mine` value in the small script at the top of each HTML file), the
+page loads itself again from a fresh address (`?v=N`), so nobody stays on an old copy after an update. When you change
+the site, raise the number in `version.json` and in all five pages together, and bump the `?v=` of any script you changed.
+
