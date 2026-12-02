@@ -424,6 +424,32 @@ test('from raw resources to the item', () => {
   assert.equal(C.mostCrafts(1, cost).N, 0);
 });
 
+test('estimates fill missing prices', () => {
+  const m = { prices: {
+    X: { Bridgewatch: { s: 0, sd: 0, b: 0, bd: 0 }, Martlock: { s: 900, sd: at, b: 0, bd: 0 }, Lymhurst: { s: 700, sd: T - 10 * 864e5, b: 0, bd: 0 } }
+  }, hist: { X: { Bridgewatch: { avg: 1000, n: 4 } } } };
+  const sale = (city, o = {}) => C.salePrice(m, 'X', city, S({ sellBasis: 'listing', ...o }), T);
+  assert.equal(sale('Bridgewatch'), null);                                    // off unless asked
+  const est = sale('Bridgewatch', { estimate: true });
+  assert.equal(est.p, 1000); assert.equal(est.est, 'avg');                    // 7-day average there
+  near(est.net, 1000 * (1 - 0.04 - C.SETUP_FEE));
+  const old = sale('Lymhurst', { estimate: true });
+  assert.equal(old.p, 700); assert.equal(old.est, 'old');                     // past maxAge, last seen
+  assert.equal(sale('best', { estimate: true }).city, 'Martlock');            // a real price beats a higher estimate
+  assert.equal(sale('Martlock', { estimate: true }).est, undefined);
+  const unit = C.resourceUnit(m, 'X', 'Bridgewatch', S({ estimate: true, buyMode: 'instant' }), T);
+  assert.equal(unit.u, 1000); assert.equal(unit.est, 'avg');
+  assert.equal(C.resourceUnit(m, 'X', 'cheapest', S({ estimate: true, buyMode: 'instant' }), T).city, 'Martlock');
+  // an item with no current sell price gets a profit, marked as estimated
+  const sword = item('T4_MAIN_SWORD');
+  const mats = Object.fromEntries(sword.r.map(([id]) => [id, { Lymhurst: { s: 100, sd: at, b: 0, bd: 0 } }]));
+  const m2 = { prices: mats, hist: { T4_MAIN_SWORD: { Lymhurst: { avg: 5000, n: 3 } } } };
+  const s2 = S({ craftCity: 'Lymhurst', journals: false });
+  assert.equal(C.evaluate(sword, s2, m2, data, T).priced, false);
+  const e = C.evaluate(sword, { ...s2, estimate: true }, m2, data, T);
+  assert.equal(e.priced, true); assert.deepEqual(e.est, ['T4_MAIN_SWORD']);
+});
+
 test('quality chances', () => {
   near(C.QUALITY.reduce((a, b) => a + b, 0), 1);
   const q = C.qualityValue([100, 150, 300, null, null]);   // Excellent and Masterpiece sell like Outstanding
