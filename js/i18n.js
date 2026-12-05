@@ -79,7 +79,10 @@ const TR = {
   'Station fee': 'İstasyon ücreti', 'Focus': 'Odak', 'Profit, no focus': 'Kâr, odaksız', 'Profit, focus': 'Kâr, odaklı', 'Silver / focus': 'Gümüş / odak',
   'Best use of your focus': 'Odağını en iyi nasıl kullanırsın', 'Refining and crafting': 'Arıtma ve üretim', 'No focus': 'Odaksız', 'Skip': 'Geç', 'craft': 'üretim',
   'Profit per unit': 'Birim başına kâr', 'Scenario': 'Senaryo', 'Return': 'Geri dönüş', 'Cost': 'Maliyet', 'Margin': 'Marj', 'Per 1,000': '1.000 başına', 'Plan a batch': 'Parti planla',
-  'Units': 'Adet', 'As many as my focus allows': 'Odağımın yettiği kadar', 'All five resources': 'Beş kaynağın hepsi', 'Your settings': 'Senin ayarların', 'Your settings, with focus': 'Senin ayarların, odakla',
+  'Units': 'Adet', 'For your silver': 'Gümüşüne göre', '1,000 refines': '1,000 arıtma', 'over': 'fazla',
+  'As many refines as this much silver buys, materials and station fees included': 'Bu kadar gümüşün yettiği kadar arıtma; malzemeler ve istasyon ücretleri dahil',
+  'Type the silver to spend at the top and this shows as many refines as it buys.': 'Yukarıya harcanacak gümüşü yaz; burada o gümüşün yettiği kadar arıtma gösterilir.',
+  'Sets the silver to what that many refines cost': 'Gümüşü o kadar arıtmanın maliyetine ayarlar', 'As many as my focus allows': 'Odağımın yettiği kadar', 'All five resources': 'Beş kaynağın hepsi', 'Your settings': 'Senin ayarların', 'Your settings, with focus': 'Senin ayarların, odakla',
   'Daily bonus +10%': 'Günlük bonus +%10', 'Daily bonus +20%': 'Günlük bonus +%20', 'Daily bonus +20%, with focus': 'Günlük bonus +%20, odakla', 'Total cost': 'Toplam maliyet',
   'profitable as is': 'olduğu gibi kârlı', 'only on a daily bonus day': 'sadece günlük bonus gününde', 'only with focus': 'sadece odakla', 'loses silver': 'gümüş kaybettirir',
   // trade
@@ -185,6 +188,23 @@ const PATTERNS = [
   [/^one craft costs ([\d,]+), more than your ([\d,]+) silver$/, 'bir üretim $1 tutuyor, $2 gümüşünden fazla'],
   [/^One craft costs ([\d,]+), more than the ([\d,]+) silver you set, so this shows one craft\.$/, 'Bir üretim $1 tutuyor, ayarladığın $2 gümüşten fazla; bu yüzden tek üretim gösteriliyor.'],
   [/^of your ([\d,]+)$/, '$1 gümüşünden'],
+  [/^Plan a batch: ([\d,]+) refines?$/, 'Parti planla: $1 arıtma'],
+  [/^(.+) · refine here$/, '$1 · burada arıt'], [/^Place buy orders$/, 'Alış emri ver'],
+  [/^Total cost \(resources ([\d,]+) \+ station ([\d,]+)\)$/, 'Toplam maliyet (kaynaklar $1 + istasyon $2)'],
+  [/^Sell ([\d,]+) in (.+), after tax$/, (m, n, c) => `${c === 'Black Market' ? 'Kara Pazar' : c} şehrinde ${n} sat, vergi sonrası`],
+  [/^Days to sell at the current pace$/, 'Bu hızla satış süresi (gün)'],
+  [/^([\d,]+) of ([\d,]+)$/, '$1 / $2'],
+  [/^One refine costs ([\d,]+), more than the ([\d,]+) silver you set, so this shows one\.$/, 'Bir arıtma $1 tutuyor, ayarladığın $2 gümüşten fazla; bu yüzden tek arıtma gösteriliyor.'],
+  [/^Prices are missing, so this shows ([\d,]+) refines\.$/, 'Fiyatlar eksik; bu yüzden $1 arıtma gösteriliyor.'],
+  [/^As many as your ([\d,]+) silver buys \(set at the top\)\.$/, '$1 gümüşünün yettiği kadar (yukarıdan ayarlanır).'],
+  [/^Left of your ([\d,]+) silver$/, '$1 gümüşünden kalan'],
+  [/^one costs ([\d,]+)$/, 'biri $1'],
+  [/^(?:Per (\w+)|Profit for ([\d,]+) silver: as many (\w+)s as it buys \(× how many\)(, focus first)?|Profit for ([\d,]+) (\w+)s(, focus first)?), (buying with buy orders|buying instantly), (selling with a sell order|selling instantly), station fee ([\d,]+)\.$/,
+    (m, per, silver, su, sf, n, nu, nf, buy, sell, fee) => {
+      const u = x => ({ bar: 'külçe', block: 'blok', plank: 'kalas', unit: 'birim' }[x] || x);
+      const head = per ? `${u(per)} başına` : silver ? `${silver} gümüşle kâr: yettiği kadar ${u(su)} (× kaç tane)${sf ? ', önce odak' : ''}` : `${n} ${u(nu)} için kâr${nf ? ', önce odak' : ''}`;
+      return `${head}, ${buy === 'buying instantly' ? 'hemen alarak' : 'alış emriyle alarak'}, ${sell === 'selling instantly' ? 'hemen satarak' : 'satış emriyle satarak'}, istasyon ücreti ${fee}.`;
+    }],
   [/^no (?:sell )?price(?: .+)?$/, t => missTr(t)],
   [/^(?:≈ )?(?:.+ has no current (?:sell|buy) order in |No current price in ).+$/, t => estTr(t)],
   [/^Some prices are missing \((.+?)(, and nothing sold there in the last 7 days)?\), so the profit can’t be worked out yet\. (Try selling in the Best city, or type|Type) your own price in the table below\.$/,
