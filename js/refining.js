@@ -28,7 +28,7 @@ function ago(t) {
 
 /* ---------- state ---------- */
 const SHARED = 'aoc.settings.v1', OWN = 'aoc.refine.v1';
-const OWN_DEFAULTS = { res: 'ore', buyMode: 'order', buyWhere: 'craft', sellBasis: 'listing', sellWhere: 'craft', daily: 0, fee: 400, view: 'n', sel: null, N: 1000, useFocus: false, fpScope: 'ref' };
+const OWN_DEFAULTS = { res: 'ore', buyMode: 'order', buyWhere: 'craft', sellBasis: 'listing', sellWhere: 'craft', daily: 0, fee: 400, view: 'n', sel: null, budget: 1000000, useFocus: false, fpScope: 'ref' };
 const FOCUS_PER_DAY = 10000, FOCUS_MAX = 30000; // Premium focus: 10,000 a day, up to 30,000
 const RESOURCES = [
   { key: 'ore', name: 'Metal bars', raw: 'ore' }, { key: 'wood', name: 'Planks', raw: 'logs' }, { key: 'fiber', name: 'Cloth', raw: 'fiber' },
@@ -66,6 +66,18 @@ function settings(extra = {}) {
 const nameOf = id => D.names[id.replace(/@\d$/, '')] || id;
 const resOf = it => it.c.replace('refine_', '');
 const tag = it => `<span class="tag skip mono">${it.t}.${it.e}</span>`;
+const UNITS = 1000; // refines shown when no silver is set or a price is missing
+// As many refines as your silver pays for, materials and station fees included. Returns { N },
+// with `over` (what one refine costs) when a single one costs more than the silver.
+function unitsFor(e, s) {
+  const silver = +own.budget || 0;
+  if (!(silver > 0) || e.missing.length) return { N: UNITS };
+  const cost = N => C.batch(e, s, N, own.useFocus).cost;
+  const one = cost(1);
+  if (!(one > 0)) return { N: UNITS };
+  if (one > silver) return { N: 1, over: one };
+  return { N: C.mostCrafts(silver, cost, 1e8).N };
+}
 
 /* ---------- boot ---------- */
 async function boot() {
@@ -168,9 +180,13 @@ function wire() {
     if (fps) { own.fpScope = fps.dataset.fpscope; saveOwn(); render(); return; }
     if (e.target.closest('[data-maxfocus]')) {
       const it = byId.get(own.sel), ev = C.evaluate(it, settings(), MK, D);
-      own.N = C.focusCrafts(ev, settings()); own.useFocus = true; saveOwn(); render();
+      // the silver that many refines with focus cost
+      const n = C.focusCrafts(ev, settings());
+      if (n > 0) own.budget = Math.ceil(C.batch(ev, settings(), n, true).cost);
+      own.useFocus = true; saveOwn(); render();
     }
   });
+  if ($('budget')) $('budget').addEventListener('input', debounce(e => { own.budget = Math.max(0, +e.target.value || 0); saveOwn(); render(); }, 300)); // missing in an older cached copy of the page
   $('fee').addEventListener('input', debounce(e => { own.fee = Math.max(0, +e.target.value || 0); saveOwn(); render(); }, 250));
   $('focus').addEventListener('input', debounce(e => { shared.focus = Math.max(0, +e.target.value || 0); saveShared(); render(); }, 250));
   $('premium').addEventListener('change', e => { shared.premium = e.target.checked; saveShared(); render(); });
@@ -214,8 +230,7 @@ function onDetailInput(ev) {
     const v = +el.value, key = it.l + '|' + it.s;
     if (v > 0) shared.fce[key] = C.fceFromGame(it, v); else delete shared.fce[key];
     saveShared();
-  } else if (el.id === 'd-n') { own.N = Math.max(0, Math.floor(+el.value || 0)); saveOwn(); }
-  else if (el.id === 'd-focus') { own.useFocus = el.checked; saveOwn(); }
+  } else if (el.id === 'd-focus') { own.useFocus = el.checked; saveOwn(); render(); return; } // the silver view of the grid follows it
   else return;
   render(true);
 }
@@ -263,6 +278,7 @@ function renderControls() {
     seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(own[seg.dataset.key]) === b.dataset.v));
   });
   if (document.activeElement !== $('fee')) $('fee').value = own.fee;
+  if ($('budget') && document.activeElement !== $('budget')) $('budget').value = +own.budget > 0 ? own.budget : '';
   if (document.activeElement !== $('focus')) $('focus').value = shared.focus;
   $('premium').checked = !!shared.premium;
   $('noCaerleon').checked = !!shared.noCaerleon;
@@ -282,6 +298,13 @@ function renderMatrix(resItems, s) {
       const it = resItems.find(i => i.t === t && i.e === e);
       if (!it) { html += '<span class="cell none" aria-hidden="true">·</span>'; continue; }
       const v = verdict(it, s), ev = v.e;
+      if (own.view === 'b') { // profit for your silver
+        const u = unitsFor(ev, s), bb = C.batch(ev, s, u.N, own.useFocus), pv = ev.priced && !u.over ? bb.profit : null;
+        const main = !ev.priced ? '—' : u.over ? 'over' : fmtS(bb.profit), sub = !ev.priced ? '' : u.over ? `one costs ${fmt(u.over)}` : `× ${fmt(u.N)}`;
+        html += `<button type="button" class="cell ${ok(pv) ? (pv > 0 ? 'up' : 'down') : ''}" data-pick="${esc(it.id)}" aria-pressed="${it.id === own.sel}" aria-label="${esc(nameOf(it.id))} ${t}.${e}: ${v.t}, ${main}">
+          <span class="tag ${v.k}">${v.t}</span><span class="v ${cls(pv)}">${main}</span><span class="m">${sub}</span></button>`;
+        continue;
+      }
       const main = own.view === 'f' ? (ev.priced && ev.fc ? fmtS1(ev.profitF) : '—')
         : own.view === 'spf' ? (ev.priced && ev.fc ? fmt1(ev.spf) : '—') : (ev.priced ? fmtS1(ev.profitN) : '—');
       const sub = own.view === 'spf' ? (ev.fc ? fmt(ev.fc) + ' focus' : '') : ev.priced ? pct(own.view === 'f' ? ev.marginF : ev.marginN) : '';
@@ -293,7 +316,9 @@ function renderMatrix(resItems, s) {
   }
   $('matrix').innerHTML = html;
   const unit = own.res === 'rock' ? 'block' : own.res === 'ore' ? 'bar' : own.res === 'wood' ? 'plank' : 'unit';
-  $('legend').innerHTML = `<span>Per ${unit}, ${own.buyMode === 'order' ? 'buying with buy orders' : 'buying instantly'}, ${own.sellBasis === 'listing' ? 'selling with a sell order' : 'selling instantly'}, station fee ${fmt(+own.fee)}.</span>
+  const silver = +own.budget || 0;
+  const per = own.view === 'b' ? (silver > 0 ? `Profit for ${fmt(silver)} silver: as many ${unit}s as it buys (× how many)${own.useFocus ? ', focus first' : ''}` : `Profit for ${fmt(UNITS)} ${unit}s${own.useFocus ? ', focus first' : ''}`) : `Per ${unit}`;
+  $('legend').innerHTML = `<span>${per}, ${own.buyMode === 'order' ? 'buying with buy orders' : 'buying instantly'}, ${own.sellBasis === 'listing' ? 'selling with a sell order' : 'selling instantly'}, station fee ${fmt(+own.fee)}.</span>
     <span><span class="tag go">No focus</span> profitable as is</span><span><span class="tag bonus">+20% day</span> only on a daily bonus day</span>
     <span><span class="tag focus">Focus</span> only with focus</span><span><span class="tag skip">Skip</span> loses silver</span>`;
 }
@@ -366,7 +391,8 @@ function renderDetail(it, s) {
   }).join('');
 
   // Batch
-  const b = C.batch(e, s, own.N, own.useFocus);
+  const silver = +own.budget || 0, u = unitsFor(e, s), N = u.N;
+  const b = C.batch(e, s, N, own.useFocus);
   const byCity = {};
   b.rows.forEach(r => {
     const c = r.unit ? r.unit.city : '—';
@@ -419,14 +445,16 @@ function renderDetail(it, s) {
         <p class="note">Sells in ${esc(sellAt)} for ${e.sale ? fmt(e.sale.p) : '—'}${ok(e.perDay) ? ` · about ${fmt1(e.perDay)} sold a day` : ''}. Refining doesn’t fill laborer journals: in the game files they fill from gathering or from crafting gear, so there is no journal profit here.</p>
       </div>
       <div class="card" style="padding:0">
-        <h3 style="font-size:13px">Plan a batch</h3>
-        <div class="specs">
-          <label><span class="muted">Units</span><input type="number" id="d-n" min="0" step="100" inputmode="numeric" value="${own.N}"></label>
-          ${e.fc ? `<label><input type="checkbox" id="d-focus"${own.useFocus ? ' checked' : ''}><span>Use focus</span></label>
-          <button type="button" class="btn" data-maxfocus>As many as my focus allows</button>` : ''}
-        </div>
+        <h3 style="font-size:13px">Plan a batch: ${fmt(N)} refine${N === 1 ? '' : 's'}</h3>
+        <p class="note">${u.over ? `One refine costs ${fmt(u.over)}, more than the ${fmt(silver)} silver you set, so this shows one.`
+          : !(silver > 0) ? `Type the silver to spend at the top and this shows as many refines as it buys.`
+          : e.missing.length ? `Prices are missing, so this shows ${fmt(N)} refines.`
+          : `As many as your ${fmt(silver)} silver buys (set at the top).`}</p>
+        ${e.fc ? `<div class="specs"><label><input type="checkbox" id="d-focus"${own.useFocus ? ' checked' : ''}><span>Use focus</span></label>
+          <button type="button" class="btn" data-maxfocus title="Sets the silver to what that many refines cost">As many as my focus allows</button></div>` : ''}
         <div class="stops">${stops}</div>
         <div class="kv"><span>Total cost (resources ${fmt(b.mat)} + station ${fmt(b.extra)})</span><span class="mono">${fmt(b.cost)}</span></div>
+        ${silver > 0 && !u.over && !e.missing.length ? `<div class="kv"><span>Left of your ${fmt(silver)} silver</span><span class="mono">${fmt(silver - b.cost)}</span></div>` : ''}
         <div class="kv"><span>Sell ${fmt(b.items)} in ${esc(sellAt)}, after tax</span><span class="mono">${e.sale ? fmt(b.revenue) : '—'}</span></div>
         <div class="kv big"><span>Profit</span><span class="mono ${cls(e.priced ? b.profit : null)}">${e.priced ? fmtS(b.profit) : '—'}</span></div>
         <div class="kv"><span>Focus used</span><span class="mono">${b.focusUsed ? fmt(b.focusUsed) + ' of ' + fmt(shared.focus) : 'none'}</span></div>
@@ -437,7 +465,7 @@ function renderDetail(it, s) {
     <div class="split" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
       <div class="card" style="padding:0">
         <h3 style="font-size:13px">Buy everything in one city</h3>
-        <p class="note">All materials for ${fmt(own.N)} ${esc(name)} from one market, then carry them to ${esc(city)}. Click a city to plan with it.</p>
+        <p class="note">All materials for ${fmt(N)} ${esc(name)} from one market, then carry them to ${esc(city)}. Click a city to plan with it.</p>
         ${oneCity}
       </div>
       <div class="card" style="padding:0">

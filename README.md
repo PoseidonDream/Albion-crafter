@@ -149,9 +149,12 @@ Opening it asks first, then fills those masteries in for that character in your 
   Martlock leather, Bridgewatch stone).
 - A tier × enchantment grid with what to do with each one today: **No focus** (profitable as is),
   **+10% / +20% day** (only on a daily bonus day, so stockpile it), **Focus** (only with focus) or **Skip**.
+  **For your silver** shows, for each tier, the profit from as many refines as your **Silver to spend** buys.
 - **Best use of your focus** ranks every refine across all five resources by silver per focus point.
 - For the selected tier: every city's price for the raw resource, the previous tier's refined resource and the product,
   profit with and without focus and on bonus days, and a batch plan that says which buy orders to place in which city.
+  The batch is as many refines as your **Silver to spend** (at the top) buys, materials and station fees included;
+  leave it empty for 1,000. **As many as my focus allows** sets the silver to what your focus covers.
 - **Buy everything in one city** and **Carry it: which mount**, as on the crafting page; clicking a city sets
   *Buy in* to that city only.
 - How many of each material and product sold per day in every city.
