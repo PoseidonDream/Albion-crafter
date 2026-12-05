@@ -28,7 +28,8 @@ const TR = {
   'Sell in': 'Satış yeri', 'Craft city': 'Üretim şehri', 'Best city': 'En iyi şehir', "Don't sell in Caerleon": "Caerleon'da satma",
   'Never pick Caerleon or its Black Market as the best place to sell': "Caerleon'u ve Karaborsa'yı asla en iyi satış yeri seçme",
   'Never pick Caerleon as the best place to sell': "Caerleon'u asla en iyi satış yeri seçme",
-  'How many to craft': 'Kaç tane üretilecek', 'Use focus': 'Odak kullan', 'Journals': 'Günlükler', 'More settings': 'Diğer ayarlar', 'Craft in': 'Üretim yeri',
+  'How many to craft': 'Kaç tane üretilecek', '1 craft': '1 üretim',
+  'Each item shows as many crafts as this much silver buys: materials, station fees and empty journals': 'Her eşya, bu kadar gümüşün yettiği kadar üretimle gösterilir: malzemeler, istasyon ücretleri ve boş günlükler', 'Use focus': 'Odak kullan', 'Journals': 'Günlükler', 'More settings': 'Diğer ayarlar', 'Craft in': 'Üretim yeri',
   'Bonus city for each item': 'Her eşya için bonus şehri', 'Cities': 'Şehirler', 'Rests': 'Dinlenme yerleri', 'Hideout or island': 'Sığınak veya ada', 'Hideout bonus, %': 'Sığınak bonusu, %',
   'How you buy materials': 'Malzemeyi nasıl alırsın', 'Buy now (instant)': 'Hemen al (anında)', 'Buy order (wait, cheaper)': 'Alış emri (bekle, daha ucuz)',
   'How you sell': 'Nasıl satarsın', 'Sell order (wait)': 'Satış emri (bekle)', 'Sell now (instant)': 'Hemen sat (anında)', '7-day average': '7 günlük ortalama',
@@ -179,13 +180,18 @@ const estTr = t => t
 
 const PATTERNS = [
   [/^([\d,]+) items · ([\d,]+) crafts each · ([\d,]+) without prices$/, '$1 eşya · her biri $2 üretim · $3 fiyatsız'],
+  [/^([\d,]+) items · ([\d,]+) silver each(?: · ([\d,]+) without prices)?$/, (m, n, g, u) => `${n} eşya · her biri ${g} gümüşle${u ? ` · ${u} fiyatsız` : ''}`],
+  [/^([\d,]+) items · 1 craft each(?: · ([\d,]+) without prices)?$/, (m, n, u) => `${n} eşya · her biri 1 üretim${u ? ` · ${u} fiyatsız` : ''}`],
+  [/^one craft costs ([\d,]+), more than your ([\d,]+) silver$/, 'bir üretim $1 tutuyor, $2 gümüşünden fazla'],
+  [/^One craft costs ([\d,]+), more than the ([\d,]+) silver you set, so this shows one craft\.$/, 'Bir üretim $1 tutuyor, ayarladığın $2 gümüşten fazla; bu yüzden tek üretim gösteriliyor.'],
+  [/^of your ([\d,]+)$/, '$1 gümüşünden'],
   [/^no (?:sell )?price(?: .+)?$/, t => missTr(t)],
   [/^(?:≈ )?(?:.+ has no current (?:sell|buy) order in |No current price in ).+$/, t => estTr(t)],
   [/^Some prices are missing \((.+?)(, and nothing sold there in the last 7 days)?\), so the profit can’t be worked out yet\. (Try selling in the Best city, or type|Type) your own price in the table below\.$/,
     (m, a, b, c) => `Bazı fiyatlar eksik (${missTr(a)}${b ? ' ve son 7 günde orada hiç satılmadı' : ''}), bu yüzden kâr henüz hesaplanamıyor. ${c === 'Type' ? 'K' : 'En iyi şehirde satmayı dene ya da k'}endi fiyatını aşağıdaki tabloya yaz.`],
   [/^None of these has a price where you buy and sell(, and you sell in the craft city: try Best city)?\. Click one to see what's missing or type your own price\.$/,
     (m, c) => `Bunların hiçbirinin aldığın ve sattığın yerde fiyatı yok${c ? '; üretim şehrinde satıyorsun: En iyi şehri dene' : ''}. Neyin eksik olduğunu görmek ya da kendi fiyatını yazmak için birine tıkla.`],
-  [/^Your trip: ([\d,]+) crafts$/, 'Yolculuğun: $1 üretim'],
+  [/^Your trip: ([\d,]+) crafts?$/, 'Yolculuğun: $1 üretim'],
   [/^([\d,]+) items · ([\d,]+) crafts each$/, '$1 eşya · her biri $2 üretim'],
   [/^(Europe|Americas|Asia) · prices just updated$/, (m, s) => `${TR[s]} · fiyatlar yeni güncellendi`],
   [/^(Europe|Americas|Asia) · prices saved$/, (m, s) => `${TR[s]} · fiyatlar kayıtlı`],
@@ -249,6 +255,7 @@ const PATTERNS = [
 
 // Pieces inside longer sentences
 const TOKENS = [
+  [/^([\d,]+) crafts? · /, '$1 üretim · '],
   [/(\d)\/day\b/g, '$1/gün'], [/ → sell /g, ' → sat: '], [/\bslow: ~([\d.,]+) days\b/g, 'yavaş: ~$1 gün'],
   [/ · craft in /g, ' · üretim yeri: '], [/ · return /g, ' · geri dönüş '], [/, with focus /g, ', odakla '], [/ focus per craft\b/g, ' odak / üretim'], [/\bfocus each\b/g, 'odak / adet'],
   [/\bwith your focus\b/g, 'odağınla'], [/ per craft · you need /g, ' / üretim · gereken '], [/ per craft\b/g, ' / üretim'], [/\bnever returned\b/g, 'geri dönmez'], [/ per refine\b/g, ' / arıtma'],
