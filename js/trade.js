@@ -143,7 +143,7 @@ function writeControls() {
   if ($('cat').value !== own.cat) { own.cat = 'refined'; $('cat').value = 'refined'; }
   $('sort').value = own.sort;
   $('mount').value = D.mounts.some(m => m.id === own.mount) ? own.mount : 'custom';
-  for (const k of ['kg', 'budget', 'days']) if (document.activeElement !== $(k)) $(k).value = own[k];
+  for (const k of ['kg', 'budget', 'days']) if (document.activeElement !== $(k)) $(k).value = k === 'budget' && !(own.budget > 0) ? '' : own[k];
   $('noCaerleon').checked = !!shared.noCaerleon; $('premium').checked = !!shared.premium;
   if ($('noBrecilien')) $('noBrecilien').checked = !!shared.noBrecilien;
   document.querySelectorAll('.seg[data-key]').forEach(seg => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(own[seg.dataset.key]) === b.dataset.v)));
@@ -154,6 +154,7 @@ function writeControls() {
 /* ---------- results ---------- */
 const LIMIT = { weight: 'your mount is full', budget: 'your silver runs out', sales: 'all that sells in time' };
 const limitText = t => (t.limit === 'sales' && t.noHist ? 'no sales data there' : LIMIT[t.limit] || '');
+const over = t => t.limit === 'budget' && t.units === 0; // one costs more than your silver
 function render() {
   if (!D) return;
   writeControls();
@@ -161,21 +162,24 @@ function render() {
   const opts = { skip: [...(shared.noCaerleon ? C.CAERLEON : []), ...(shared.noBrecilien ? C.BRECILIEN : [])], kg: own.kg, budget: own.budget, days: own.days };
   const view = viewItems();
   const key = { trip: t => t.trip, profit: t => t.profit, margin: t => t.margin }[own.sort] || (t => t.trip);
-  const list = view.map(x => C.bestTrade(x.id, s, MK, D, opts)).filter(Boolean).sort((a, b) => key(b) - key(a));
-  $('tSub').textContent = `${fmt(list.length)} of ${fmt(view.length)} items make money · ${fmt(own.kg)} kg, ${fmt(own.budget)} silver`;
+  const budget = +own.budget || 0;
+  // what you can't afford even one of goes to the end
+  const list = view.map(x => C.bestTrade(x.id, s, MK, D, opts)).filter(Boolean).sort((a, b) => over(a) - over(b) || key(b) - key(a));
+  $('tSub').textContent = `${fmt(list.length)} of ${fmt(view.length)} items make money · ${fmt(own.kg)} kg, ${budget > 0 ? `${fmt(budget)} silver` : 'no silver limit'}`;
   const how = u => (u.how === 'order' ? 'buy order' : 'buy now'), sold = x => (x.basis === 'buyorder' ? 'sell now' : x.basis === 'listing' ? 'sell order' : 'sell');
-  $('trades').innerHTML = `<thead><tr><th>Item</th><th>Buy in</th><th>Sell in</th><th>Profit each</th><th>Sold / day there</th><th>Per trip</th><th>Trip profit</th></tr></thead><tbody>` +
+  $('trades').innerHTML = `<thead><tr><th>Item</th><th>Buy in</th><th>Sell in</th><th>Profit each</th><th>Sold / day there</th><th>Per trip</th><th>You spend</th><th>Trip profit</th></tr></thead><tbody>` +
     (list.length ? list.slice(0, SHOW).map(t => {
-      const crafted = byId.has(t.id), name = esc(nameOf(t.id));
+      const crafted = byId.has(t.id), name = esc(nameOf(t.id)), spend = t.units * t.buy.u, no = over(t);
       return `<tr>
         <td><b>${crafted ? `<a href="index.html#item=${encodeURIComponent(t.id)}">${name}</a>` : name}</b> <span class="tier">${tierOf(t.id)}.${enchOf(t.id)}</span></td>
         <td>${fmt(t.buy.how === 'order' ? t.buy.u / 1.025 : t.buy.u)}<small class="muted">${esc(t.buy.city)} · ${how(t.buy)}</small></td>
         <td>${fmt(t.sell.p)}<small class="muted">${esc(t.sell.city)} · ${sold(t.sell)}</small></td>
         <td class="pos">${fmtS(t.profit)}<small class="muted">${pct(t.margin)}</small></td>
         <td>${t.noHist ? '<span class="muted">no data</span>' : fmt1(t.perDay)}</td>
-        <td>${fmt(t.units)}<small class="muted">${fmt(t.kg)} kg · ${limitText(t)}</small></td>
-        <td class="pos"><b>${fmtS(t.trip)}</b></td></tr>`;
-    }).join('') : `<tr><td colspan="7" class="muted" style="text-align:left">${loading ? 'Loading prices…' : 'No trade between two cities makes money at these prices. Try other tiers, or Refresh.'}</td></tr>`) + '</tbody>';
+        <td>${fmt(t.units)}<small class="muted">${no ? `<span class="neg">one costs ${fmt(t.buy.u)}, more than your ${fmt(budget)} silver</span>` : `${fmt(t.kg)} kg · ${limitText(t)}`}</small></td>
+        <td>${!t.units ? '—' : fmt(spend)}${budget > 0 && t.units ? `<small class="muted">${Math.round(100 * spend / budget)}% of your silver</small>` : ''}</td>
+        <td class="${!t.units ? 'muted' : 'pos'}"><b>${!t.units ? '—' : fmtS(t.trip)}</b></td></tr>`;
+    }).join('') : `<tr><td colspan="8" class="muted" style="text-align:left">${loading ? 'Loading prices…' : 'No trade between two cities makes money at these prices. Try other tiers, or Refresh.'}</td></tr>`) + '</tbody>';
 }
 
 boot();

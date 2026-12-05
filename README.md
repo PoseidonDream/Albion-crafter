@@ -167,8 +167,10 @@ Opening it asks first, then fills those masteries in for that character in your 
 `trade.html` (**Trade** at the top) finds what to buy in one city and sell in another: refined or raw resources or any
 crafted category, by tier and enchantment. For each item it picks the best pair of cities and shows the profit each,
 the margin, how many sell a day in the destination, and how many you can take on one trip: as many as your mount
-carries, your silver buys and the destination sells in the days you set, whichever is fewest. **Avoid Caerleon**
-leaves Caerleon and the Black Market out of buying and selling.
+carries, your **Silver to spend** buys and the destination sells in the days you set, whichever is fewest. **You
+spend** shows what that costs and how much of your silver it is; items you can't buy even one of with your silver go
+to the end. Leave the silver empty for no limit. **Avoid Caerleon** leaves Caerleon and the Black Market out of buying
+and selling.
 
 ## Laborers
 
