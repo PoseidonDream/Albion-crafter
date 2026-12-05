@@ -178,6 +178,8 @@ and selling.
 with selling it. A laborer brings back the journal's item count from the game files × their happiness (50% to 150%),
 each item drawn with its chance from the journal's loot list (mercenaries bring silver); the page values that loot at
 market prices after tax and shows which pays more, and what each choice makes over the empty journal's price.
+Type **Silver to spend** and a **For your silver** column shows how many empty journals that buys and what they make
+together (you still fill each with fame first); leave it empty to hide the column.
 
 ## Laborer journals
 
