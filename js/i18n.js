@@ -96,7 +96,9 @@ const TR = {
     'Tanesi başına kâr = vergi ve ücretlerden sonraki satış − maliyet. Sefer başına = bineğinin taşıdığı, gümüşünün yettiği ve hedefin belirlediğin günlerde sattığı miktarın en küçüğü. Yol süresi ve tehlike hesaba katılmaz: Caerleon üzerinden geçen rotalar kırmızı bölgelerden geçer.',
   // laborers
   'Laborer': 'İşçi', 'Market': 'Pazar', 'Happiness (%)': 'Mutluluk (%)', 'Full journals': 'Dolu günlükler', 'Journal': 'Günlük', 'Empty costs': 'Boş fiyatı', 'Full sells for': 'Dolu satış fiyatı',
-  'Laborer brings back': 'İşçinin getirdiği', 'Best': 'En iyisi', 'Over the empty journal': 'Boş günlüğe göre', 'Give to laborer': 'İşçiye ver', 'Sell it': 'Sat', 'Best city for each': 'Her biri için en iyi şehir',
+  'Laborer brings back': 'İşçinin getirdiği', 'Best': 'En iyisi', 'Over the empty journal': 'Boş günlüğe göre', 'no empty journal price': 'boş günlük fiyatı yok',
+  'Each journal tier shows as many empty journals as this much silver buys. Leave it empty to hide that column.': 'Her günlük kademesi, bu kadar gümüşün yettiği kadar boş günlüğü gösterir. Bu sütunu gizlemek için boş bırak.',
+  'For your silver: as many empty journals as your silver buys, times what each makes over its price. You still fill each one with fame (gathering or crafting) first, and each laborer works one journal at a time.': 'Gümüşüne göre: gümüşünün yettiği kadar boş günlük, çarpı her birinin fiyatının üstüne kazandırdığı. Her birini önce şöhretle (toplama ya da üretim) doldurman gerekir ve her işçi aynı anda tek günlükle çalışır.', 'Give to laborer': 'İşçiye ver', 'Sell it': 'Sat', 'Best city for each': 'Her biri için en iyi şehir',
   'after tax': 'vergi sonrası', 'loot has no prices': 'ganimetin fiyatı yok', "A laborer's happiness, from their house's furniture: 50% to 150%": 'İşçinin evindeki mobilyalardan gelen mutluluğu: %50 ile %150 arası',
   "A laborer brings back the journal's item count (from the game files) × their happiness, each item drawn with its chance; the value is what those items sell for after tax. Empty journals are bought and full ones sold in the market above.":
     'İşçi, günlüğün eşya sayısı (oyun dosyalarından) × mutluluğu kadar eşya getirir, her eşya kendi şansıyla gelir; değer, bu eşyaların vergi sonrası satış fiyatıdır. Boş günlükler yukarıdaki pazardan alınır, dolular orada satılır.',
@@ -230,6 +232,9 @@ const PATTERNS = [
   [/^([\d,]+) of ([\d,]+) items make money · (.+)$/, (m, a, b, c) => `${b} eşyadan ${a} tanesi kâr ediyor · ${c.replace(/([\d,]+) silver$/, '$1 gümüş').replace(/no silver limit$/, 'gümüş sınırı yok')}`],
   [/^one costs ([\d,]+), more than your ([\d,]+) silver$/, 'biri $1 tutuyor, $2 gümüşünden fazla'],
   [/^(\d+)% of your silver$/, 'gümüşünün %$1 kadarı'],
+  [/^([\d,]+) journals? · you spend ([\d,]+)$/, '$1 günlük · $2 harcarsın'],
+  [/^([+−][\d,]+) more$/, '$1 daha fazla'],
+  [/^(\d+)% happiness · (.+?)(?: · ([\d,]+) silver)?$/, (m, h, c, g) => `%${h} mutluluk · ${c === 'best city for each' ? 'her biri için en iyi şehir' : c}${g ? ` · ${g} gümüş` : ''}`],
   [/^([\d,]+) of ([\d,]+) masteries set$/, '$2 ustalıktan $1 tanesi ayarlı'],
   [/^([+−][\d,]+) \/ craft$/, '$1 / üretim'],
   [/^more than buying everything in (.+)\.$/, 'daha fazla kazandırır (hepsini $1 şehrinden almaya göre).'],

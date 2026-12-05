@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark light">
 <script>try{if(localStorage.getItem('aoc.theme')==='light')document.documentElement.dataset.theme='light'}catch(e){}</script>
 <script>/* Site version: when a newer one is published, load it instead of a copy the browser kept (bump with version.json) */
-(function(){var mine='18',hash=location.hash;try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
+(function(){var mine='19',hash=location.hash;try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
 if(!j||String(j.v)===mine||new URLSearchParams(location.search).get('v')===String(j.v))return;
 location.replace(location.pathname+'?v='+encodeURIComponent(j.v)+hash)}).catch(function(){})}catch(e){}})();</script>
 <title>Laborers · Albion Crafter</title>
@@ -49,6 +49,7 @@ location.replace(location.pathname+'?v='+encodeURIComponent(j.v)+hash)}).catch(f
     <div class="field"><span class="lbl">How you sell</span>
       <div class="seg" data-key="sellBasis"><button type="button" data-v="listing">Sell order</button><button type="button" data-v="buyorder">Sell now</button></div></div>
     <div class="field"><label class="lbl" for="happy" title="A laborer's happiness, from their house's furniture: 50% to 150%">Happiness (%)</label><input type="number" id="happy" min="50" max="150" step="5" inputmode="numeric" style="width:90px"></div>
+    <div class="field" title="Each journal tier shows as many empty journals as this much silver buys. Leave it empty to hide that column."><label class="lbl" for="budget">Silver to spend</label><input type="number" id="budget" min="0" step="100000" inputmode="numeric" style="width:130px"></div>
     <label class="check" title="Never pick Caerleon or its Black Market as the best city"><input type="checkbox" id="noCaerleon"><span>Avoid Caerleon</span></label>
     <label class="check" title="Never buy, sell or craft in Brecilien, so nothing has to be carried through the mists"><input type="checkbox" id="noBrecilien"><span>Avoid Brecilien</span></label>
     <label class="check"><input type="checkbox" id="premium"><span>Premium</span></label>
@@ -58,10 +59,11 @@ location.replace(location.pathname+'?v='+encodeURIComponent(j.v)+hash)}).catch(f
     <div class="card-head"><h2 id="l-h">Full journals</h2><span class="muted" id="lSub"></span></div>
     <div class="scroll"><table class="trade" id="journals"></table></div>
     <p class="note">A laborer brings back the journal's item count (from the game files) × their happiness, each item drawn with its chance; the value is what those items sell for after tax. Empty journals are bought and full ones sold in the market above.</p>
+    <p class="note" id="silverNote" hidden>For your silver: as many empty journals as your silver buys, times what each makes over its price. You still fill each one with fame (gathering or crafting) first, and each laborer works one journal at a time.</p>
   </section>
 </div>
 
-<script type="module" src="js/laborers.js?v=13"></script>
+<script type="module" src="js/laborers.js?v=14"></script>
 <script type="module" src="js/calcpad.js"></script>
 <script type="module" src="js/theme.js"></script>
 </body>

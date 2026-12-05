@@ -17,7 +17,7 @@ const read = k => { try { return JSON.parse(localStorage.getItem(k) || '{}') || 
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } };
 
 const SHARED = 'aoc.settings.v1', OWN = 'aoc.laborers.v1';
-const OWN_DEFAULTS = { type: 'WARRIOR', city: 'best', sellBasis: 'listing', happy: 150 };
+const OWN_DEFAULTS = { type: 'WARRIOR', city: 'best', sellBasis: 'listing', happy: 150, budget: 1000000 };
 const TIER_WORD = /^(Novice|Journeyman|Adept|Expert|Master|Grandmaster|Elder|Acemi|Kalfa|Ehil|Uzman|Büyük Usta|Usta|Yüce)('s)? /;
 const PLAIN = n => n.replace(/\s*\((Empty|Full|Boş|Dolu)\)$/, ''); // name without "(Empty)" / "(Full)" 
 let D = null, shared = null, own = null, MK = null, loading = null;
@@ -97,6 +97,7 @@ function wire() {
   $('refresh').addEventListener('click', () => fetchPrices(true));
   $('city').addEventListener('change', e => { own.city = e.target.value; saveOwn(); render(); });
   $('happy').addEventListener('input', debounce(e => { own.happy = Math.min(150, Math.max(50, +e.target.value || 150)); saveOwn(); render(); }, 300));
+  if ($('budget')) $('budget').addEventListener('input', debounce(e => { own.budget = Math.max(0, +e.target.value || 0); saveOwn(); render(); }, 300)); // missing in an older cached copy of the page
   $('noCaerleon').addEventListener('change', e => { shared.noCaerleon = e.target.checked; saveShared(); render(); });
   if ($('noBrecilien')) $('noBrecilien').addEventListener('change', e => { shared.noBrecilien = e.target.checked; saveShared(); render(); });
   $('premium').addEventListener('change', e => { shared.premium = e.target.checked; saveShared(); render(); });
@@ -112,6 +113,7 @@ function render() {
   if (!D) return;
   $('server').value = shared.server; $('city').value = own.city;
   if (document.activeElement !== $('happy')) $('happy').value = own.happy;
+  if ($('budget') && document.activeElement !== $('budget')) $('budget').value = +own.budget > 0 ? own.budget : '';
   $('noCaerleon').checked = !!shared.noCaerleon; $('premium').checked = !!shared.premium;
   if ($('noBrecilien')) $('noBrecilien').checked = !!shared.noBrecilien;
   document.querySelectorAll('.seg[data-key]').forEach(seg => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(own[seg.dataset.key]) === b.dataset.v)));
@@ -120,7 +122,8 @@ function render() {
   const s = { ...C.DEFAULTS, premium: shared.premium, maxAge: shared.maxAge ?? C.DEFAULTS.maxAge, sellBasis: own.sellBasis, buyMode: 'instant', skipSell: shared.noCaerleon ? C.CAERLEON : [], skipBuy: shared.noCaerleon ? C.CAERLEON : [], avoid: shared.noBrecilien ? C.BRECILIEN : [] };
   const city = own.city, buyCity = city === 'best' ? 'cheapest' : city, happy = own.happy / 100;
   $('l-h').textContent = `${typeName(own.type)}: full journals`;
-  $('lSub').textContent = `${own.happy}% happiness · ${city === 'best' ? 'best city for each' : city}`;
+  const budget = $('budget') ? +own.budget || 0 : 0;
+  $('lSub').textContent = `${own.happy}% happiness · ${city === 'best' ? 'best city for each' : city}${budget > 0 ? ` · ${fmt(budget)} silver` : ''}`;
   const rows = (types.get(own.type) || []).map(id => {
     const j = D.journals[id];
     const lab = C.laborerValue(j, s, MK, city, happy);
@@ -132,16 +135,23 @@ function render() {
     const silver = j.loot.find(x => x[0] === 'SILVER');
     const what = silver ? `${fmt(silver[2])} silver each` : top;
     const keep = Math.max(ok(lab.value) && lab.covered > 0.5 ? lab.value : -Infinity, full ? full.net : -Infinity);
+    // as many empty journals as your silver buys, each making what it makes over its price
+    const each = empty && Number.isFinite(keep) ? keep - empty.u : null, n = empty && budget > 0 ? Math.floor(budget / empty.u) : 0;
+    const forSilver = !(budget > 0) ? ''
+      : !empty ? '<td class="muted">—<small class="muted">no empty journal price</small></td>'
+      : !n ? `<td class="muted">—<small><span class="neg">one costs ${fmt(empty.u)}, more than your ${fmt(budget)} silver</span></small></td>`
+      : `<td class="${cls(ok(each) ? n * each : null)}"><b>${ok(each) ? fmtS(n * each) : '—'}</b><small class="muted">${fmt(n)} journal${n === 1 ? '' : 's'} · you spend ${fmt(n * empty.u)}</small></td>`;
     return `<tr>
       <td><b>${esc(PLAIN(nameOf(id + '_FULL')))}</b><small class="muted">${fmt1(lab.items)} items: ${what}</small></td>
       <td>${empty ? fmt(empty.u) : '—'}<small class="muted">${empty ? esc(empty.city) : ''}</small></td>
       <td>${full ? fmt(full.net) : '—'}<small class="muted">${full ? esc(full.city) + ', after tax' : ''}</small></td>
       <td class="${lab.covered > 0.5 ? '' : 'muted'}">${lab.covered > 0.5 ? fmt(lab.value) : '—'}<small class="muted">${lab.covered > 0.5 ? (lab.covered < 0.99 ? Math.round(lab.covered * 100) + '% of the loot has prices' : 'after tax') : 'loot has no prices'}</small></td>
       <td>${best ? `<b class="${best === 'laborer' ? 'pos' : ''}">${best === 'laborer' ? 'Give to laborer' : 'Sell it'}</b>` : '—'}${best === 'laborer' && full ? `<small class="muted">${fmtS(lab.value - full.net)} more</small>` : best === 'sell' && lab.covered > 0.5 ? `<small class="muted">${fmtS(full.net - lab.value)} more</small>` : ''}</td>
-      <td class="${cls(empty && Number.isFinite(keep) ? keep - empty.u : null)}">${empty && Number.isFinite(keep) ? fmtS(keep - empty.u) : '—'}</td>
+      <td class="${cls(each)}">${ok(each) ? fmtS(each) : '—'}</td>${forSilver}
     </tr>`;
   }).join('');
-  $('journals').innerHTML = `<thead><tr><th>Journal</th><th>Empty costs</th><th>Full sells for</th><th>Laborer brings back</th><th>Best</th><th>Over the empty journal</th></tr></thead><tbody>${rows}</tbody>`;
+  if ($('silverNote')) $('silverNote').hidden = !(budget > 0);
+  $('journals').innerHTML = `<thead><tr><th>Journal</th><th>Empty costs</th><th>Full sells for</th><th>Laborer brings back</th><th>Best</th><th>Over the empty journal</th>${budget > 0 ? '<th>For your silver</th>' : ''}</tr></thead><tbody>${rows}</tbody>`;
 }
 
 boot();
