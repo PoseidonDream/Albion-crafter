@@ -21,9 +21,11 @@ for the Americas, Europe or Asia server. You don't need to paste anything.
 The crafting page has two halves.
 
 **Left: best crafts for this trip.** Pick a category, tiers and enchantments, then say how far you'll go:
-*Cities to buy in, besides where you craft*: none, 1, 2 or anywhere. Every item is ranked by profit for the number of
-crafts you set, with its route (for example *Thetford → Martlock → Lymhurst*), whether it pays with or only with focus,
-and how many sell a day. Each item is crafted in its bonus city unless you pick another under *More settings*.
+*Cities to buy in, besides where you craft*: none, 1, 2 or anywhere. Type the **Silver to spend** and every item gets
+as many crafts as that silver buys (materials, station fees and empty journals included), so the list is ranked by what
+your silver earns on each. Each row shows how many crafts that is, its route (for example *Thetford → Martlock →
+Lymhurst*), whether it pays with or only with focus, and how many sell a day. Items where one craft costs more than your
+silver go to the end, priced for one craft. Leave the box empty to compare one craft of each. Each item is crafted in its bonus city unless you pick another under *More settings*.
 Batches that would take more than 3 days to sell at the current pace are marked *slow*. Click ☆ to add an item to
 **★ Favorites** (in the category list) for a quick daily check, and **Download CSV** saves the list as a spreadsheet.
 
@@ -32,7 +34,7 @@ works backwards through the return rates at every step: the crafting returns set
 the refining returns set how much raw resource to buy for them, so you buy less than the recipes add up to. Choose whether
 the lower tier material each refining step needs (a T5 bar for a T6 bar) is bought refined or refined from raw too, all
 the way down. **Use focus to refine** spends the focus your crafting leaves over, highest tier first. Type **Silver to
-spend** and it finds the most crafts that silver pays for, raw resources, other materials and fees included, and shows
+spend** (the silver set at the top, unless you type another amount here) and it finds the most crafts that silver pays for, raw resources, other materials and fees included, and shows
 what to buy for them. It ends with what you spend, the profit, and how that compares with buying the refined materials.
 
 **Today's plan** (above the list) is refining: unless your crafting levels are high, focus earns more there. It takes
