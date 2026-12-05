@@ -90,7 +90,8 @@ const TR = {
   'You carry with': 'Taşıma aracı', 'Carry weight (kg)': 'Taşıma kapasitesi (kg)', 'Silver to spend': 'Harcanacak gümüş', 'Sells within (days)': 'Kaç günde satılır', 'Avoid Caerleon': "Caerleon'dan kaçın",
   'Skip Caerleon and its Black Market for buying and selling': "Alış ve satışta Caerleon'u ve Karaborsa'yı atla", 'Buy no more than the destination sells in this many days (0 = no limit)': 'Hedefin bu kadar günde sattığından fazlasını alma (0 = sınır yok)',
   'Your trip': 'Yolculuğun', 'Best trades': 'En iyi ticaretler', 'Most profit per trip': 'Sefer başına en çok kâr', 'Most profit each': 'Tanesi başına en çok kâr', 'Item': 'Eşya',
-  'Profit each': 'Tanesi başına kâr', 'Sold / day there': 'Orada satış / gün', 'Per trip': 'Sefer başına', 'Trip profit': 'Sefer kârı', 'Another weight': 'Başka bir ağırlık', 'no data': 'veri yok',
+  'Profit each': 'Tanesi başına kâr', 'Sold / day there': 'Orada satış / gün', 'Per trip': 'Sefer başına', 'no limit': 'sınır yok',
+  'Each trade buys as many as this much silver pays for, unless your mount or the sales limit stops it first. Leave it empty for no limit.': 'Her ticaret, binek ya da satış sınırı önce durdurmazsa bu kadar gümüşün yettiği kadar alır. Sınır istemiyorsan boş bırak.', 'Trip profit': 'Sefer kârı', 'Another weight': 'Başka bir ağırlık', 'no data': 'veri yok',
   'Profit each = what it sells for after tax and fees − what it costs. Per trip = as many as your mount carries, your silver buys and the destination sells in the days you set, whichever is fewest. Travel time and danger aren\'t counted: routes through Caerleon cross red zones.':
     'Tanesi başına kâr = vergi ve ücretlerden sonraki satış − maliyet. Sefer başına = bineğinin taşıdığı, gümüşünün yettiği ve hedefin belirlediğin günlerde sattığı miktarın en küçüğü. Yol süresi ve tehlike hesaba katılmaz: Caerleon üzerinden geçen rotalar kırmızı bölgelerden geçer.',
   // laborers
@@ -226,7 +227,9 @@ const PATTERNS = [
   [/^Buy everything in (.+)$/, '$1 şehrinden hepsini al'], [/^Shop in 1 more city$/, '1 şehirde daha alışveriş'], [/^Shop in 2 more cities$/, '2 şehirde daha alışveriş'], [/^Shop in any city$/, 'Herhangi bir şehirde alışveriş'],
   [/^Your levels: (.+)$/, (m, a) => `Seviyelerin: ${TR[a] || a}`],
   [/^(.+): full journals$/, '$1: dolu günlükler'],
-  [/^([\d,]+) of ([\d,]+) items make money · (.+)$/, '$2 eşyadan $1 tanesi kâr ediyor · $3'],
+  [/^([\d,]+) of ([\d,]+) items make money · (.+)$/, (m, a, b, c) => `${b} eşyadan ${a} tanesi kâr ediyor · ${c.replace(/([\d,]+) silver$/, '$1 gümüş').replace(/no silver limit$/, 'gümüş sınırı yok')}`],
+  [/^one costs ([\d,]+), more than your ([\d,]+) silver$/, 'biri $1 tutuyor, $2 gümüşünden fazla'],
+  [/^(\d+)% of your silver$/, 'gümüşünün %$1 kadarı'],
   [/^([\d,]+) of ([\d,]+) masteries set$/, '$2 ustalıktan $1 tanesi ayarlı'],
   [/^([+−][\d,]+) \/ craft$/, '$1 / üretim'],
   [/^more than buying everything in (.+)\.$/, 'daha fazla kazandırır (hepsini $1 şehrinden almaya göre).'],
