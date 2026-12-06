@@ -16,6 +16,16 @@ with profit per craft, margin, silver per focus point, and how many sell per day
 Prices load **live from the [Albion Online Data Project](https://www.albion-online-data.com/)** in your browser,
 for the Americas, Europe or Asia server. You don't need to paste anything.
 
+**Sales data counts every quality.** Crafted gear sells as Normal, Good, Outstanding, Excellent or Masterpiece, and
+Normal is only about a third of sales (Good alone sells more). *Sold per day* counts all of them; the average sale price
+uses Normal to Outstanding, which sell for about the same. Both cover the last 7 days, or the last 4 weeks when nothing
+sold in the last 7 (marked "last 4 weeks"). On real Europe data (December 2026) this gave a sell price to 6% → 48% of T5–T6 spears in
+Fort Sterling, and sales data to 0% → 71%.
+
+**Filling the gaps.** The data only exists where a player running the
+[Albion Data Client](https://github.com/ao-data/albiondata-client) has looked at the market. If an item you care about
+has no price, run the client, open that item in the city's market in game, then press **Refresh prices** here.
+
 ## Using it
 
 The crafting page has two halves.
@@ -72,8 +82,8 @@ under *More settings*).
   kg and trips needed.
   Type another weight to plan a bigger haul.
 - **Prices in every city**: for each material, its **Buy now** price (cheapest seller) and **Buy order** price
-  (highest bid); for the item, its **Sell order**, **Sell now** and 7-day **Sold for** prices, and for both, how many
-  **sold per day** in each city. Green is the best in each row and ✓ marks the kind of price being used. Click any price
+  (highest bid); for the item, its **Sell order**, **Sell now** and recent **Sold for** prices, and for both, how many
+  **sold per day** in each city (every quality). Green is the best in each row and ✓ marks the kind of price being used. Click any price
   to buy or sell there; the trip and profit update.
   *What do these prices mean?* under the table explains each term. Type a price in *your own price* for materials you
   gathered yourself.
@@ -93,7 +103,7 @@ saved in your browser and every page and open tab follows it.
 
 **Missing prices.** Enchanted gear often has no sell order up in a city. With **Estimate missing prices from recent
 sales** (More settings, on by default), a city with no current price uses what the item sold for there on average over
-the last 7 days, or else the last price seen; those profits are marked **≈ estimate** and the item panel says which
+the last 7 days (or 4 weeks if none sold in 7), or else the last price seen; those profits are marked **≈ estimate** and the item panel says which
 price was estimated. A real price always beats an estimate, and the Trade page never uses them. Items with no price at
 all stay in the list, at the end, with what's missing (for example "no sell price in Bridgewatch"); click one to type
 your own price, or try selling in the Best city.

@@ -1,6 +1,6 @@
 // Crafting page: rank crafts for the trip you're willing to make (left), work out one item in detail (right).
 import * as C from './calc.js?v=14'; // ?v: a cached older copy can't be mixed in
-import * as M from './market.js';
+import * as M from './market.js?v=2'; // ?v: picks up the all-qualities sales history
 import * as P from './profile.js';
 import * as L from './levels.js';
 import * as H from './haul.js?v=14';
@@ -47,6 +47,9 @@ let bench = { id: null, picks: {}, sellPin: null, haulKg: null, trendCity: null 
 const detail = new Map();   // 'server|id' -> { q: quality prices, series: 30-day sales } for the open item
 const refItems = new Map(); // refined material id -> its refining recipe
 const SLOW_DAYS = 3;        // a batch that takes longer than this to sell gets a warning
+const SOLD_HELP = 'How many sold a day, every quality, on average over the last 7 days (4 weeks if none sold in 7)';
+// Market data only exists where players with the data client have looked; this says how to add more.
+const gapNote = () => `<p class="note">Prices come from players who browse the market with the Albion Data Client running. Run it, look at the missing items in that city’s market in game, then press Refresh prices. <a href="https://github.com/ao-data/albiondata-client" target="_blank" rel="noopener">Get the Albion Data Client</a></p>`;
 let autoSel = false;
 let fillValue = 100; // last quick-fill level // true while the selection is ours, not the user's: it follows the top of the list
 
@@ -508,7 +511,7 @@ function missingText(e) {
 function estText(e) {
   const sale = e.sale && e.sale.est;
   const parts = [];
-  if (sale) parts.push(`${e.item.name} has no current ${e.sale.basis === 'buyorder' ? 'buy order' : 'sell order'} in ${e.sale.city}: ${sale === 'avg' ? `this uses the 7-day average it sold for there (${fmt1(e.sale.n)} a day)` : 'this uses the last price seen there, older than your price age limit'}.`);
+  if (sale) parts.push(`${e.item.name} has no current ${e.sale.basis === 'buyorder' ? 'buy order' : 'sell order'} in ${e.sale.city}: ${sale === 'avg' ? `this uses the ${e.sale.aw ? '4-week' : '7-day'} average it sold for there (${fmt1(e.sale.n)} a day)` : 'this uses the last price seen there, older than your price age limit'}.`);
   const mats = e.rows.filter(r => r.unit && r.unit.est);
   if (mats.length) parts.push(`No current price in ${[...new Set(mats.map(r => r.unit.city))].join(', ')} for ${mats.map(r => nm(r.id)).join(', ')}: estimated from recent sales.`);
   return parts.join(' ');
@@ -696,8 +699,8 @@ function qualitySection(it, e, b, sellCity, d) {
 function trendChart(pts) {
   const W = 640, H = 170, top = 12, priceH = 96, volTop = 120, volH = 38;
   const prices = pts.map(p => p.avg).filter(v => v > 0), maxN = Math.max(1, ...pts.map(p => p.n));
-  if (!prices.length) return '<p class="note">No sales in this city in the last 30 days.</p>';
-  const lo = Math.min(...prices), hi = Math.max(...prices), span = hi - lo || hi * 0.1 || 1;
+  if (!prices.length && !pts.some(p => p.n > 0)) return '<p class="note">No sales in this city in the last 30 days.</p>';
+  const lo = prices.length ? Math.min(...prices) : 0, hi = prices.length ? Math.max(...prices) : 1, span = hi - lo || hi * 0.1 || 1;
   const L = 64, t0 = pts[0].t, t1 = pts[pts.length - 1].t || t0 + 1, x = t => L + (W - L - 10) * ((t - t0) / Math.max(1, t1 - t0));
   const y = v => top + priceH - (v - lo) / span * priceH;
   const bw = Math.max(2, (W - L - 10) / Math.max(1, pts.length) - 2);
@@ -706,7 +709,7 @@ function trendChart(pts) {
   const dots = pts.filter(p => p.avg > 0).map(p => `<circle cx="${x(p.t).toFixed(1)}" cy="${y(p.avg).toFixed(1)}" r="2.6" class="tp"><title>${new Date(p.t).toISOString().slice(5, 10)}: ${fmt(p.avg)}</title></circle>`).join('');
   const d = t => new Date(t).toISOString().slice(5, 10);
   return `<svg class="trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="Average price and sales over 30 days">
-    <text x="0" y="${top + 4}" class="tl">${fmt(hi)}</text><text x="0" y="${top + priceH}" class="tl">${fmt(lo)}</text>
+    ${prices.length ? `<text x="0" y="${top + 4}" class="tl">${fmt(hi)}</text><text x="0" y="${top + priceH}" class="tl">${fmt(lo)}</text>` : ''}
     <line x1="${L}" x2="${W - 10}" y1="${top + priceH}" y2="${top + priceH}" class="tg"/>
     ${bars}<path d="${line}" class="tline"/>${dots}
     <text x="${L}" y="${H - 2}" class="tl">${d(t0)}</text><text x="${W - 10}" y="${H - 2}" class="tl" text-anchor="end">${d(t1)}</text>
@@ -722,15 +725,16 @@ function trendSection(sellCity, d) {
     else {
       const city = cities.includes(bench.trendCity) ? bench.trendCity : cities.includes(sellCity) ? sellCity : cities[0];
       const pts = d.series[city], cut = Date.now() - 7 * 864e5;
-      const avg = list => { const n = list.reduce((a, p) => a + p.n, 0); return n ? list.reduce((a, p) => a + p.avg * p.n, 0) / n : null; };
+      // Prices are from Normal to Outstanding; days when only better qualities sold have none
+      const avg = list => { const q = list.filter(p => p.avg > 0), n = q.reduce((a, p) => a + p.n, 0); return n ? q.reduce((a, p) => a + p.avg * p.n, 0) / n : null; };
       const a7 = avg(pts.filter(p => p.t >= cut)), a30 = avg(pts), perDay = pts.reduce((a, p) => a + p.n, 0) / 30;
       const ch = ok(a7) && ok(a30) && a30 ? a7 / a30 - 1 : null;
       body = `<div class="chips">${cities.map(c => `<button type="button" class="chip" data-trend="${esc(c)}" aria-pressed="${c === city}">${esc(c)}</button>`).join('')}</div>
         ${trendChart(pts)}
-        <p class="note">Last 7 days: ${ok(a7) ? fmt(a7) : '—'} on average${ok(ch) ? `, <b class="${ch >= 0 ? 'pos' : 'neg'}">${ch >= 0 ? '+' : ''}${pct(ch)}</b> against the 30-day ${fmt(a30)}` : ''}. About ${fmt1(perDay)} sold a day over 30 days.</p>`;
+        <p class="note">${ok(a30) ? `Last 7 days: ${ok(a7) ? fmt(a7) : '—'} on average${ok(ch) ? `, <b class="${ch >= 0 ? 'pos' : 'neg'}">${ch >= 0 ? '+' : ''}${pct(ch)}</b> against the 30-day ${fmt(a30)}` : ''}. About ${fmt1(perDay)} sold a day over 30 days.` : `Only Excellent or Masterpiece quality sold here in the last 30 days, so there is no price line. About ${fmt1(perDay)} sold a day.`}</p>`;
     }
   }
-  return `<section class="sec"><div class="sec-head"><h3>Price trend</h3><span class="note">Average price (line) and how many sold (bars) each day, last 30 days.</span></div>${body}</section>`;
+  return `<section class="sec"><div class="sec-head"><h3>Price trend</h3><span class="note">Average price (line) and how many sold of every quality (bars) each day, last 30 days.</span></div>${body}</section>`;
 }
 const journalName = id => nm(id + '_EMPTY').replace(/ \(Empty\)$/, '');
 
@@ -821,12 +825,12 @@ function renderBench() {
       ? `<button type="button" class="pcb${v.x.p === best && !off(v.c) ? ' best' : ''}${off(v.c) ? ' off' : ''}" ${opts.attr(v.c)} data-mode="${kind}" aria-pressed="${!!opts.used && v.c === opts.chosen}" title="${esc(v.c)}${ageOf(v.x.at)}${off(v.c) ? (C.BRECILIEN.includes(v.c) ? ' (you avoid Brecilien; click to use it anyway)' : ' (you skip Caerleon when selling; click to sell here anyway)') : ''}" aria-label="${label} in ${esc(v.c)}: ${fmt(v.x.p)}">${fmt(v.x.p)}</button>`
       : '<span class="pcb empty" aria-hidden="true">—</span>').join('');
   };
-  // Sold per day in each city (7-day average), from the sales history
+  // Sold per day in each city, every quality, from the sales history (7 days, or 4 weeks if none sold in 7)
   const volRow = (id, sell) => {
     const vals = C.SELL_MARKETS.map(c => (sell || c !== 'Black Market' ? ((MK.hist[id] || {})[c] || null) : null));
     const top = Math.max(0, ...vals.map(h => (h ? h.n : 0)));
-    return `<span class="rl" title="How many sold a day on average over the last 7 days">Sold / day</span>` +
-      vals.map((h, i) => h ? `<span class="pcb vol${h.n === top && top > 0 ? ' best' : ''}" title="${esc(C.SELL_MARKETS[i])}: ${fmt1(h.n)} sold a day${h.avg ? ' at about ' + fmt(h.avg) : ''}">${fmt1(h.n)}</span>`
+    return `<span class="rl" title="${esc(SOLD_HELP)}">Sold / day</span>` +
+      vals.map((h, i) => h ? `<span class="pcb vol${h.n === top && top > 0 ? ' best' : ''}" title="${esc(C.SELL_MARKETS[i])}: ${fmt1(h.n)} sold a day${h.w ? ' over the last 4 weeks' : ''}${h.avg ? ' at about ' + fmt(h.avg) : ''}">${fmt1(h.n)}</span>`
         : '<span class="pcb vol empty" aria-hidden="true">—</span>').join('');
   };
   const matRows = it.r.map(([id, qty, noReturn], i) => {
@@ -845,7 +849,7 @@ function renderBench() {
       <input type="number" min="0" step="1" inputmode="numeric" data-ov="${esc(it.id)}" value="${S.overrides[it.id] || ''}" placeholder="your own price" aria-label="Your own sell price"></div>` +
     priceRow('listing', 'Sell order', C.SELL_MARKETS, { ...so, used: saleKind === 'listing', help: 'List at the cheapest current price and wait for a buyer' }) +
     priceRow('buyorder', 'Sell now', C.SELL_MARKETS, { ...so, used: saleKind === 'buyorder', help: 'Sell instantly to the highest buy order' }) +
-    priceRow('average', 'Sold for', C.SELL_MARKETS, { ...so, used: saleKind === 'average', help: 'Average price it actually sold for over 7 days' }) +
+    priceRow('average', 'Sold for', C.SELL_MARKETS, { ...so, used: saleKind === 'average', help: 'Average price it actually sold for over the last 7 days (4 weeks if none sold in 7)' }) +
     volRow(it.id, true);
   const hist = (MK.hist[it.id] || {})[sellCity];
   const modeSeg = (key, opts) => `<div class="seg" role="group">${opts.map(([v, t]) => `<button type="button" data-benchset="${key}" data-v="${v}" aria-pressed="${S[key] === v}">${t}</button>`).join('')}</div>`;
@@ -863,7 +867,7 @@ function renderBench() {
   const buyCities = [...new Set(e.rows.filter(r => r.unit && C.MARKETS.includes(r.unit.city)).map(r => r.unit.city))];
   const summary = e.priced
     ? `Buy materials in ${buyCities.length ? buyCities.map(esc).join(' and ') : 'your own stock'}, craft ${fmt(N)} in ${esc(craftAt)}${sellCity === e.craftCity ? ' and sell there' : `, sell in ${esc(sellCity)}`}. <b class="${cls(b.profit)}">${b.profit >= 0 ? 'Profit' : 'Loss'} ${fmtS(b.profit)}</b> (${fmtS(b.profit / N)} each).`
-    : `Some prices are missing (${esc(missingText(e))}${S.estimate === false ? '' : ', and nothing sold there in the last 7 days'}), so the profit can’t be worked out yet. ${S.sellWhere === 'craft' && !e.sale ? 'Try selling in the Best city, or type' : 'Type'} your own price in the table below.`;
+    : `Some prices are missing (${esc(missingText(e))}${S.estimate === false ? '' : ', and no recent sales there to estimate from'}), so the profit can’t be worked out yet. ${S.sellWhere === 'craft' && !e.sale ? 'Try selling in the Best city, or type' : 'Type'} your own price in the table below.`;
   const estNote = e.priced && e.est.length ? `<p class="callout">≈ ${esc(estText(e))} Type your own price in the table below to replace it.</p>` : '';
 
   // Levels
@@ -886,7 +890,7 @@ function renderBench() {
       <span class="tag ${st[0]}" style="font-size:13px;padding:3px 10px">${st[1]}</span>
     </div>
     <p class="summary">${summary}</p>
-    ${estNote}
+    ${estNote}${e.priced ? '' : gapNote()}
 
     <section class="sec">
       <div class="sec-head"><h3>Every tier and enchantment</h3><span class="note">Profit per craft ${S.useFocus ? 'with' : 'without'} focus on this trip. Click one to switch.</span></div>
@@ -905,7 +909,7 @@ function renderBench() {
         ${j ? `<div class="tot"><span>Journals</span><b class="${jOn ? cls(b.journals) : 'muted'}">${jOn ? fmtS(b.journals) : j.value == null ? 'no price' : 'off'}</b></div>` : ''}
         <div class="tot"><span>Profit</span><b class="${cls(e.priced ? b.profit : null)}">${e.priced ? fmtS(b.profit) : '—'}</b></div>
         <div class="tot"><span>Focus used</span><b>${b.focusUsed ? fmt(b.focusUsed) : 'none'}</b>${S.useFocus && e.fc && !b.Nf ? `<span>one craft needs ${fmt(e.fc)}, you have ${fmt(S.focus)}</span>` : ''}</div>
-        <div class="tot"><span>Days to sell</span><b class="${days > slowAt() ? 'neg' : ''}">${ok(days) ? fmt1(days) : '—'}</b><span>${ok(e.perDay) ? `${fmt1(e.perDay)} sell a day in ${esc(sellCity)}` : 'no sales data'}</span></div>
+        <div class="tot"><span>Days to sell</span><b class="${days > slowAt() ? 'neg' : ''}">${ok(days) ? fmt1(days) : '—'}</b><span>${ok(e.perDay) ? `${fmt1(e.perDay)} sell a day in ${esc(sellCity)}${e.perW === 28 ? ', last 4 weeks' : ''}` : 'no sales data'}</span></div>
         <div class="tot"><span>Return on silver</span><b class="${cls(e.priced ? e.roi : null)}">${e.priced && ok(e.roi) ? pct(e.roi) : '—'}</b><span>${e.priced && ok(e.roiDay) ? `${pct(e.roiDay)} a day while it sells` : ''}</span></div>
         <div class="tot"><span>Silver per hour</span><b class="${cls(e.priced ? e.sph : null)}">${e.priced ? fmtS(e.sph) : '—'}</b><span>for a ${fmt(S.tripMin)}-minute trip</span></div>
       </div>
@@ -943,13 +947,13 @@ function renderBench() {
           <dt>Buy order</dt><dd>The highest price someone is offering. Post your own order at about this price and wait for sellers. Usually cheaper; adds a 2.5% fee.</dd>
           <dt>Sell order</dt><dd>List your items at about the cheapest current price and wait for buyers. 2.5% fee plus tax.</dd>
           <dt>Sell now</dt><dd>Sell instantly to the highest buy order. Tax only, usually less money.</dd>
-          <dt>Sold for</dt><dd>What it actually sold for on average over the last 7 days.</dd>
-          <dt>Sold / day</dt><dd>How many sold a day in that city, on average over the last 7 days. Selling more than this takes longer; for materials it shows where they're traded most.</dd>
+          <dt>Sold for</dt><dd>What it actually sold for on average over the last 7 days, from Normal to Outstanding quality (they sell for about the same). If none sold in 7 days, the last 4 weeks.</dd>
+          <dt>Sold / day</dt><dd>How many sold a day in that city, every quality, on average over the last 7 days (or 4 weeks if none sold in 7). Selling more than this takes longer; for materials it shows where they're traded most.</dd>
           <dt>✓</dt><dd>The kind of price the calculator is using. Switch it with the buttons above the table.</dd>
           <dt>Posting orders</dt><dd>Your trip suggests 1 silver above the top buy order and 1 below the cheapest listing, so yours is first in line.</dd>
         </dl>
       </details>
-      <p class="note">${hist && hist.avg ? `About ${fmt1(hist.n)} sell a day in ${esc(sellCity)}. ` : ''}${e.fee ? `Station fee ${fmt(e.fee)} per craft. ` : ''}Tax ${S.premium ? '4% with Premium' : '8% without Premium'}.</p>
+      <p class="note">${hist && hist.avg ? `About ${fmt1(hist.n)} sell a day in ${esc(sellCity)}${hist.w ? ', last 4 weeks' : ''}. ` : ''}${e.fee ? `Station fee ${fmt(e.fee)} per craft. ` : ''}Tax ${S.premium ? '4% with Premium' : '8% without Premium'}.</p>
     </section>
 
     ${qualitySection(it, e, b, sellCity, det)}

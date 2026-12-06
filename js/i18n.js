@@ -60,7 +60,7 @@ const TR = {
   'The cheapest price someone is selling for. You get the items instantly.': 'Birinin sattığı en ucuz fiyat. Eşyaları hemen alırsın.',
   'The cheapest price someone is selling for. You get it instantly.': 'Birinin sattığı en ucuz fiyat. Hemen alırsın.',
   'Sell instantly to the highest buy order. Tax only, usually less money.': 'En yüksek alış emrine hemen sat. Sadece vergi, genelde daha az para.',
-  'What it actually sold for on average over the last 7 days.': 'Son 7 günde ortalama gerçekte satıldığı fiyat.',
+  'What it actually sold for on average over the last 7 days, from Normal to Outstanding quality (they sell for about the same). If none sold in 7 days, the last 4 weeks.': 'Son 7 günde Normal ile Seçkin kalite arasında ortalama gerçekte satıldığı fiyat (bunlar aşağı yukarı aynı fiyata satılır). 7 günde hiç satılmadıysa son 4 hafta.',
   'Make the materials yourself': 'Malzemeleri kendin yap', 'You need': 'Gereken', 'Buy at': 'Alış fiyatı', 'Refine, no focus': 'Arıt, odaksız', 'Refine with focus': 'Odakla arıt', 'Saves': 'Kazanç',
   'Refine them from raw resources in their bonus city instead of buying them.': 'Satın almak yerine onları bonus şehirlerinde ham kaynaktan arıt.',
   'Buying the refined materials is cheaper than refining them at these prices.': 'Bu fiyatlarla arıtılmış malzemeyi almak arıtmaktan daha ucuz.',
@@ -69,7 +69,7 @@ const TR = {
   'Quality': 'Kalite', 'Chance': 'Şans', 'Normal': 'Normal', 'Good': 'İyi', 'Outstanding': 'Seçkin', 'Excellent': 'Mükemmel', 'Masterpiece': 'Şaheser',
   'Crafted items sometimes come out better than Normal and sell for more.': 'Üretilen eşyalar bazen Normalden iyi çıkar ve daha pahalıya satılır.',
   'Loading prices for each quality…': 'Her kalite için fiyatlar yükleniyor…', 'Price trend': 'Fiyat eğilimi', 'Loading 30 days of sales…': '30 günlük satışlar yükleniyor…',
-  'Average price (line) and how many sold (bars) each day, last 30 days.': 'Son 30 gün, her gün ortalama fiyat (çizgi) ve satılan adet (çubuklar).',
+  'Average price (line) and how many sold of every quality (bars) each day, last 30 days.': 'Son 30 gün, her gün ortalama fiyat (çizgi) ve her kaliteden satılan adet (çubuklar).',
   'No sales recorded in the last 30 days.': 'Son 30 günde satış kaydı yok.', 'No sales in this city in the last 30 days.': 'Bu şehirde son 30 günde satış yok.',
   'Quick fill': 'Hızlı doldur', 'Level': 'Seviye', 'Clear': 'Temizle', 'Mastery': 'Ustalık', 'all items': 'tüm eşyalar', 'no reduction': 'azalma yok',
   'Enter all your levels on one page →': 'Tüm seviyelerini tek sayfada gir →', 'All your levels →': 'Tüm seviyelerin →',
@@ -134,7 +134,12 @@ const TR = {
   'The highest price someone is offering. Post your own order at about this price and wait for sellers. Usually cheaper; adds a 2.5% fee.': 'Birinin önerdiği en yüksek fiyat. Kendi emrini bu fiyat civarında ver ve satıcıları bekle. Genelde daha ucuz; %2,5 ücret ekler.',
   'List your items at about the cheapest current price and wait for buyers. 2.5% fee plus tax.': 'Eşyalarını şu anki en ucuz fiyat civarında listele ve alıcıları bekle. %2,5 ücret artı vergi.',
   'List at about the cheapest current price and wait for buyers. 2.5% fee plus tax.': 'Şu anki en ucuz fiyat civarında listele ve alıcıları bekle. %2,5 ücret artı vergi.',
-  "How many sold a day in that city, on average over the last 7 days. Selling more than this takes longer; for materials it shows where they're traded most.": 'O şehirde son 7 günde ortalama günde kaç tane satıldığı. Bundan fazlasını satmak daha uzun sürer; malzemelerde en çok nerede alınıp satıldığını gösterir.',
+  "How many sold a day in that city, every quality, on average over the last 7 days (or 4 weeks if none sold in 7). Selling more than this takes longer; for materials it shows where they're traded most.": 'O şehirde her kaliteden, son 7 günde (7 günde hiç satılmadıysa son 4 haftada) ortalama günde kaç tane satıldığı. Bundan fazlasını satmak daha uzun sürer; malzemelerde en çok nerede alınıp satıldığını gösterir.',
+  'How many sold a day, every quality, on average over the last 7 days (4 weeks if none sold in 7)': 'Her kaliteden, son 7 günde (7 günde hiç satılmadıysa son 4 haftada) ortalama günde kaç tane satıldığı',
+  'How many sold a day on average over the last 7 days (4 weeks if none sold in 7)': 'Son 7 günde (7 günde hiç satılmadıysa son 4 haftada) ortalama günde kaç tane satıldığı',
+  'Average price it actually sold for over the last 7 days (4 weeks if none sold in 7)': 'Son 7 günde (7 günde hiç satılmadıysa son 4 haftada) gerçekte satıldığı ortalama fiyat',
+  'Prices come from players who browse the market with the Albion Data Client running. Run it, look at the missing items in that city’s market in game, then press Refresh prices.': 'Fiyatlar, Albion Data Client açıkken pazara bakan oyunculardan gelir. Onu çalıştır, oyunda eksik eşyalara o şehrin pazarında bak, sonra Fiyatları yenile’ye bas.',
+  'Get the Albion Data Client': 'Albion Data Client’ı indir',
   'The kind of price the calculator is using. Switch it with the buttons above the table.': 'Hesaplamanın kullandığı fiyat türü. Tablonun üstündeki düğmelerle değiştir.',
   'Your trip suggests 1 silver above the top buy order and 1 below the cheapest listing, so yours is first in line.': 'Yolculuğun, en yüksek alış emrinin 1 gümüş üstünü ve en ucuz ilanın 1 altını önerir; böylece seninki sırada ilk olur.',
   'Click a city to plan with it.': 'Planlamak için bir şehre tıkla.', 'Sell it': 'Sat',
@@ -142,7 +147,7 @@ const TR = {
   'From raw resources': 'Ham kaynaktan', 'Buy the raw resources, refine them in their bonus city, then craft. The return rates count at every step, so you buy less than the recipes add up to.': 'Ham kaynakları al, bonus şehirlerinde arıt, sonra üret. Geri dönüş oranları her adımda sayılır; bu yüzden tariflerin toplamından daha azını alırsın.',
   'Buy the lower tier refined': 'Alt kademeyi arıtılmış al', 'Refine it from raw too': 'Onu da hamdan arıt', 'Use focus to refine': 'Arıtırken odak kullan', 'Refine with the focus your crafting leaves over': 'Üretimden artan odakla arıt',
   'Buy': 'Al', 'with focus': 'odakla', '≈ estimate': '≈ tahmini', 'Estimate missing prices from recent sales': 'Eksik fiyatları son satışlardan tahmin et',
-  'When a city has no current price, use what it sold for on average over the last 7 days (marked ≈)': 'Bir şehirde güncel fiyat yoksa, son 7 günde ortalama satıldığı fiyatı kullan (≈ ile işaretli)', 'Amount': 'Miktar', 'Price each': 'Birim fiyat', 'Then': 'Sonra', 'How many': 'Kaç tane', 'Where': 'Nerede', 'Return rate': 'Geri dönüş oranı', 'Against buying refined': 'Arıtılmış almaya göre',
+  'When a city has no current price, use what it sold for on average over the last 7 days, or 4 weeks if none sold in 7 (marked ≈)': 'Bir şehirde güncel fiyat yoksa, son 7 günde (7 günde hiç satılmadıysa son 4 haftada) ortalama satıldığı fiyatı kullan (≈ ile işaretli)', 'Amount': 'Miktar', 'Price each': 'Birim fiyat', 'Then': 'Sonra', 'How many': 'Kaç tane', 'Where': 'Nerede', 'Return rate': 'Geri dönüş oranı', 'Against buying refined': 'Arıtılmış almaya göre',
   'more from refining yourself': 'kendin arıtınca daha fazla', 'buying refined pays more': 'arıtılmış almak daha kârlı', 'needs refined prices': 'arıtılmış fiyatları gerekli', 'Focus to refine': 'Arıtma odağı',
   'Other materials': 'Diğer malzemeler', 'lower tier, bought refined': 'alt kademe, arıtılmış alınır', 'Lower tier material': 'Alt kademe malzeme',
   "Today's plan": 'Bugünün planı', 'Include crafting (high crafting levels)': 'Üretimi de kat (yüksek üretim seviyeleri)', 'Refine': 'Arıt', 'Refine or craft': 'Arıt veya üret',
@@ -179,8 +184,8 @@ const missTr = t => t.split('; ').map(x => x
   .replace(/^no sell price in (.+)$/, (m, c) => `${c === 'any city' ? 'hiçbir şehirde' : c + ' şehrinde'} satış fiyatı yok`)
   .replace(/^no price$/, 'fiyat yok')).join('; ');
 const estTr = t => t
-  .replace(/(.+?) has no current (sell order|buy order) in (.+?): this uses the 7-day average it sold for there \(([\d.,]+) a day\)\./,
-    (m, n, k, c, d) => `${n} için ${c} şehrinde şu an ${k === 'sell order' ? 'satış emri' : 'alış emri'} yok: orada son 7 günde satıldığı ortalama fiyat kullanılıyor (günde ${d}).`)
+  .replace(/(.+?) has no current (sell order|buy order) in (.+?): this uses the (7-day|4-week) average it sold for there \(([\d.,]+) a day\)\./,
+    (m, n, k, c, w, d) => `${n} için ${c} şehrinde şu an ${k === 'sell order' ? 'satış emri' : 'alış emri'} yok: orada son ${w === '7-day' ? '7 günde' : '4 haftada'} satıldığı ortalama fiyat kullanılıyor (günde ${d}).`)
   .replace(/(.+?) has no current (sell order|buy order) in (.+?): this uses the last price seen there, older than your price age limit\./,
     (m, n, k, c) => `${n} için ${c} şehrinde şu an ${k === 'sell order' ? 'satış emri' : 'alış emri'} yok: orada görülen son fiyat kullanılıyor (fiyat yaşı sınırından eski).`)
   .replace(/No current price in (.+?) for (.+?): estimated from recent sales\./, (m, c, n) => `${c} şehrinde ${n} için güncel fiyat yok: son satışlardan tahmin edildi.`)
@@ -224,8 +229,8 @@ const PATTERNS = [
     }],
   [/^no (?:sell )?price(?: .+)?$/, t => missTr(t)],
   [/^(?:≈ )?(?:.+ has no current (?:sell|buy) order in |No current price in ).+$/, t => estTr(t)],
-  [/^Some prices are missing \((.+?)(, and nothing sold there in the last 7 days)?\), so the profit can’t be worked out yet\. (Try selling in the Best city, or type|Type) your own price in the table below\.$/,
-    (m, a, b, c) => `Bazı fiyatlar eksik (${missTr(a)}${b ? ' ve son 7 günde orada hiç satılmadı' : ''}), bu yüzden kâr henüz hesaplanamıyor. ${c === 'Type' ? 'K' : 'En iyi şehirde satmayı dene ya da k'}endi fiyatını aşağıdaki tabloya yaz.`],
+  [/^Some prices are missing \((.+?)(, and no recent sales there to estimate from)?\), so the profit can’t be worked out yet\. (Try selling in the Best city, or type|Type) your own price in the table below\.$/,
+    (m, a, b, c) => `Bazı fiyatlar eksik (${missTr(a)}${b ? ' ve orada tahmin için yakın tarihli satış yok' : ''}), bu yüzden kâr henüz hesaplanamıyor. ${c === 'Type' ? 'K' : 'En iyi şehirde satmayı dene ya da k'}endi fiyatını aşağıdaki tabloya yaz.`],
   [/^None of these has a price where you buy and sell(, and you sell in the craft city: try Best city)?\. Click one to see what's missing or type your own price\.$/,
     (m, c) => `Bunların hiçbirinin aldığın ve sattığın yerde fiyatı yok${c ? '; üretim şehrinde satıyorsun: En iyi şehri dene' : ''}. Neyin eksik olduğunu görmek ya da kendi fiyatını yazmak için birine tıkla.`],
   [/^Your trip: ([\d,]+) crafts?$/, 'Yolculuğun: $1 üretim'],
@@ -264,8 +269,9 @@ const PATTERNS = [
   [/^(Sell order|Sell now) in (.+)$/, (m, a, c) => `${c}: ${a === 'Sell order' ? 'satış emri' : 'hemen sat'}`],
   [/^Last 7 days: (.+?) on average,$/, 'Son 7 gün: ortalama $1,'],
   [/^Last 7 days: (.+?) on average\. About ([\d.,]+) sold a day over 30 days\.$/, 'Son 7 gün: ortalama $1. 30 günde günde yaklaşık $2 satıldı.'],
+  [/^Only Excellent or Masterpiece quality sold here in the last 30 days, so there is no price line\. About ([\d.,]+) sold a day\.$/, 'Burada son 30 günde yalnızca Mükemmel ya da Şaheser kalite satıldı, bu yüzden fiyat çizgisi yok. Günde yaklaşık $1 satıldı.'],
   [/^against the 30-day ([\d,]+)\. About ([\d.,]+) sold a day over 30 days\.$/, '(30 günlük ortalama $1). 30 günde günde yaklaşık $2 satıldı.'],
-  [/^About ([\d.,]+) sell a day in (.+?)\. (.*)$/, '$2 şehrinde günde yaklaşık $1 satılıyor. $3'],
+  [/^About ([\d.,]+) sell a day in (.+?)(, last 4 weeks)?\. (.*)$/, (m, n, c, w, rest) => `${c} şehrinde ${w ? 'son 4 haftada ' : ''}günde yaklaşık ${n} satılıyor. ${rest}`],
   [/^Type it to match the game exactly for every tier and enchantment of (.+)\.$/, '$1 için her kademe ve efsunda oyunla birebir eşleşmesi için yaz.'],
   [/^Each craft fills ([\d.]+)% of an? (.+) \(([\d.]+) crafts per journal\)(?:: empty ([\d,]+), full sells for ([\d,]+))?\.$/, (m, p, j, n, e, f) => `Her üretim bir ${j} günlüğünün %${p} kadarını doldurur (günlük başına ${n} üretim)${e ? `: boş ${e}, dolu ${f}` : ''}.`],
   [/^For your ([\d,]+) crafts\.$/, '$1 üretimin için.'],
@@ -313,7 +319,7 @@ const TOKENS = [
   [/ · ~([\d.,]+) days of trading here(, may fill slowly)?/g, (m, d, slow) => ` · burada ~${d} günlük ticaret${slow ? ', yavaş dolabilir' : ''}`],
   [/ · ([\d.]+%) a day on your silver/g, ' · gümüşüne günde $1'], [/\/hour\b/g, '/saat'],
   [/ at ([\d,]+)(?= \(|$| ·)/g, ' @ $1'], [/\bTax 4% with Premium\./g, 'Vergi: Premium ile %4.'], [/\bTax 8% without Premium\./g, 'Vergi: Premium olmadan %8.'],
-  [/\bStation fee ([\d,]+) per craft\./g, 'İstasyon ücreti: üretim başına $1.'], [/ sold a day\b/g, ' satılıyor (günde)'],
+  [/\bStation fee ([\d,]+) per craft\./g, 'İstasyon ücreti: üretim başına $1.'], [/ sold a day over the last 4 weeks\b/g, ' satılıyor (günde, son 4 hafta)'], [/ at about ([\d,]+)$/, ', ortalama $1'], [/ sold a day\b/g, ' satılıyor (günde)'], [/, last 4 weeks\b/g, ', son 4 hafta'],
   [/\bfull in (\d+) days?\b/g, '$1 günde dolar'], [/\ba day\b/g, 'günde'], [/\bfocus refills only with Premium\b/g, 'odak sadece Premium ile dolar']
 ];
 
