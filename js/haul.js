@@ -1,6 +1,6 @@
 // Hauling, shared by the crafting and refining pages: what the materials cost if you buy all of
 // them in one city, how much the load weighs, and which mount carries it for the least silver.
-import * as C from './calc.js?v=17'; // ?v: a cached older copy can't be mixed in
+import * as C from './calc.js?v=18'; // ?v: a cached older copy can't be mixed in
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ok = n => n != null && Number.isFinite(n);
@@ -17,19 +17,23 @@ export const kgText = kg => (kg >= 100 ? fmt(kg) : (Math.round(kg * 10) / 10).to
 //   chosen  the city every material is bought in now, if it's one city
 //   name    id -> display name
 export function oneCityTable({ rows, s, m, home, profit, mat, chosen, name }) {
+  // In the trip's order: fewest missing, then fewest estimates (no one selling there now), then cheapest
   const totals = C.cityTotals(rows, s, m);
   const best = totals.find(t => !t.missing.length);
+  const cheaper = best && totals.some(t => !t.missing.length && t.cost < best.cost - 0.5);
   const body = totals.map(t => {
-    const complete = !t.missing.length;
+    const complete = !t.missing.length, est = complete && t.est.length ? '≈' : '';
     const pr = complete && ok(profit) ? profit + mat - t.cost : null;
     const diff = complete && best ? t.cost - best.cost : null;
     const note = !complete ? `<span class="neg">no price for ${t.missing.map(id => esc(name(id))).join(', ')}</span>`
-      : t.city === home ? 'buy where you make it: nothing to carry' : `carry to ${esc(home)}`;
+      : (t.city === home ? 'buy where you make it: nothing to carry' : `carry to ${esc(home)}`)
+        + (est ? ` · ≈ no one is selling ${t.est.map(id => esc(name(id))).join(', ')} there now` : '');
     return `<tr class="${t === best ? 'best' : ''}${t.city === chosen ? ' cur' : ''}">
       <td><button type="button" class="linkbtn" data-onecity="${esc(t.city)}"${complete ? '' : ' disabled'} title="Buy every material in ${esc(t.city)}">${esc(t.city)}</button>
-        <small class="muted">${note}</small></td>
-      <td>${complete ? fmt(t.cost) : '—'}${complete && diff > 0.5 ? `<small class="muted">+${fmt(diff)}</small>` : t === best ? '<small class="pos">cheapest</small>' : ''}</td>
-      <td class="${cls(pr)}">${ok(pr) ? fmtS(pr) : '—'}</td>
+        <small class="muted"${est ? ' title="No sell order is up there now, so this uses what it sold for there recently. A real price comes first, as on your trip."' : ''}>${note}</small></td>
+      <td>${complete ? est + fmt(t.cost) : '—'}${complete && Math.abs(diff) > 0.5 ? `<small class="muted">${fmtS(diff)}</small>`
+        : t === best ? `<small class="pos">${cheaper ? 'cheapest at live prices' : 'cheapest'}</small>` : ''}</td>
+      <td class="${cls(pr)}">${ok(pr) ? est + fmtS(pr) : '—'}</td>
     </tr>`;
   }).join('');
   return `<div class="scroll"><table class="onecity"><thead><tr><th>Buy everything in</th><th>Materials cost</th><th>Profit</th></tr></thead><tbody>${body}</tbody></table></div>`;

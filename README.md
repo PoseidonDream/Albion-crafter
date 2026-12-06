@@ -81,15 +81,20 @@ under *More settings*).
 - **Your trip** as numbered stops: what to buy (or which buy orders to place) in each city, where to craft, where to sell,
   empty and full journals, what you spend and get, how many days the batch takes to sell, the return on your silver,
   silver per hour, and how much buying on the way earns compared with buying everything in the craft city. Orders show
-  the price to post at (1 silver above the top buy order, 1 below the cheapest listing), and a buy order bigger than a
-  day of that city's trading says how many days it may take to fill. What's left over after the batch (the last craft's
+  the price to post at (1 silver above the top buy order, 1 below the cheapest listing). A buy bigger than a day of that
+  city's trading says how many days of trading it is: past 3 days a buy order may fill slowly, and buying now likely
+  won't all be at that price, since the cheapest listing is often only a few. A material nobody bought there in the
+  last 4 weeks is marked too. What's left over after the batch (the last craft's
   returns and rounding up) is listed and counted at its price. Below it, the same trip with fewer or more stops.
 - **Make the materials yourself**: for each refined material (bars, planks, cloth, leather, blocks), what it costs to
   refine it yourself in its bonus city, with and without focus, against buying it, and the profit of the whole chain.
 - **Enchant it yourself**: for .1 to .3, crafting the plain item and upgrading it with runes, souls and relics (the
   exact counts from the game files) against crafting it with enchanted materials, and which is cheaper.
 - **Buy everything in one city**: what all the materials cost if you buy them in a single market, for every city,
-  with the profit that gives and which cities are missing a material. Click a city to plan the trip with it.
+  with the profit that gives and which cities are missing a material. Click a city to plan the trip with it. It uses
+  the trip's order: a city where nobody is selling a material right now prices it at its recent average, marked ≈ and
+  named, and comes after the cities with live prices, even when it's cheaper. Before, such a city was marked cheapest
+  while the trip (rightly) bought elsewhere.
 - **Carry it: which mount**: how much the materials weigh and the cheapest mount that carries them in one trip, plus
   the Elder's Transport Ox (T8, 3,200 kg) with its price and the trips it needs, for comparison (the Transport Mammoth
   carries 22,520 kg but costs the most). Every hauling mount is listed with its carry weight, cheapest price, silver per
@@ -219,8 +224,13 @@ Opening it asks first, then fills those masteries in for that character in your 
 
 `trade.html` (**Trade** at the top) finds what to buy in one city and sell in another: refined or raw resources or any
 crafted category, by tier and enchantment. For each item it picks the best pair of cities and shows the profit each,
-the margin, how many sell a day in the destination, and how many you can take on one trip: as many as your mount
-carries, your **Silver to spend** buys and the destination sells in the days you set, whichever is fewest. **You
+the margin, how many sell a day in the destination and where you buy, and how many you can take on one trip: as many
+as your mount carries, your **Silver to spend** buys, the destination sells and the market you buy in sells in the days
+you set, whichever is fewest. The last one matters because the cheapest listing is often only a few: on real Europe data
+(December 2026; spears, cloth armor, plate helmets, bags, leather shoes and bows, T4–T8 .0–.2, 3 days), 14 of the top
+20 trades bought more than the buy city sells in 3 days, such as 250 helmets where 25 sell a day or 50 T8 helmets where
+1.5 do. Now none do. A city with no sales record counts as having none to buy, as the destination does for selling.
+Refined resources barely change, since those markets trade tens of thousands a day. **You
 spend** shows what that costs and how much of your silver it is; items you can't buy even one of with your silver go
 to the end. Leave the silver empty for no limit. **Avoid Caerleon** leaves Caerleon and the Black Market out of buying
 and selling.
@@ -259,7 +269,7 @@ journal profit or loss, no empty journals to buy, and the item panel says why.
 | Quality | average sale = Σ chance × price of that quality (a quality with no listing counts at the one below) |
 | Enchanting | plain item's cost + runes (.1) + souls (.2) + relics (.3), counts from the game's upgrade requirements |
 | Laborer | journal's item count × happiness × Σ chance × sale price after tax |
-| Trade per trip | units = fewest of carry weight ÷ item weight, silver ÷ buy price, sold per day × days; profit = units × (sale after tax − buy) |
+| Trade per trip | units = fewest of carry weight ÷ item weight, silver ÷ buy price, sold per day × days where you sell and where you buy; profit = units × (sale after tax − buy) |
 | Profit per craft | items × price after tax − resources used after returns − station fee |
 | Sale price check | a sell listing above 1.5 × what it sold for there on average (last 7 days, or 4 weeks if none sold in 7; at least 3 sold) counts at that average |
 | Batch | buys what N crafts need when each craft's returns go into the next; the last craft's returns are left over and counted at their price |
