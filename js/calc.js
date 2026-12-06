@@ -19,6 +19,10 @@
 //   avoid      markets never used at all: not to buy, sell or craft in, not on a route (e.g. BRECILIEN, in the mists)
 //   fallbackSell  true: when the sell city has no sell order (nor recent sales to estimate from), sell now to a
 //              buy order there (sale.now), else in the best city that has a price (sale.insteadOf = the sell city)
+//   priceCheck true: a sell listing more than CHECK_X times what the item sold for there in the last 7 days (4 weeks
+//              if none sold in 7; at least CHECK_MIN sold) counts at that average instead (sale.listed = the listing)
+//   When picking the best city to sell in (sellCity 'best', or the fallback above), a city where the item sold
+//   in the last 4 weeks beats one with no sales record; selling to a buy order (instant) always counts as selling.
 // Market object `m`: { prices: { id: { city: { s, sd, b, bd } } }, hist: { id: { city: { avg, n } } } }
 //   s = lowest sell listing, b = highest buy order, sd/bd = when seen (ms), avg/n = average sale price and sold per
 //   day, every quality, over 7 days (over 28 when none sold in 7: w / aw = 28; see market.js parseHistory).
@@ -35,8 +39,11 @@ export const FCE_MASTERY = 30, FCE_SPEC = 250;
 
 export const DEFAULTS = {
   craftCity: 'auto', customBonus: 25, buyCity: 'craft', sellCity: 'craft', sellBasis: 'listing', buyMode: 'instant',
-  premium: true, daily: 0, stationFee: 0, maxAge: 48, focus: 10000, levels: {}, fce: {}, overrides: {}, journals: true
+  premium: true, daily: 0, stationFee: 0, maxAge: 48, focus: 10000, levels: {}, fce: {}, overrides: {}, journals: true,
+  priceCheck: true
 };
+export const CHECK_X = 1.5;  // a listing above this times the recent average sale price is checked
+export const CHECK_MIN = 3;  // ... when at least this many sold in that time
 
 export const returnRate = pb => (pb > -1 ? 1 - 1 / (1 + pb) : 0);
 export const tax = s => (s.premium ? 0.04 : 0.08);
@@ -164,10 +171,20 @@ export function resourceUnit(m, id, buyCity, s, now = Date.now()) {
   return unitIn(m, id, buyCity, s, now);
 }
 
+// A sell listing far above what the item sold for there this past week is a hopeful price, not the market's:
+// count the week's average sale price instead, and keep the listing as `listed`.
+// The average is the last 7 days', or the last 4 weeks' when none sold in 7 (then aw = 28).
+function checkListing(m, id, city, x) {
+  const h = ((m.hist || {})[id] || {})[city];
+  if (!h || !(h.avg > 0) || !(h.n * (h.w || 7) >= CHECK_MIN - 1e-9) || !(x.p > CHECK_X * h.avg)) return x;
+  return { ...x, p: h.avg, listed: x.p, ...(h.aw ? { aw: h.aw } : {}) };
+}
+
 // What one item sells for in `city`, before and after tax and fees.
 function saleIn(m, id, city, s, now) {
   let basis = city === 'Black Market' && s.sellBasis === 'listing' ? 'buyorder' : s.sellBasis;
   let x = marketPrice(m, id, city, basis, s, now);
+  if (x && basis === 'listing' && s.priceCheck) x = checkListing(m, id, city, x);
   if (!x && s.estimate) { const a = marketPrice(m, id, city, 'average', s, now); if (a) x = { ...a, est: 'avg' }; }
   // No sell order up and no recent sales: a live buy order is a real price you can sell to right now
   if (!x && basis === 'listing' && s.fallbackSell) {
@@ -177,7 +194,25 @@ function saleIn(m, id, city, s, now) {
   if (!x) x = estimatePrice(m, id, city, basis, s, now);
   if (!x) return null;
   const net = x.p * (1 - tax(s) - (basis === 'buyorder' ? 0 : SETUP_FEE));
-  return { p: x.p, net, at: x.at, city, basis, ...(x.est ? { est: x.est, n: x.n } : {}), ...(x.aw ? { aw: x.aw } : {}), ...(x.now ? { now: true } : {}) };
+  return { p: x.p, net, at: x.at, city, basis, ...(x.est ? { est: x.est, n: x.n } : {}), ...(x.aw ? { aw: x.aw } : {}), ...(x.now ? { now: true } : {}),
+    ...(x.listed ? { listed: x.listed } : {}) };
+}
+
+// Sold there in the last 4 weeks, or sold instantly to a buy order.
+const sells = (m, id, x) => x.basis === 'buyorder' || !!((((m.hist || {})[id] || {})[x.city] || {}).n > 0);
+
+// The best market to sell in: one where it sells beats one with no sales record, then a real price
+// beats an estimate, then the most silver after tax.
+function bestSale(m, id, s, now) {
+  let best = null, bestSells = false;
+  for (const c of SELL_MARKETS) {
+    if ((s.skipSell || []).includes(c) || avoided(s, c)) continue;
+    const x = saleIn(m, id, c, s, now);
+    if (!x) continue;
+    const k = sells(m, id, x);
+    if (!best || (k && !bestSells) || (k === bestSells && better(x, best, (a, b) => a.net > b.net))) { best = x; bestSells = k; }
+  }
+  return best;
 }
 
 export function salePrice(m, id, sellCity, s, now = Date.now()) {
@@ -186,19 +221,11 @@ export function salePrice(m, id, sellCity, s, now = Date.now()) {
     const basis = s.sellBasis;
     return { p: +o, net: o * (1 - tax(s) - (basis === 'buyorder' ? 0 : SETUP_FEE)), city: 'your price', basis: 'manual' };
   }
-  if (sellCity === 'best') {
-    let best = null;
-    for (const c of SELL_MARKETS) {
-      if ((s.skipSell || []).includes(c) || avoided(s, c)) continue;
-      const x = saleIn(m, id, c, s, now);
-      if (better(x, best, (a, b) => a.net > b.net)) best = x;
-    }
-    return best;
-  }
+  if (sellCity === 'best') return bestSale(m, id, s, now);
   const x = saleIn(m, id, sellCity, s, now);
   if (x || !s.fallbackSell || !SELL_MARKETS.includes(sellCity)) return x;
   // Nothing to go on in the sell city: the best city that has a price instead
-  const alt = salePrice(m, id, 'best', { ...s, skipSell: [...(s.skipSell || []), sellCity] }, now);
+  const alt = bestSale(m, id, { ...s, skipSell: [...(s.skipSell || []), sellCity] }, now);
   return alt && { ...alt, insteadOf: sellCity };
 }
 

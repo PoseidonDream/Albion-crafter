@@ -1,9 +1,9 @@
 // Refining planner: one resource at a time, every tier and enchantment, with live prices.
-import * as C from './calc.js?v=15'; // ?v: a cached older copy can't be mixed in
+import * as C from './calc.js?v=16'; // ?v: a cached older copy can't be mixed in
 import * as M from './market.js?v=2'; // ?v: picks up the all-qualities sales history
 import * as P from './profile.js';
 import * as L from './levels.js';
-import * as H from './haul.js?v=15';
+import * as H from './haul.js?v=16';
 import * as I from './i18n.js';
 
 /* ---------- helpers ---------- */
@@ -28,7 +28,7 @@ function ago(t) {
 
 /* ---------- state ---------- */
 const SHARED = 'aoc.settings.v1', OWN = 'aoc.refine.v1';
-const OWN_DEFAULTS = { res: 'ore', buyMode: 'order', buyWhere: 'craft', sellBasis: 'listing', sellWhere: 'craft', daily: 0, fee: 400, view: 'n', sel: null, budget: 1000000, sellDays: 0, useFocus: false, fpScope: 'ref' };
+const OWN_DEFAULTS = { res: 'ore', buyMode: 'order', buyWhere: 'craft', sellBasis: 'listing', sellWhere: 'craft', daily: 0, fee: 400, view: 'n', sel: null, budget: 1000000, sellDays: 7, useFocus: false, fpScope: 'ref', sv: 2 };
 const FOCUS_PER_DAY = 10000, FOCUS_MAX = 30000; // Premium focus: 10,000 a day, up to 30,000
 const RESOURCES = [
   { key: 'ore', name: 'Metal bars', raw: 'ore' }, { key: 'wood', name: 'Planks', raw: 'logs' }, { key: 'fiber', name: 'Cloth', raw: 'fiber' },
@@ -60,7 +60,7 @@ function settings(extra = {}) {
     levels: shared.levels, fce: shared.fce, overrides: shared.overrides,
     craftCity: 'auto', buyCity: own.buyWhere === 'cheapest' ? 'cheapest' : C.MARKETS.includes(own.buyWhere) ? own.buyWhere : 'craft', sellCity: own.sellWhere === 'best' ? 'best' : 'craft',
     sellBasis: own.sellBasis, buyMode: own.buyMode, daily: +own.daily || 0, stationFee: +own.fee || 0, journals: false,
-    skipSell: shared.noCaerleon ? C.CAERLEON : [], avoid: shared.noBrecilien ? C.BRECILIEN : [], ...extra
+    skipSell: shared.noCaerleon ? C.CAERLEON : [], avoid: shared.noBrecilien ? C.BRECILIEN : [], priceCheck: shared.priceCheck !== false, ...extra
   };
 }
 const nameOf = id => D.names[id.replace(/@\d$/, '')] || id;
@@ -106,7 +106,10 @@ async function boot() {
   shared = { ...C.DEFAULTS, server: 'europe', ...read(SHARED) };
   for (const k of ['levels', 'fce', 'overrides']) shared[k] = { ...(shared[k] || {}) };
   if (!M.SERVERS[shared.server]) shared.server = 'europe';
-  own = { ...OWN_DEFAULTS, ...read(OWN) };
+  const saved = read(OWN) || {};
+  own = { ...OWN_DEFAULTS, ...saved };
+  // As on the Crafting page: "Sell within" starts at 7 days; saved with the box blank, it gets 7 once
+  if (!(+saved.sv >= 2)) { if (!(+own.sellDays > 0)) own.sellDays = 7; own.sv = 2; }
   // refining.html#item=ID (from today's plan on the Crafting page) opens that refined material
   let hash = location.hash;
   try { hash = decodeURIComponent(hash); } catch { /* keep it as it is */ }
@@ -458,6 +461,7 @@ function renderDetail(it, s) {
         <h3 style="font-size:13px">Profit per unit</h3>
         <div class="scroll"><table><thead><tr><th>Scenario</th><th>Return</th><th>Cost</th><th>Profit</th><th>Margin</th><th>Per 1,000</th></tr></thead><tbody>${scenRows}</tbody></table></div>
         <p class="note">Sells in ${esc(sellAt)} for ${e.sale ? fmt(e.sale.p) : '—'}${ok(e.perDay) ? ` · about ${fmt1(e.perDay)} sold a day${e.perW === 28 ? ' over the last 4 weeks' : ''}` : ''}. Refining doesn’t fill laborer journals: in the game files they fill from gathering or from crafting gear, so there is no journal profit here.</p>
+        ${e.sale && e.sale.listed ? `<p class="note">${esc(nameOf(e.item.id))} is listed at ${fmt(e.sale.listed)} in ${esc(sellAt)}, but it sold for ${fmt(e.sale.p)} on average there over the last ${e.sale.aw ? '4 weeks' : '7 days'}, so this counts ${fmt(e.sale.p)}.</p>` : ''}
       </div>
       <div class="card" style="padding:0">
         <h3 style="font-size:13px">Plan a batch: ${fmt(N)} refine${N === 1 ? '' : 's'}</h3>

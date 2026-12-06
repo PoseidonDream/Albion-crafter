@@ -1,9 +1,9 @@
 // Crafting page: rank crafts for the trip you're willing to make (left), work out one item in detail (right).
-import * as C from './calc.js?v=15'; // ?v: a cached older copy can't be mixed in
+import * as C from './calc.js?v=16'; // ?v: a cached older copy can't be mixed in
 import * as M from './market.js?v=2'; // ?v: picks up the all-qualities sales history
 import * as P from './profile.js';
 import * as L from './levels.js';
-import * as H from './haul.js?v=15';
+import * as H from './haul.js?v=16';
 import * as I from './i18n.js';
 
 /* ---------- helpers ---------- */
@@ -33,10 +33,10 @@ const STATUS_HELP = { profit: 'Makes money even without focus', focus: 'Only mak
 /* ---------- state ---------- */
 const STORE = 'aoc.settings.v1';
 const DEFAULTS = {
-  server: 'europe', cat: 'all', q: '', tiers: [4, 5, 6, 7, 8], enchants: [0], extra: 1, sellWhere: 'craft', budget: 1000000, sellDays: 0,
+  server: 'europe', cat: 'all', q: '', tiers: [4, 5, 6, 7, 8], enchants: [0], extra: 1, sellWhere: 'craft', budget: 1000000, sellDays: 7, sv: 2,
   useFocus: false, journals: true, show: 'all', sort: 'profit', sel: null,
   craftCity: 'auto', customBonus: 25, buyMode: 'instant', sellBasis: 'listing', daily: 0, stationFee: 0, focus: 10000,
-  maxAge: 48, premium: true, noCaerleon: false, noBrecilien: false, favs: [], tripMin: 30, planSilver: 5000000, planDays: 1, planCraft: false, planOpen: false, rawDeep: false, rawFocus: false, rawSilver: 0, estimate: true, fallbackSell: true, levels: {}, fce: {}, overrides: {}
+  maxAge: 48, premium: true, noCaerleon: false, noBrecilien: false, favs: [], tripMin: 30, planSilver: 5000000, planDays: 1, planCraft: false, planOpen: false, rawDeep: false, rawFocus: false, rawSilver: 0, estimate: true, fallbackSell: true, priceCheck: true, levels: {}, fce: {}, overrides: {}
 };
 const FOCUS_PER_DAY = 10000; // Premium focus a day
 const PAGE = 60;
@@ -57,6 +57,9 @@ function loadSettings() {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch { /* ignore */ }
   const s = { ...DEFAULTS, ...saved };
+  // Settings version 2: "Sell within" starts at 7 days, so the list ranks what sells in a week, not what a
+  // year of sales would earn. Settings saved before that with the box blank get it once; clearing it sticks.
+  if (!(+saved.sv >= 2)) { if (!(+s.sellDays > 0)) s.sellDays = 7; s.sv = 2; }
   for (const k of ['levels', 'fce', 'overrides']) s[k] = { ...(s[k] || {}) };
   if (!M.SERVERS[s.server]) s.server = 'europe';
   if (!['profit', 'spf', 'margin', 'perDay', 'roiDay', 'sph'].includes(s.sort)) s.sort = 'profit';
@@ -81,7 +84,7 @@ function calcS(extra = {}) {
     ...C.DEFAULTS, premium: S.premium, focus: S.focus, levels: S.levels, fce: S.fce, overrides: S.overrides, journals: S.journals,
     daily: +S.daily || 0, stationFee: +S.stationFee || 0, maxAge: +S.maxAge, buyMode: S.buyMode, sellBasis: S.sellBasis,
     craftCity: S.craftCity, customBonus: S.customBonus, buyCity: 'craft', sellCity: S.sellWhere === 'best' ? 'best' : 'craft',
-    skipSell: S.noCaerleon ? C.CAERLEON : [], avoid: S.noBrecilien ? C.BRECILIEN : [], estimate: S.estimate !== false, fallbackSell: S.fallbackSell !== false, ...extra
+    skipSell: S.noCaerleon ? C.CAERLEON : [], avoid: S.noBrecilien ? C.BRECILIEN : [], estimate: S.estimate !== false, fallbackSell: S.fallbackSell !== false, priceCheck: S.priceCheck !== false, ...extra
   };
 }
 
@@ -97,7 +100,7 @@ function refineS() {
     ...C.DEFAULTS, premium: S.premium, focus: S.focus, levels: S.levels, fce: S.fce, overrides: S.overrides, maxAge: +S.maxAge,
     craftCity: 'auto', buyCity: r.buyWhere === 'cheapest' ? 'cheapest' : C.MARKETS.includes(r.buyWhere) ? r.buyWhere : 'craft',
     sellCity: r.sellWhere === 'best' ? 'best' : 'craft', sellBasis: r.sellBasis, buyMode: r.buyMode, daily: +r.daily || 0,
-    stationFee: +r.fee || 0, journals: false, skipSell: S.noCaerleon ? C.CAERLEON : [], avoid: S.noBrecilien ? C.BRECILIEN : [], estimate: S.estimate !== false
+    stationFee: +r.fee || 0, journals: false, skipSell: S.noCaerleon ? C.CAERLEON : [], avoid: S.noBrecilien ? C.BRECILIEN : [], estimate: S.estimate !== false, priceCheck: S.priceCheck !== false
   };
 }
 const planOpen = () => !!($('planBox') && $('planBox').open);
@@ -254,6 +257,7 @@ function wire() {
   if ($('noBrecilien')) $('noBrecilien').addEventListener('change', e => { S.noBrecilien = e.target.checked; save(); recompute(); }); // missing in an older cached page
   if ($('estimate')) $('estimate').addEventListener('change', e => { S.estimate = e.target.checked; save(); recompute(); });
   if ($('fallbackSell')) $('fallbackSell').addEventListener('change', e => { S.fallbackSell = e.target.checked; save(); recompute(); });
+  if ($('priceCheck')) $('priceCheck').addEventListener('change', e => { S.priceCheck = e.target.checked; save(); recompute(); });
 
   document.addEventListener('click', e => {
     const star = e.target.closest('[data-fav]');
@@ -319,6 +323,7 @@ function writeControls() {
   if ($('noBrecilien')) $('noBrecilien').checked = !!S.noBrecilien;
   if ($('estimate')) $('estimate').checked = S.estimate !== false;
   if ($('fallbackSell')) $('fallbackSell').checked = S.fallbackSell !== false;
+  if ($('priceCheck')) $('priceCheck').checked = S.priceCheck !== false;
   writeSegs();
 }
 function viewChanged() { shown = PAGE; save(); writeSegs(); recompute(); fetchSoon(); }
@@ -493,7 +498,7 @@ function renderList() {
     const it = e.item, st = STATUS[e.status], days = daysToSell(e), fav = isFav(it.id), est = e.priced && e.est.length;
     return `<button type="button" class="rank" data-sel="${esc(it.id)}" aria-current="${it.id === S.sel}">
       ${icon(it.id)}
-      <span class="main"><span class="name"><span class="star${fav ? ' on' : ''}" data-fav="${esc(it.id)}" title="${fav ? 'Remove from favorites' : 'Add to favorites'}" aria-hidden="true">${fav ? '★' : '☆'}</span>${esc(it.name)} ${tierTag(it)} <span class="tag ${st[0]}" title="${STATUS_HELP[e.status]}">${st[1]}</span>${est ? ` <span class="tag est" title="${esc(estText(e))}">≈ estimate</span>` : ''}</span>
+      <span class="main"><span class="name"><span class="star${fav ? ' on' : ''}" data-fav="${esc(it.id)}" title="${fav ? 'Remove from favorites' : 'Add to favorites'}" aria-hidden="true">${fav ? '★' : '☆'}</span>${esc(it.name)} ${tierTag(it)} <span class="tag ${st[0]}" title="${STATUS_HELP[e.status]}">${st[1]}</span>${est ? ` <span class="tag est" title="${esc(estText(e))}">≈ estimate</span>` : ''}${e.priced && e.sale && e.sale.listed ? ` <span class="tag est" title="${esc(listedText(e))}">listed high</span>` : ''}</span>
         <span class="sub">${!e.priced ? esc(missingText(e)) : (cant(e) ? `<span class="neg">${esc(e.over ? overText(e) : stuckText(e))}</span> · ` : `${fmt(e.b.N)} craft${e.b.N === 1 ? '' : 's'}${e.limit === 'sales' ? `, all that sells in ${dd(S.sellDays)}` : ''} · `) + esc(routeText(e)) + `${ok(e.perDay) ? ' · ' + fmt1(e.perDay) + '/day' : ''}${S.sort === 'roiDay' && ok(e.roiDay) ? ` · ${pct(e.roiDay)} a day on your silver` : ''}${S.sort === 'sph' ? ` · ${fmtS(e.sph)}/hour` : ''}${days > slowAt() && !e.stuck ? ` · <span class="neg" title="Your ${fmt(e.b.items)} take about ${fmt1(days)} days to sell at the current pace">slow: ~${fmt1(days)} days</span>` : ''}`}</span></span>
       <span class="right">${e.priced ? `<span class="p ${cant(e) ? 'muted' : cls(e.b.profit)}">${est ? '≈' : ''}${fmtS(e.b.profit)}</span><span class="pp">${fmtS(perCraft(e))} / craft</span>` : '<span class="p muted">—</span>'}</span>
     </button>`;
@@ -512,6 +517,8 @@ function missingText(e) {
   if (!e.sale) parts.push(`no sell price in ${city(e.sellCity)}`);
   return parts.join('; ') || 'no price';
 }
+// The sell price was checked against recent sales (More settings: "Check listings against recent sales")
+const listedText = e => `${e.item.name} is listed at ${fmt(e.sale.listed)} in ${e.sale.city}, but it sold for ${fmt(e.sale.p)} on average there over the last ${e.sale.aw ? '4 weeks' : '7 days'}, so this counts ${fmt(e.sale.p)}.`;
 function estText(e) {
   const sale = e.sale && e.sale.est;
   const parts = [];
@@ -846,7 +853,7 @@ function renderBench() {
   if (jOn && jCount > 0) add(home, `Buy ${jCount} empty ${journalName(j.id)}${jCount > 1 ? 's' : ''}`, jCount * j.empty.u, 'buy');
   add(craftKey, `Craft ${fmt(N)} × ${it.name}${b.Nf ? ` (${fmt(b.Nf)} with focus)` : ''}`, null, 'craft');
   const sellHow = !e.sale ? 'Sell' : e.sale.basis === 'buyorder' ? 'Sell now' : e.sale.basis === 'listing' ? 'Sell order' : 'Sell';
-  add(sellCity, `${sellHow}: ${fmt(b.items)}${e.sale ? ' at ' + (e.sale.est ? '≈' : '') + fmt(e.sale.p) : ''}${e.sale && e.sale.basis === 'listing' && e.sale.p > 1 ? ` (cheapest listing; list at ${fmt(e.sale.p - 1)})` : ''}`, e.sale ? b.revenue : null, 'sell');
+  add(sellCity, `${sellHow}: ${fmt(b.items)}${e.sale ? ' at ' + (e.sale.est ? '≈' : '') + fmt(e.sale.p) : ''}${e.sale && e.sale.listed ? ` (the ${e.sale.aw ? '4-week' : '7-day'} average sale; cheapest listing ${fmt(e.sale.listed)})` : e.sale && e.sale.basis === 'listing' && e.sale.p > 1 ? ` (cheapest listing; list at ${fmt(e.sale.p - 1)})` : ''}`, e.sale ? b.revenue : null, 'sell');
   if (jOn && jCount > 0) add(sellCity === 'Black Market' ? home : sellCity, `Sell ${jCount} full journal${jCount > 1 ? 's' : ''}`, jCount * j.full.net, 'sell');
   const order = (c) => (c === 'Your own stock' ? 0 : c === 'No price yet' ? 1 : c === craftKey ? 3 : groups.get(c).every(l => l.kind === 'sell') ? 4 : 2);
   const stops = [...groups.keys()].sort((a, c) => order(a) - order(c)).map((c, i) => {
@@ -929,9 +936,10 @@ function renderBench() {
     : `Some prices are missing (${esc(missingText(e))}${S.estimate === false ? '' : ', and no recent sales there to estimate from'}), so the profit can’t be worked out yet. ${S.sellWhere === 'craft' && !e.sale ? 'Try selling in the Best city, or type' : 'Type'} your own price in the table below.`;
   const estNote = e.priced && e.est.length ? `<p class="callout">≈ ${esc(estText(e))} Type your own price in the table below to replace it.</p>` : '';
   // Where the sell price came from when the sell city had none (More settings: "When the sell city has no price")
-  const fallNote = !e.sale ? '' : e.sale.insteadOf
-    ? `<p class="callout">${esc(it.name)} has no price in ${esc(e.sale.insteadOf)}, so this sells in ${esc(e.sale.city)} instead, the best city that has one.</p>`
-    : e.sale.now ? `<p class="callout">No sell order is up for ${esc(it.name)} in ${esc(e.sale.city)}, so this sells now to the highest buy order.</p>` : '';
+  const fallNote = (!e.sale ? '' : e.sale.insteadOf
+    ? `<p class="callout">${esc(it.name)} has no price in ${esc(e.sale.insteadOf)}, so this sells in ${esc(e.sale.city)} instead, ${e.sale.basis === 'buyorder' || e.perDay > 0 ? 'the best city where it sells' : 'the best city that has one'}.</p>`
+    : e.sale.now ? `<p class="callout">No sell order is up for ${esc(it.name)} in ${esc(e.sale.city)}, so this sells now to the highest buy order.</p>` : '')
+    + (e.sale && e.sale.listed ? `<p class="callout">${esc(listedText(e))}</p>` : '');
 
   // Levels
   const lv = S.levels[it.l] || {}, line = D.lines[it.l] || { name: it.l }, calKey = it.l + '|' + it.s;

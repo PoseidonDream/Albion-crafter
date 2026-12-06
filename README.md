@@ -39,6 +39,11 @@ silver go to the end, priced for one craft. Leave the box empty to compare one c
 **Sell within (days)** caps each item at what its sell city sells in that many days at the last 7 days' pace, so the
 list ranks what you can actually sell in time instead of cheap items that would take weeks. Items with no sales there,
 or fewer than one craft's worth, go to the end. With the silver box empty, each item gets all that sells in those days.
+It starts at **7 days** (on the Refining page too). Clear the box for no limit; settings saved before the 7-day
+default with the box empty were set to 7 once, and clearing it again sticks. Without a limit, 1M silver of an item
+that sells less than one a day ranks by profits that would take a year to sell: on real Europe data (December 2026,
+spears, cloth armor, plate helmets, bags, leather shoes and bows, T4–T8 .0–.2, 1M silver each), 13 of the top 20 took
+over 30 days to sell and 5 had no sales at all where they were sold. With 7 days, none of the top 20 does.
 Batches that would take more than 3 days (or the days you set) to sell at the current pace are marked *slow*. Click ☆ to add an item to
 **★ Favorites** (in the category list) for a quick daily check, and **Download CSV** saves the list as a spreadsheet.
 
@@ -110,6 +115,18 @@ With **When the sell city has no price, sell elsewhere** (More settings, on by d
 no recent sales in your sell city sells now to a buy order there if one is up, or else in the best city that has a
 price. The row then reads *sell Lymhurst (no price in Fort Sterling)* and the item panel says why. On real Europe data
 (December 2026) this took T5–T6 spears sold in Fort Sterling from 23 of 48 items priced to 45.
+
+**Where it sells.** When the site picks the city to sell in (*Sell in: Best city*, or the fallback above), a city where
+the item sold in the last 4 weeks beats one with no sales record, then a real price beats an estimate, then the most
+silver wins. Selling to a buy order (the Black Market, or *Sell now*) is instant, so it always counts as selling. Without
+this, a high sell order in a city where nobody had bought one in a month won over a lower price where it sells every day.
+
+**Check listings against recent sales** (More settings, on by default, every page) catches hopeful listings: when the
+cheapest sell order is more than 1.5 times what the item sold for in that city over the last 7 days (4 weeks if none
+sold in 7; at least 3 sold), the profit uses that average instead. The row is tagged **listed high**, and the item panel, the Refining page
+and the Trade table show the listing next to it. On the December 2026 data, the median listing was 1.04 times the
+week's average sale price and 1 in 12 was above 1.5 times; three of the top 20 crafts rested on a listing more than
+twice what the item sold for (77,000 listed against 29,000 sold, for example).
 
 Items with no price at all stay in the list, at the end, with what's missing (for example "no sell price in
 Bridgewatch"); click one to type your own price. **Copy missing list** (next to Download CSV) copies them city by city,
@@ -227,6 +244,7 @@ share of a journal × (full journal price after tax − empty journal price) to 
 | Laborer | journal's item count × happiness × Σ chance × sale price after tax |
 | Trade per trip | units = fewest of carry weight ÷ item weight, silver ÷ buy price, sold per day × days; profit = units × (sale after tax − buy) |
 | Profit per craft | items × price after tax − resources used after returns − station fee |
+| Sale price check | a sell listing above 1.5 × what it sold for there on average (last 7 days, or 4 weeks if none sold in 7; at least 3 sold) counts at that average |
 | Batch | buys what N crafts need when each craft's returns go into the next; the last craft's returns are left over and counted at their price |
 | Return per day | profit ÷ silver spent ÷ days to sell (at least 1) |
 

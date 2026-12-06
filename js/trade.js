@@ -1,6 +1,6 @@
 // Trade page: buy in one city, carry it, sell in another. Ranks items by profit per trip with the
 // mount, silver and sales you have.
-import * as C from './calc.js?v=15';
+import * as C from './calc.js?v=16';
 import * as M from './market.js?v=2'; // ?v: picks up the all-qualities sales history
 import * as P from './profile.js';
 import * as I from './i18n.js';
@@ -158,7 +158,7 @@ const over = t => t.limit === 'budget' && t.units === 0; // one costs more than 
 function render() {
   if (!D) return;
   writeControls();
-  const s = { ...C.DEFAULTS, premium: shared.premium, maxAge: shared.maxAge ?? C.DEFAULTS.maxAge, buyMode: own.buyMode, sellBasis: own.sellBasis };
+  const s = { ...C.DEFAULTS, premium: shared.premium, maxAge: shared.maxAge ?? C.DEFAULTS.maxAge, buyMode: own.buyMode, sellBasis: own.sellBasis, priceCheck: shared.priceCheck !== false };
   const opts = { skip: [...(shared.noCaerleon ? C.CAERLEON : []), ...(shared.noBrecilien ? C.BRECILIEN : [])], kg: own.kg, budget: own.budget, days: own.days };
   const view = viewItems();
   const key = { trip: t => t.trip, profit: t => t.profit, margin: t => t.margin }[own.sort] || (t => t.trip);
@@ -173,7 +173,7 @@ function render() {
       return `<tr>
         <td><b>${crafted ? `<a href="index.html#item=${encodeURIComponent(t.id)}">${name}</a>` : name}</b> <span class="tier">${tierOf(t.id)}.${enchOf(t.id)}</span></td>
         <td>${fmt(t.buy.how === 'order' ? t.buy.u / 1.025 : t.buy.u)}<small class="muted">${esc(t.buy.city)} · ${how(t.buy)}</small></td>
-        <td>${fmt(t.sell.p)}<small class="muted">${esc(t.sell.city)} · ${sold(t.sell)}</small></td>
+        <td>${fmt(t.sell.p)}<small class="muted">${esc(t.sell.city)} · ${sold(t.sell)}${t.sell.listed ? ` · <span title="Listed at ${fmt(t.sell.listed)}, more than 1.5 times what it sold for there over the last ${t.sell.aw ? '4 weeks' : '7 days'}, so this counts that average">listed ${fmt(t.sell.listed)}</span>` : ''}</small></td>
         <td class="pos">${fmtS(t.profit)}<small class="muted">${pct(t.margin)}</small></td>
         <td>${t.noHist ? '<span class="muted">no data</span>' : fmt1(t.perDay)}</td>
         <td>${fmt(t.units)}<small class="muted">${no ? `<span class="neg">one costs ${fmt(t.buy.u)}, more than your ${fmt(budget)} silver</span>` : `${fmt(t.kg)} kg · ${limitText(t)}`}</small></td>

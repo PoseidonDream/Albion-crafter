@@ -1,6 +1,6 @@
 // Laborers page: for each journal tier, what a laborer brings back for a full journal against
 // selling the full journal, with live prices.
-import * as C from './calc.js?v=15';
+import * as C from './calc.js?v=16';
 import * as M from './market.js?v=2'; // ?v: picks up the all-qualities sales history
 import * as P from './profile.js';
 import * as I from './i18n.js';
@@ -119,7 +119,7 @@ function render() {
   document.querySelectorAll('.seg[data-key]').forEach(seg => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(own[seg.dataset.key]) === b.dataset.v)));
   $('types').innerHTML = [...types.keys()].map(k => `<button type="button" class="tab" role="tab" data-type="${esc(k)}" aria-selected="${k === own.type}"><b>${esc(typeName(k))}</b><small>T${D.journals[types.get(k)[0]].t}–T${D.journals[types.get(k)[types.get(k).length - 1]].t}</small></button>`).join('');
 
-  const s = { ...C.DEFAULTS, premium: shared.premium, maxAge: shared.maxAge ?? C.DEFAULTS.maxAge, sellBasis: own.sellBasis, buyMode: 'instant', skipSell: shared.noCaerleon ? C.CAERLEON : [], skipBuy: shared.noCaerleon ? C.CAERLEON : [], avoid: shared.noBrecilien ? C.BRECILIEN : [] };
+  const s = { ...C.DEFAULTS, premium: shared.premium, maxAge: shared.maxAge ?? C.DEFAULTS.maxAge, sellBasis: own.sellBasis, buyMode: 'instant', skipSell: shared.noCaerleon ? C.CAERLEON : [], skipBuy: shared.noCaerleon ? C.CAERLEON : [], avoid: shared.noBrecilien ? C.BRECILIEN : [], priceCheck: shared.priceCheck !== false };
   const city = own.city, buyCity = city === 'best' ? 'cheapest' : city, happy = own.happy / 100;
   $('l-h').textContent = `${typeName(own.type)}: full journals`;
   const budget = $('budget') ? +own.budget || 0 : 0;
