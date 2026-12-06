@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark light">
 <script>try{if(localStorage.getItem('aoc.theme')==='light')document.documentElement.dataset.theme='light'}catch(e){}</script>
 <script>/* Site version: when a newer one is published, load it instead of a copy the browser kept (bump with version.json) */
-(function(){var mine='19',hash=location.hash;try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
+(function(){var mine='20',hash=location.hash;try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
 if(!j||String(j.v)===mine||new URLSearchParams(location.search).get('v')===String(j.v))return;
 location.replace(location.pathname+'?v='+encodeURIComponent(j.v)+hash)}).catch(function(){})}catch(e){}})();</script>
 <title>Refining · Albion Crafter</title>
@@ -57,6 +57,7 @@ location.replace(location.pathname+'?v='+encodeURIComponent(j.v)+hash)}).catch(f
       <button type="button" data-v="0">None</button><button type="button" data-v="10">+10%</button><button type="button" data-v="20">+20%</button></div></div>
     <label class="ctl"><span>Station fee</span><input type="number" id="fee" min="0" step="50" inputmode="numeric" title="Silver per 100 nutrition, shown on the station"></label>
     <label class="ctl" title="As many refines as this much silver buys, materials and station fees included"><span>Silver to spend</span><input type="number" id="budget" min="0" step="100000" inputmode="numeric" placeholder="1,000 refines" style="width:130px"></label>
+    <label class="ctl" title="Refine no more than the sell city sells in this many days, at the last 7 days' pace. Leave it empty for no limit."><span>Sell within (days)</span><input type="number" id="sellDays" min="0" step="1" inputmode="numeric" placeholder="no limit" style="width:90px"></label>
     <label class="ctl"><span>Focus</span><input type="number" id="focus" min="0" step="1000" inputmode="numeric"></label>
     <label class="ctl"><input type="checkbox" id="premium"><span>Premium</span></label>
     <label class="ctl" title="Never pick Caerleon as the best place to sell"><input type="checkbox" id="noCaerleon"><span>Don't sell in Caerleon</span></label>
@@ -85,7 +86,7 @@ location.replace(location.pathname+'?v='+encodeURIComponent(j.v)+hash)}).catch(f
   <p class="note" id="foot"></p>
 </div>
 
-<script type="module" src="js/refining.js?v=15"></script>
+<script type="module" src="js/refining.js?v=16"></script>
 <script type="module" src="js/calcpad.js"></script>
 <script type="module" src="js/theme.js"></script>
 </body>

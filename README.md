@@ -26,7 +26,10 @@ as many crafts as that silver buys (materials, station fees and empty journals i
 your silver earns on each. Each row shows how many crafts that is, its route (for example *Thetford → Martlock →
 Lymhurst*), whether it pays with or only with focus, and how many sell a day. Items where one craft costs more than your
 silver go to the end, priced for one craft. Leave the box empty to compare one craft of each. Each item is crafted in its bonus city unless you pick another under *More settings*.
-Batches that would take more than 3 days to sell at the current pace are marked *slow*. Click ☆ to add an item to
+**Sell within (days)** caps each item at what its sell city sells in that many days at the last 7 days' pace, so the
+list ranks what you can actually sell in time instead of cheap items that would take weeks. Items with no sales there,
+or fewer than one craft's worth, go to the end. With the silver box empty, each item gets all that sells in those days.
+Batches that would take more than 3 days (or the days you set) to sell at the current pace are marked *slow*. Click ☆ to add an item to
 **★ Favorites** (in the category list) for a quick daily check, and **Download CSV** saves the list as a spreadsheet.
 
 **From raw resources** (in the item panel): buy the raw resources, refine them in their bonus city, then craft. It
@@ -154,7 +157,8 @@ Opening it asks first, then fills those masteries in for that character in your 
 - For the selected tier: every city's price for the raw resource, the previous tier's refined resource and the product,
   profit with and without focus and on bonus days, and a batch plan that says which buy orders to place in which city.
   The batch is as many refines as your **Silver to spend** (at the top) buys, materials and station fees included;
-  leave it empty for 1,000. **As many as my focus allows** sets the silver to what your focus covers.
+  leave it empty for 1,000. **Sell within (days)** caps the batch, and the *For your silver* grid, at what the sell
+  city sells in that many days. **As many as my focus allows** sets the silver to what your focus covers.
 - **Buy everything in one city** and **Carry it: which mount**, as on the crafting page; clicking a city sets
   *Buy in* to that city only.
 - How many of each material and product sold per day in every city.

@@ -1,9 +1,9 @@
 // Refining planner: one resource at a time, every tier and enchantment, with live prices.
-import * as C from './calc.js?v=13'; // ?v: a cached older copy can't be mixed in
+import * as C from './calc.js?v=14'; // ?v: a cached older copy can't be mixed in
 import * as M from './market.js';
 import * as P from './profile.js';
 import * as L from './levels.js';
-import * as H from './haul.js?v=13';
+import * as H from './haul.js?v=14';
 import * as I from './i18n.js';
 
 /* ---------- helpers ---------- */
@@ -28,7 +28,7 @@ function ago(t) {
 
 /* ---------- state ---------- */
 const SHARED = 'aoc.settings.v1', OWN = 'aoc.refine.v1';
-const OWN_DEFAULTS = { res: 'ore', buyMode: 'order', buyWhere: 'craft', sellBasis: 'listing', sellWhere: 'craft', daily: 0, fee: 400, view: 'n', sel: null, budget: 1000000, useFocus: false, fpScope: 'ref' };
+const OWN_DEFAULTS = { res: 'ore', buyMode: 'order', buyWhere: 'craft', sellBasis: 'listing', sellWhere: 'craft', daily: 0, fee: 400, view: 'n', sel: null, budget: 1000000, sellDays: 0, useFocus: false, fpScope: 'ref' };
 const FOCUS_PER_DAY = 10000, FOCUS_MAX = 30000; // Premium focus: 10,000 a day, up to 30,000
 const RESOURCES = [
   { key: 'ore', name: 'Metal bars', raw: 'ore' }, { key: 'wood', name: 'Planks', raw: 'logs' }, { key: 'fiber', name: 'Cloth', raw: 'fiber' },
@@ -66,17 +66,27 @@ function settings(extra = {}) {
 const nameOf = id => D.names[id.replace(/@\d$/, '')] || id;
 const resOf = it => it.c.replace('refine_', '');
 const tag = it => `<span class="tag skip mono">${it.t}.${it.e}</span>`;
-const UNITS = 1000; // refines shown when no silver is set or a price is missing
-// As many refines as your silver pays for, materials and station fees included. Returns { N },
-// with `over` (what one refine costs) when a single one costs more than the silver.
+const UNITS = 1000; // refines shown when neither silver nor days are set, or a price is missing
+const dd = n => `${fmt(n)} day${+n === 1 ? '' : 's'}`;
+// How many refines: as many as your silver pays for (materials and station fees), and no more than
+// the sell city sells in the days you set. Returns { N, limit } with the cap that decided ('silver'
+// or 'sales'); { N: 1, over } when one refine costs more than the silver; { N: 1, stuck } ('slow' or
+// 'nodata') when not even one refine's output sells in time.
 function unitsFor(e, s) {
-  const silver = +own.budget || 0;
-  if (!(silver > 0) || e.missing.length) return { N: UNITS };
-  const cost = N => C.batch(e, s, N, own.useFocus).cost;
-  const one = cost(1);
-  if (!(one > 0)) return { N: UNITS };
-  if (one > silver) return { N: 1, over: one };
-  return { N: C.mostCrafts(silver, cost, 1e8).N };
+  const silver = +own.budget || 0, days = +own.sellDays || 0;
+  let N = Infinity, limit = null;
+  if (silver > 0 && !e.missing.length) {
+    const cost = n => C.batch(e, s, n, own.useFocus).cost;
+    const one = cost(1);
+    if (one > silver) return { N: 1, over: one };
+    if (one > 0) { N = C.mostCrafts(silver, cost, 1e8).N; limit = 'silver'; }
+  }
+  if (days > 0 && e.sale) {
+    const cap = C.salesCap(e, s, days, own.useFocus);
+    if (!cap) return { N: 1, stuck: e.perDay > 0 ? 'slow' : 'nodata' };
+    if (cap < N) { N = cap; limit = 'sales'; }
+  }
+  return Number.isFinite(N) ? { N, limit } : { N: UNITS, limit: null };
 }
 
 /* ---------- boot ---------- */
@@ -186,6 +196,7 @@ function wire() {
       own.useFocus = true; saveOwn(); render();
     }
   });
+  if ($('sellDays')) $('sellDays').addEventListener('input', debounce(e => { own.sellDays = Math.max(0, Math.floor(+e.target.value || 0)); saveOwn(); render(); }, 300));
   if ($('budget')) $('budget').addEventListener('input', debounce(e => { own.budget = Math.max(0, +e.target.value || 0); saveOwn(); render(); }, 300)); // missing in an older cached copy of the page
   $('fee').addEventListener('input', debounce(e => { own.fee = Math.max(0, +e.target.value || 0); saveOwn(); render(); }, 250));
   $('focus').addEventListener('input', debounce(e => { shared.focus = Math.max(0, +e.target.value || 0); saveShared(); render(); }, 250));
@@ -279,6 +290,7 @@ function renderControls() {
   });
   if (document.activeElement !== $('fee')) $('fee').value = own.fee;
   if ($('budget') && document.activeElement !== $('budget')) $('budget').value = +own.budget > 0 ? own.budget : '';
+  if ($('sellDays') && document.activeElement !== $('sellDays')) $('sellDays').value = +own.sellDays > 0 ? own.sellDays : '';
   if (document.activeElement !== $('focus')) $('focus').value = shared.focus;
   $('premium').checked = !!shared.premium;
   $('noCaerleon').checked = !!shared.noCaerleon;
@@ -299,8 +311,9 @@ function renderMatrix(resItems, s) {
       if (!it) { html += '<span class="cell none" aria-hidden="true">·</span>'; continue; }
       const v = verdict(it, s), ev = v.e;
       if (own.view === 'b') { // profit for your silver
-        const u = unitsFor(ev, s), bb = C.batch(ev, s, u.N, own.useFocus), pv = ev.priced && !u.over ? bb.profit : null;
-        const main = !ev.priced ? '—' : u.over ? 'over' : fmtS(bb.profit), sub = !ev.priced ? '' : u.over ? `one costs ${fmt(u.over)}` : `× ${fmt(u.N)}`;
+        const u = unitsFor(ev, s), bb = C.batch(ev, s, u.N, own.useFocus), pv = ev.priced && !u.over && !u.stuck ? bb.profit : null;
+        const main = !ev.priced ? '—' : u.over ? 'over' : u.stuck ? 'slow' : fmtS(bb.profit);
+        const sub = !ev.priced ? '' : u.over ? `one costs ${fmt(u.over)}` : u.stuck === 'nodata' ? 'no sales data' : u.stuck ? `~${fmt1(ev.perDay * own.sellDays)} in ${dd(own.sellDays)}` : `× ${fmt(u.N)}`;
         html += `<button type="button" class="cell ${ok(pv) ? (pv > 0 ? 'up' : 'down') : ''}" data-pick="${esc(it.id)}" aria-pressed="${it.id === own.sel}" aria-label="${esc(nameOf(it.id))} ${t}.${e}: ${v.t}, ${main}">
           <span class="tag ${v.k}">${v.t}</span><span class="v ${cls(pv)}">${main}</span><span class="m">${sub}</span></button>`;
         continue;
@@ -316,9 +329,11 @@ function renderMatrix(resItems, s) {
   }
   $('matrix').innerHTML = html;
   const unit = own.res === 'rock' ? 'block' : own.res === 'ore' ? 'bar' : own.res === 'wood' ? 'plank' : 'unit';
-  const silver = +own.budget || 0;
-  const per = own.view === 'b' ? (silver > 0 ? `Profit for ${fmt(silver)} silver: as many ${unit}s as it buys (× how many)${own.useFocus ? ', focus first' : ''}` : `Profit for ${fmt(UNITS)} ${unit}s${own.useFocus ? ', focus first' : ''}`) : `Per ${unit}`;
+  const silver = +own.budget || 0, days = +own.sellDays || 0;
+  const per = own.view !== 'b' ? `Per ${unit}` : silver > 0 ? `Profit for ${fmt(silver)} silver: as many ${unit}s as it buys (× how many)${own.useFocus ? ', focus first' : ''}`
+    : days > 0 ? `Profit for all the ${unit}s that sell in ${dd(days)} (× how many)${own.useFocus ? ', focus first' : ''}` : `Profit for ${fmt(UNITS)} ${unit}s${own.useFocus ? ', focus first' : ''}`;
   $('legend').innerHTML = `<span>${per}, ${own.buyMode === 'order' ? 'buying with buy orders' : 'buying instantly'}, ${own.sellBasis === 'listing' ? 'selling with a sell order' : 'selling instantly'}, station fee ${fmt(+own.fee)}.</span>
+    ${own.view === 'b' && days > 0 && silver > 0 ? `<span>No more than sells in ${dd(days)} at the last 7 days' pace.</span>` : ''}
     <span><span class="tag go">No focus</span> profitable as is</span><span><span class="tag bonus">+20% day</span> only on a daily bonus day</span>
     <span><span class="tag focus">Focus</span> only with focus</span><span><span class="tag skip">Skip</span> loses silver</span>`;
 }
@@ -447,6 +462,9 @@ function renderDetail(it, s) {
       <div class="card" style="padding:0">
         <h3 style="font-size:13px">Plan a batch: ${fmt(N)} refine${N === 1 ? '' : 's'}</h3>
         <p class="note">${u.over ? `One refine costs ${fmt(u.over)}, more than the ${fmt(silver)} silver you set, so this shows one.`
+          : u.stuck === 'nodata' ? `No sales data in ${esc(sellAt)}, so none counts as selling within ${dd(own.sellDays)}. This shows one.`
+          : u.stuck ? `Only about ${fmt1(e.perDay * own.sellDays)} sell in ${dd(own.sellDays)} in ${esc(sellAt)}, less than one refine makes. This shows one.`
+          : u.limit === 'sales' ? `All that sells in ${dd(own.sellDays)} in ${esc(sellAt)} (${fmt1(e.perDay)} a day)${silver > 0 ? `; your ${fmt(silver)} silver would buy more` : ''}.`
           : !(silver > 0) ? `Type the silver to spend at the top and this shows as many refines as it buys.`
           : e.missing.length ? `Prices are missing, so this shows ${fmt(N)} refines.`
           : `As many as your ${fmt(silver)} silver buys (set at the top).`}</p>
@@ -454,11 +472,11 @@ function renderDetail(it, s) {
           <button type="button" class="btn" data-maxfocus title="Sets the silver to what that many refines cost">As many as my focus allows</button></div>` : ''}
         <div class="stops">${stops}</div>
         <div class="kv"><span>Total cost (resources ${fmt(b.mat)} + station ${fmt(b.extra)})</span><span class="mono">${fmt(b.cost)}</span></div>
-        ${silver > 0 && !u.over && !e.missing.length ? `<div class="kv"><span>Left of your ${fmt(silver)} silver</span><span class="mono">${fmt(silver - b.cost)}</span></div>` : ''}
+        ${silver > 0 && !u.over && !u.stuck && !e.missing.length ? `<div class="kv"><span>Left of your ${fmt(silver)} silver</span><span class="mono">${fmt(silver - b.cost)}</span></div>` : ''}
         <div class="kv"><span>Sell ${fmt(b.items)} in ${esc(sellAt)}, after tax</span><span class="mono">${e.sale ? fmt(b.revenue) : '—'}</span></div>
         <div class="kv big"><span>Profit</span><span class="mono ${cls(e.priced ? b.profit : null)}">${e.priced ? fmtS(b.profit) : '—'}</span></div>
         <div class="kv"><span>Focus used</span><span class="mono">${b.focusUsed ? fmt(b.focusUsed) + ' of ' + fmt(shared.focus) : 'none'}</span></div>
-        ${days ? `<div class="kv"><span>Days to sell at the current pace</span><span class="mono${days > 3 ? ' neg' : ''}">${fmt1(days)}</span></div>` : ''}
+        ${days ? `<div class="kv"><span>Days to sell at the current pace</span><span class="mono${days > (+own.sellDays || 3) ? ' neg' : ''}">${fmt1(days)}</span></div>` : ''}
       </div>
     </div>
 

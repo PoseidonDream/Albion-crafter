@@ -422,6 +422,11 @@ test('from raw resources to the item', () => {
   const most = C.mostCrafts(cost(25) + 1, cost);
   assert.ok(most.N >= 25 && cost(most.N + 1) > cost(25) + 1);
   assert.equal(C.mostCrafts(1, cost).N, 0);
+  // no more than sells in the days you set
+  assert.equal(C.salesCap(e, s, 0, false), null);                         // no limit
+  assert.equal(C.salesCap({ ...e, perDay: 4 }, s, 3, false), 12);         // 4 a day x 3 days, one sword a craft
+  assert.equal(C.salesCap({ ...e, perDay: 0.2 }, s, 3, false), 0);        // not even one sells in time
+  assert.equal(C.salesCap({ ...e, perDay: null }, s, 3, false), 0);       // no sales data
 });
 
 test('estimates fill missing prices', () => {

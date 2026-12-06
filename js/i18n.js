@@ -84,13 +84,15 @@ const TR = {
   'Type the silver to spend at the top and this shows as many refines as it buys.': 'Yukarıya harcanacak gümüşü yaz; burada o gümüşün yettiği kadar arıtma gösterilir.',
   'Sets the silver to what that many refines cost': 'Gümüşü o kadar arıtmanın maliyetine ayarlar', 'As many as my focus allows': 'Odağımın yettiği kadar', 'All five resources': 'Beş kaynağın hepsi', 'Your settings': 'Senin ayarların', 'Your settings, with focus': 'Senin ayarların, odakla',
   'Daily bonus +10%': 'Günlük bonus +%10', 'Daily bonus +20%': 'Günlük bonus +%20', 'Daily bonus +20%, with focus': 'Günlük bonus +%20, odakla', 'Total cost': 'Toplam maliyet',
-  'profitable as is': 'olduğu gibi kârlı', 'only on a daily bonus day': 'sadece günlük bonus gününde', 'only with focus': 'sadece odakla', 'loses silver': 'gümüş kaybettirir',
+  '+20% day': '+%20 günü', 'profitable as is': 'olduğu gibi kârlı', 'only on a daily bonus day': 'sadece günlük bonus gününde', 'only with focus': 'sadece odakla', 'loses silver': 'gümüş kaybettirir',
   // trade
   'What to trade': 'Ne ticareti yapılacak', 'Resources': 'Kaynaklar', 'Refined resources (bars, planks, cloth…)': 'Arıtılmış kaynaklar (külçe, kalas, kumaş…)', 'Raw resources (ore, logs, fiber…)': 'Ham kaynaklar (cevher, kütük, lif…)',
   'You carry with': 'Taşıma aracı', 'Carry weight (kg)': 'Taşıma kapasitesi (kg)', 'Silver to spend': 'Harcanacak gümüş', 'Sells within (days)': 'Kaç günde satılır', 'Avoid Caerleon': "Caerleon'dan kaçın",
   'Skip Caerleon and its Black Market for buying and selling': "Alış ve satışta Caerleon'u ve Karaborsa'yı atla", 'Buy no more than the destination sells in this many days (0 = no limit)': 'Hedefin bu kadar günde sattığından fazlasını alma (0 = sınır yok)',
   'Your trip': 'Yolculuğun', 'Best trades': 'En iyi ticaretler', 'Most profit per trip': 'Sefer başına en çok kâr', 'Most profit each': 'Tanesi başına en çok kâr', 'Item': 'Eşya',
-  'Profit each': 'Tanesi başına kâr', 'Sold / day there': 'Orada satış / gün', 'Per trip': 'Sefer başına', 'no limit': 'sınır yok',
+  'Profit each': 'Tanesi başına kâr', 'Sold / day there': 'Orada satış / gün', 'Per trip': 'Sefer başına', 'no limit': 'sınır yok', 'slow': 'yavaş',
+  "Craft no more of an item than its sell city sells in this many days, at the last 7 days' pace. Leave it empty for no limit.": 'Bir eşyadan, satılacağı şehrin son 7 günün hızıyla bu kadar günde sattığından fazlasını üretme. Sınır istemiyorsan boş bırak.',
+  "Refine no more than the sell city sells in this many days, at the last 7 days' pace. Leave it empty for no limit.": 'Satılacağı şehrin son 7 günün hızıyla bu kadar günde sattığından fazlasını arıtma. Sınır istemiyorsan boş bırak.',
   'Each trade buys as many as this much silver pays for, unless your mount or the sales limit stops it first. Leave it empty for no limit.': 'Her ticaret, binek ya da satış sınırı önce durdurmazsa bu kadar gümüşün yettiği kadar alır. Sınır istemiyorsan boş bırak.', 'Trip profit': 'Sefer kârı', 'Another weight': 'Başka bir ağırlık', 'no data': 'veri yok',
   'Profit each = what it sells for after tax and fees − what it costs. Per trip = as many as your mount carries, your silver buys and the destination sells in the days you set, whichever is fewest. Travel time and danger aren\'t counted: routes through Caerleon cross red zones.':
     'Tanesi başına kâr = vergi ve ücretlerden sonraki satış − maliyet. Sefer başına = bineğinin taşıdığı, gümüşünün yettiği ve hedefin belirlediğin günlerde sattığı miktarın en küçüğü. Yol süresi ve tehlike hesaba katılmaz: Caerleon üzerinden geçen rotalar kırmızı bölgelerden geçer.',
@@ -186,8 +188,19 @@ const estTr = t => t
 
 const PATTERNS = [
   [/^([\d,]+) items · ([\d,]+) crafts each · ([\d,]+) without prices$/, '$1 eşya · her biri $2 üretim · $3 fiyatsız'],
-  [/^([\d,]+) items · ([\d,]+) silver each(?: · ([\d,]+) without prices)?$/, (m, n, g, u) => `${n} eşya · her biri ${g} gümüşle${u ? ` · ${u} fiyatsız` : ''}`],
-  [/^([\d,]+) items · 1 craft each(?: · ([\d,]+) without prices)?$/, (m, n, u) => `${n} eşya · her biri 1 üretim${u ? ` · ${u} fiyatsız` : ''}`],
+  [/^([\d,]+) items · (?:([\d,]+) silver each(?:, sold within ([\d,]+) days?)?|all that sells in ([\d,]+) days?|1 craft each)(?: · ([\d,]+) without prices)?$/,
+    (m, n, g, gd, d, u) => `${n} eşya · ${g ? `her biri ${g} gümüşle${gd ? `, ${gd} günde satılan kadar` : ''}` : d ? `${d} günde satılan kadar` : 'her biri 1 üretim'}${u ? ` · ${u} fiyatsız` : ''}`],
+  [/^no sales data in (.+), so none sells within ([\d,]+) days?$/, '$1 şehrinde satış verisi yok; $2 günde satış sayılmaz'],
+  [/^only ~([\d.,]+) sell in ([\d,]+) days? in (.+)$/, '$3 şehrinde $2 günde yalnızca ~$1 satılıyor'],
+  [/^No sales data for (.+) in (.+?), so none counts as selling within ([\d,]+) days?\. This shows one craft\.$/, '$2 şehrinde $1 için satış verisi yok; $3 günde satış sayılmaz. Tek üretim gösteriliyor.'],
+  [/^Only about ([\d.,]+) (.+) sell in ([\d,]+) days? in (.+), less than one craft makes\. This shows one craft\.$/, '$4 şehrinde $3 günde yalnızca yaklaşık $1 $2 satılıyor, bir üretimden az. Tek üretim gösteriliyor.'],
+  [/^No sales data in (.+?), so none counts as selling within ([\d,]+) days?\. This shows one\.$/, '$1 şehrinde satış verisi yok; $2 günde satış sayılmaz. Tek arıtma gösteriliyor.'],
+  [/^Only about ([\d.,]+) sell in ([\d,]+) days? in (.+), less than one refine makes\. This shows one\.$/, '$3 şehrinde $2 günde yalnızca yaklaşık $1 satılıyor, bir arıtmadan az. Tek arıtma gösteriliyor.'],
+  [/^All that sells in ([\d,]+) days? in (.+?) \(([\d.,]+) a day\)(?:; your ([\d,]+) silver would buy more)?\.$/,
+    (m, d, c, n, g) => `${c} şehrinde ${d} günde satılan kadar (günde ${n})${g ? `; ${g} gümüşün daha fazlasına yeterdi` : ''}.`],
+  [/^([\d,]+) crafts sell in ([\d,]+) days?, spending ([\d,]+) \(your ([\d,]+) silver would make ([\d,]+)\)\.$/, '$2 günde $1 üretim satılır, $3 harcarsın ($4 gümüşün $5 üretime yeterdi).'],
+  [/^~([\d.,]+) in ([\d,]+) days?$/, '$2 günde ~$1'],
+  [/^No more than sells in ([\d,]+) days? at the last 7 days' pace\.$/, 'Son 7 günün hızıyla $1 günde satılandan fazlası yok.'],
   [/^one craft costs ([\d,]+), more than your ([\d,]+) silver$/, 'bir üretim $1 tutuyor, $2 gümüşünden fazla'],
   [/^One craft costs ([\d,]+), more than the ([\d,]+) silver you set, so this shows one craft\.$/, 'Bir üretim $1 tutuyor, ayarladığın $2 gümüşten fazla; bu yüzden tek üretim gösteriliyor.'],
   [/^of your ([\d,]+)$/, '$1 gümüşünden'],
@@ -202,10 +215,11 @@ const PATTERNS = [
   [/^As many as your ([\d,]+) silver buys \(set at the top\)\.$/, '$1 gümüşünün yettiği kadar (yukarıdan ayarlanır).'],
   [/^Left of your ([\d,]+) silver$/, '$1 gümüşünden kalan'],
   [/^one costs ([\d,]+)$/, 'biri $1'],
-  [/^(?:Per (\w+)|Profit for ([\d,]+) silver: as many (\w+)s as it buys \(× how many\)(, focus first)?|Profit for ([\d,]+) (\w+)s(, focus first)?), (buying with buy orders|buying instantly), (selling with a sell order|selling instantly), station fee ([\d,]+)\.$/,
-    (m, per, silver, su, sf, n, nu, nf, buy, sell, fee) => {
+  [/^(?:Per (\w+)|Profit for ([\d,]+) silver: as many (\w+)s as it buys \(× how many\)(, focus first)?|Profit for ([\d,]+) (\w+)s(, focus first)?|Profit for all the (\w+)s that sell in ([\d,]+) days? \(× how many\)(, focus first)?), (buying with buy orders|buying instantly), (selling with a sell order|selling instantly), station fee ([\d,]+)\.$/,
+    (m, per, silver, su, sf, n, nu, nf, du, d, df, buy, sell, fee) => {
       const u = x => ({ bar: 'külçe', block: 'blok', plank: 'kalas', unit: 'birim' }[x] || x);
-      const head = per ? `${u(per)} başına` : silver ? `${silver} gümüşle kâr: yettiği kadar ${u(su)} (× kaç tane)${sf ? ', önce odak' : ''}` : `${n} ${u(nu)} için kâr${nf ? ', önce odak' : ''}`;
+      const head = per ? `${u(per)} başına` : silver ? `${silver} gümüşle kâr: yettiği kadar ${u(su)} (× kaç tane)${sf ? ', önce odak' : ''}`
+        : d ? `${d} günde satılan tüm ${u(du)} için kâr (× kaç tane)${df ? ', önce odak' : ''}` : `${n} ${u(nu)} için kâr${nf ? ', önce odak' : ''}`;
       return `${head}, ${buy === 'buying instantly' ? 'hemen alarak' : 'alış emriyle alarak'}, ${sell === 'selling instantly' ? 'hemen satarak' : 'satış emriyle satarak'}, istasyon ücreti ${fee}.`;
     }],
   [/^no (?:sell )?price(?: .+)?$/, t => missTr(t)],
@@ -283,6 +297,7 @@ const PATTERNS = [
 
 // Pieces inside longer sentences
 const TOKENS = [
+  [/^([\d,]+) crafts?, all that sells in ([\d,]+) days? · /, '$1 üretim, $2 günde satılan kadar · '],
   [/^([\d,]+) crafts? · /, '$1 üretim · '],
   [/(\d)\/day\b/g, '$1/gün'], [/ → sell /g, ' → sat: '], [/\bslow: ~([\d.,]+) days\b/g, 'yavaş: ~$1 gün'],
   [/ · craft in /g, ' · üretim yeri: '], [/ · return /g, ' · geri dönüş '], [/, with focus /g, ', odakla '], [/ focus per craft\b/g, ' odak / üretim'], [/\bfocus each\b/g, 'odak / adet'],

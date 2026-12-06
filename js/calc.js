@@ -470,6 +470,15 @@ export function mostCrafts(silver, plan, cap = 1e6) {
   return { N: lo, cost: plan(lo) };
 }
 
+// Most crafts (or refines) of `e` whose output its sell city sells in `days` days at the last 7
+// days' pace. null when there's no limit (days not set); 0 when not even one craft's output sells
+// in time, or the sell city has no sales data.
+export function salesCap(e, s, days, useFocus) {
+  if (!(days > 0)) return null;
+  const can = e.perDay > 0 ? e.perDay * days : 0;
+  return mostCrafts(can, N => batch(e, s, N, useFocus).items, 1e8).N;
+}
+
 /* ---------- enchanting it yourself ---------- */
 
 // Crafting the plain item and enchanting it up with runes, souls and relics, against crafting the

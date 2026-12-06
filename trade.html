@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark light">
 <script>try{if(localStorage.getItem('aoc.theme')==='light')document.documentElement.dataset.theme='light'}catch(e){}</script>
 <script>/* Site version: when a newer one is published, load it instead of a copy the browser kept (bump with version.json) */
-(function(){var mine='19',hash=location.hash;try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
+(function(){var mine='20',hash=location.hash;try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
 if(!j||String(j.v)===mine||new URLSearchParams(location.search).get('v')===String(j.v))return;
 location.replace(location.pathname+'?v='+encodeURIComponent(j.v)+hash)}).catch(function(){})}catch(e){}})();</script>
 <title>Trade · Albion Crafter</title>
@@ -74,7 +74,7 @@ location.replace(location.pathname+'?v='+encodeURIComponent(j.v)+hash)}).catch(f
   </section>
 </div>
 
-<script type="module" src="js/trade.js?v=14"></script>
+<script type="module" src="js/trade.js?v=15"></script>
 <script type="module" src="js/calcpad.js"></script>
 <script type="module" src="js/theme.js"></script>
 </body>
