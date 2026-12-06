@@ -233,6 +233,7 @@ function wire() {
   $('sort').addEventListener('change', e => { S.sort = e.target.value; save(); shown = PAGE; renderList(); });
   $('more').addEventListener('click', () => { shown += PAGE; renderList(); });
   if ($('csv')) $('csv').addEventListener('click', downloadCsv); // missing in an older cached copy of the page
+  if ($('copyMissing')) $('copyMissing').addEventListener('click', copyMissing);
   const num = (id, key, min = 0) => $(id) && $(id).addEventListener('input', debounce(e => { S[key] = Math.max(min, +e.target.value || min); save(); recompute(); }, 300));
   num('budget', 'budget'); num('sellDays', 'sellDays'); num('stationFee', 'stationFee'); num('focus', 'focus'); num('customBonus', 'customBonus');
   num('tripMin', 'tripMin', 1); num('planSilver', 'planSilver'); num('planDays', 'planDays', 1);
@@ -480,6 +481,7 @@ function renderList() {
   const silverEach = +S.budget > 0 ? `${fmt(S.budget)} silver each` : '', inDays = +S.sellDays > 0;
   const what = silverEach && inDays ? `${silverEach}, sold within ${dd(S.sellDays)}` : silverEach || (inDays ? `all that sells in ${dd(S.sellDays)}` : '1 craft each');
   $('listSub').textContent = `${list.length.toLocaleString('en-US')} items · ${what}${unpriced.length ? ` · ${fmt(unpriced.length)} without prices` : ''}`;
+  missingButton();
   if (!all.length) {
     $('list').innerHTML = `<p class="empty">${S.cat === 'fav' && !S.favs.length ? 'No favorites yet. Click the ☆ next to an item to add it here.' : !ranked.length ? 'Nothing matches. Pick another category or more tiers.' : loading ? 'Loading prices…' : 'Nothing in this group. Try All.'}</p>`;
     $('more').hidden = true;
@@ -535,6 +537,61 @@ function downloadCsv() {
   a.download = `albion-crafts-${S.server}-${new Date().toISOString().slice(0, 10)}.csv`;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+/* ---------- missing prices, to look up in game ---------- */
+// Prices only exist where someone running the Albion Data Client opened that market. This lists, city by city,
+// what has no price in the current list, so you can open those in game and fill the gaps.
+const unpricedAll = () => ranked.filter(e => !e.priced);
+function missingListText() {
+  const where = c => I.tr(C.SELL_MARKETS.includes(c) ? c : 'Any market');
+  const enchant = id => { const m = /@(\d)$/.exec(id); return m ? ` .${m[1]}` : ''; };
+  const groups = new Map();
+  const add = (city, kind, line) => {
+    const key = city + '\u0000' + kind;
+    if (!groups.has(key)) groups.set(key, { city, kind, lines: new Set() });
+    groups.get(key).lines.add(line);
+  };
+  for (const e of unpricedAll()) {
+    if (!e.sale) add(where(e.sellCity), 'sell', `${e.item.name} ${e.item.t}.${e.item.e}`);
+    for (const id of e.missing) add(where(e.buyCity), 'buy', nm(id) + enchant(id));
+  }
+  const date = new Date().toISOString().slice(0, 10);
+  const out = [I.tr(`Albion Crafter: prices to check in game (${I.tr(M.SERVERS[S.server].name)}, ${date})`),
+    I.tr('With the Albion Data Client running, open each one in that city’s market in game, then press Refresh prices.')];
+  const sorted = [...groups.values()].sort((a, b) => a.city.localeCompare(b.city) || (a.kind === 'sell' ? -1 : 1));
+  for (const g of sorted) out.push('', I.tr(`${g.city}, ${g.kind === 'sell' ? 'to sell' : 'to buy'}:`), ...[...g.lines].map(l => '- ' + l));
+  return out.join('\n');
+}
+async function copyMissing() {
+  const btn = $('copyMissing'), text = missingListText();
+  let how = null;
+  try { await navigator.clipboard.writeText(text); how = 'Copied'; } catch { /* not allowed here */ }
+  if (!how) {
+    const t = document.createElement('textarea');
+    t.value = text; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+    document.body.appendChild(t); t.select();
+    try { if (document.execCommand('copy')) how = 'Copied'; } catch { /* ignore */ }
+    t.remove();
+  }
+  if (!how) { // last resort: a text file
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+    a.download = `albion-missing-prices-${S.server}-${new Date().toISOString().slice(0, 10)}.txt`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    how = 'Saved as a file';
+  }
+  btn.textContent = how;
+  clearTimeout(copyMissing.t);
+  copyMissing.t = setTimeout(missingButton, 1600);
+}
+function missingButton() {
+  const b = $('copyMissing');
+  if (!b) return; // an older cached copy of the page
+  const n = unpricedAll().length;
+  b.hidden = !n;
+  b.textContent = `Copy missing list (${fmt(n)})`;
 }
 
 /* ---------- workbench ---------- */
