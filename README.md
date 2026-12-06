@@ -112,7 +112,9 @@ price. The row then reads *sell Lymhurst (no price in Fort Sterling)* and the it
 (December 2026) this took T5–T6 spears sold in Fort Sterling from 23 of 48 items priced to 45.
 
 Items with no price at all stay in the list, at the end, with what's missing (for example "no sell price in
-Bridgewatch"); click one to type your own price.
+Bridgewatch"); click one to type your own price. **Copy missing list** (next to Download CSV) copies them city by city,
+what to sell and what to buy, so you can open each one in that city's market in game with the
+[Albion Data Client](https://github.com/ao-data/albiondata-client) running, then press Refresh prices.
 
 **Don't sell in Caerleon** (next to *Sell in*, on both pages) keeps Caerleon and its Black Market out of the best place
 to sell, for players who don't want to go through the red zones. You can still click a Caerleon price to sell there.
