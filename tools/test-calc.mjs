@@ -559,3 +559,29 @@ test('sales history saved under the old Normal-only rule is dropped, prices kept
   assert.equal(M.loadMarket('europe').hist.A.Lymhurst.n, 2);
   delete globalThis.localStorage;
 });
+
+test('with no price in the sell city: sell now to a buy order there, else in the best city that has one', () => {
+  const sword = item('T4_MAIN_SWORD');
+  const mats = { T4_METALBAR: { Lymhurst: { s: 100, sd: at } }, T4_LEATHER: { Lymhurst: { s: 200, sd: at } } };
+  const fb = S({ fallbackSell: true });
+  // a buy order in the sell city: sold there, instantly, with no setup fee
+  let m = { prices: { ...mats, T4_MAIN_SWORD: { Lymhurst: { b: 3000, bd: at }, Martlock: { s: 9000, sd: at } } } };
+  let e = C.evaluate(sword, fb, m, data, T);
+  assert.deepEqual([e.sale.city, e.sale.basis, e.sale.now, e.sale.insteadOf], ['Lymhurst', 'buyorder', true, undefined]);
+  near(e.sale.net, 3000 * (1 - 0.04));
+  // recent sales there come first (an estimate of the sell order), then the buy order
+  m.hist = { T4_MAIN_SWORD: { Lymhurst: { avg: 4500, n: 2 } } };
+  e = C.evaluate(sword, S({ fallbackSell: true, estimate: true }), m, data, T);
+  assert.deepEqual([e.sale.p, e.sale.est, e.sale.now], [4500, 'avg', undefined]);
+  // nothing at all in the sell city: the best other city, marked
+  m = { prices: { ...mats, T4_MAIN_SWORD: { Martlock: { s: 9000, sd: at }, Thetford: { s: 7000, sd: at }, Caerleon: { s: 20000, sd: at } } } };
+  e = C.evaluate(sword, S({ fallbackSell: true, skipSell: C.CAERLEON }), m, data, T);
+  assert.deepEqual([e.sale.city, e.sale.insteadOf, e.sellCity, e.priced], ['Martlock', 'Lymhurst', 'Martlock', true]);
+  // turned off: no price, as before
+  e = C.evaluate(sword, S(), m, data, T);
+  assert.deepEqual([e.sale, e.priced], [null, false]);
+  // a sell city you picked yourself falls back too; full journals never move
+  e = C.evaluate(sword, S({ fallbackSell: true, sellCity: 'Bridgewatch' }), m, data, T);
+  assert.equal(e.sale.insteadOf, 'Bridgewatch');
+  assert.equal(e.journal.full, null);
+});

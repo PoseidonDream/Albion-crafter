@@ -17,6 +17,8 @@
 //   estimate   true: with no current price in a city, use its recent average sale price, then an older
 //              price (past maxAge); those prices carry est: 'avg' | 'old'. Real prices still win.
 //   avoid      markets never used at all: not to buy, sell or craft in, not on a route (e.g. BRECILIEN, in the mists)
+//   fallbackSell  true: when the sell city has no sell order (nor recent sales to estimate from), sell now to a
+//              buy order there (sale.now), else in the best city that has a price (sale.insteadOf = the sell city)
 // Market object `m`: { prices: { id: { city: { s, sd, b, bd } } }, hist: { id: { city: { avg, n } } } }
 //   s = lowest sell listing, b = highest buy order, sd/bd = when seen (ms), avg/n = average sale price and sold per
 //   day, every quality, over 7 days (over 28 when none sold in 7: w / aw = 28; see market.js parseHistory).
@@ -164,11 +166,18 @@ export function resourceUnit(m, id, buyCity, s, now = Date.now()) {
 
 // What one item sells for in `city`, before and after tax and fees.
 function saleIn(m, id, city, s, now) {
-  const basis = city === 'Black Market' && s.sellBasis === 'listing' ? 'buyorder' : s.sellBasis;
-  const x = marketPrice(m, id, city, basis, s, now) || estimatePrice(m, id, city, basis, s, now);
+  let basis = city === 'Black Market' && s.sellBasis === 'listing' ? 'buyorder' : s.sellBasis;
+  let x = marketPrice(m, id, city, basis, s, now);
+  if (!x && s.estimate) { const a = marketPrice(m, id, city, 'average', s, now); if (a) x = { ...a, est: 'avg' }; }
+  // No sell order up and no recent sales: a live buy order is a real price you can sell to right now
+  if (!x && basis === 'listing' && s.fallbackSell) {
+    const b = marketPrice(m, id, city, 'buyorder', s, now);
+    if (b) { x = { ...b, now: true }; basis = 'buyorder'; }
+  }
+  if (!x) x = estimatePrice(m, id, city, basis, s, now);
   if (!x) return null;
   const net = x.p * (1 - tax(s) - (basis === 'buyorder' ? 0 : SETUP_FEE));
-  return { p: x.p, net, at: x.at, city, basis, ...(x.est ? { est: x.est, n: x.n } : {}), ...(x.aw ? { aw: x.aw } : {}) };
+  return { p: x.p, net, at: x.at, city, basis, ...(x.est ? { est: x.est, n: x.n } : {}), ...(x.aw ? { aw: x.aw } : {}), ...(x.now ? { now: true } : {}) };
 }
 
 export function salePrice(m, id, sellCity, s, now = Date.now()) {
@@ -186,7 +195,11 @@ export function salePrice(m, id, sellCity, s, now = Date.now()) {
     }
     return best;
   }
-  return saleIn(m, id, sellCity, s, now);
+  const x = saleIn(m, id, sellCity, s, now);
+  if (x || !s.fallbackSell || !SELL_MARKETS.includes(sellCity)) return x;
+  // Nothing to go on in the sell city: the best city that has a price instead
+  const alt = salePrice(m, id, 'best', { ...s, skipSell: [...(s.skipSell || []), sellCity] }, now);
+  return alt && { ...alt, insteadOf: sellCity };
 }
 
 /* ---------- laborer journals ---------- */
@@ -198,7 +211,7 @@ export function journalValue(item, s, m, buyCity, sellCity, now = Date.now()) {
   const [id, fame, max] = item.j;
   const share = Math.min(1, fame / max);
   const empty = resourceUnit(m, id + '_EMPTY', buyCity, s, now);
-  const full = salePrice(m, id + '_FULL', sellCity === 'Black Market' ? buyCity : sellCity, s, now);
+  const full = salePrice(m, id + '_FULL', sellCity === 'Black Market' ? buyCity : sellCity, { ...s, fallbackSell: false }, now);
   return { id, fame, max, share, perJournal: Math.round(1 / share * 100) / 100, empty, full,
     value: empty && full ? share * (full.net - empty.u) : null };
 }

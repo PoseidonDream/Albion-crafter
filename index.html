@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark light">
 <script>try{if(localStorage.getItem('aoc.theme')==='light')document.documentElement.dataset.theme='light'}catch(e){}</script>
 <script>/* Site version: when a newer one is published, load it instead of a copy the browser kept (bump with version.json) */
-(function(){var mine='20',hash=location.hash;try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
+(function(){var mine='21',hash=location.hash;try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
 if(!j||String(j.v)===mine||new URLSearchParams(location.search).get('v')===String(j.v))return;
 location.replace(location.pathname+'?v='+encodeURIComponent(j.v)+hash)}).catch(function(){})}catch(e){}})();</script>
 <title>Albion Crafter</title>
@@ -128,6 +128,7 @@ location.replace(location.pathname+'?v='+encodeURIComponent(j.v)+hash)}).catch(f
           </select>
         </div>
         <label class="check" title="When a city has no current price, use what it sold for on average over the last 7 days, or 4 weeks if none sold in 7 (marked ≈)"><input type="checkbox" id="estimate"><span>Estimate missing prices from recent sales</span></label>
+        <label class="check" title="With no sell order and no recent sales in the sell city, sell now to a buy order there, or else in the best city that has a price. The row and the item say when this happens."><input type="checkbox" id="fallbackSell"><span>When the sell city has no price, sell elsewhere</span></label>
         <label class="check"><input type="checkbox" id="premium"><span>Premium (4% tax instead of 8%)</span></label>
       </div>
     </details>
@@ -190,7 +191,7 @@ location.replace(location.pathname+'?v='+encodeURIComponent(j.v)+hash)}).catch(f
   <p class="note">Recipes, focus costs, city bonuses and journals come from the game files (<span id="dataInfo"></span>). Return rate = 1 − 1 ÷ (1 + production bonus): city 18%, city specialty +15%, focus +59%, daily bonus +10/20%. Focus cost = base × 0.5^(efficiency ÷ 10,000). Tax 4% with Premium (8% without), plus 2.5% for placing an order. Prices from the <a href="https://www.albion-online-data.com/" target="_blank" rel="noopener">Albion Online Data Project</a>, normal quality. Transport and risk aren't counted.</p>
 </div>
 
-<script type="module" src="js/app.js?v=16"></script>
+<script type="module" src="js/app.js?v=17"></script>
 <script type="module" src="js/calcpad.js"></script>
 <script type="module" src="js/theme.js"></script>
 </body>
