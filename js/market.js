@@ -15,6 +15,7 @@ const REUSE_MIN = 30;           // prices younger than this are not fetched agai
 const HIST_DAYS = 7;
 const HIST_BACK = 28;           // look this far back when nothing sold in the last 7 days
 const PRICE_Q = 3;              // Normal, Good and Outstanding sell for about the same; Excellent and Masterpiece for more
+const STEADY = 4;               // sold on this many of 7 days: sells most days, so a gap at the end of its history is unknown
 
 const parseDate = v => {
   if (!v || v.startsWith('0001')) return 0;
@@ -63,10 +64,13 @@ export function parsePrices(rows, into = {}) {
   return into;
 }
 
-// Rows from /history -> { id: { city: { avg, n, w? } } }, every quality counted together:
+// Rows from /history -> { id: { city: { avg, n, w?, aw?, at? } } }, every quality counted together:
 //   n    sold a day over the last 7 days, or over the last 28 when nothing sold in the last 7 (then w = 28)
 //   avg  average sale price of Normal to Outstanding quality (they sell for about the same), last 7 days,
 //        else the last 28 (then aw = 28)
+//   at   for an item that sells most days (sold on STEADY of the 7 days up to its last day of data), n and avg
+//        are measured over those 7 days, and `at` is that last day. History stops where the last player with the
+//        data client looked, often days ago: the days since are unknown, not days without sales.
 // Only counting Normal quality missed most sales: Good alone sells more than Normal.
 export function parseHistory(rows, into = {}, now = Date.now()) {
   const slack = 12 * 3600e3, cut7 = now - HIST_DAYS * 864e5 - slack, cut28 = now - HIST_BACK * 864e5 - slack;
@@ -75,20 +79,24 @@ export function parseHistory(rows, into = {}, now = Date.now()) {
     if (!r || !r.item_id || !Array.isArray(r.data)) continue;
     const q = +r.quality || 1, city = normCity(r.location || r.city || '');
     const byCity = acc[r.item_id] || (acc[r.item_id] = {});
-    const a = byCity[city] || (byCity[city] = { n7: 0, n28: 0, c7: 0, s7: 0, c28: 0, s28: 0 });
+    const days = byCity[city] || (byCity[city] = new Map()); // day -> { n: sold, c: Normal-Outstanding sold, s: their silver }
     for (const p of r.data) {
       const t = parseDate(p.timestamp), n = +p.item_count || 0;
       if (t < cut28 || !n) continue;
-      const v = (+p.avg_price || 0) * n, recent = t >= cut7, priced = q <= PRICE_Q;
-      a.n28 += n; if (priced) { a.c28 += n; a.s28 += v; }
-      if (recent) { a.n7 += n; if (priced) { a.c7 += n; a.s7 += v; } }
+      const d = days.get(t) || days.set(t, { n: 0, c: 0, s: 0 }).get(t);
+      d.n += n; if (q <= PRICE_Q) { d.c += n; d.s += (+p.avg_price || 0) * n; }
     }
   }
+  const sum = (list, from) => list.reduce((a, [t, d]) => (t >= from ? { n: a.n + d.n, c: a.c + d.c, s: a.s + d.s } : a), { n: 0, c: 0, s: 0 });
   for (const id in acc) for (const city in acc[id]) {
-    const a = acc[id][city], back = !a.n7 && a.n28 > 0;
-    const c = a.c7 || a.c28, s = a.c7 ? a.s7 : a.s28;
-    (into[id] || (into[id] = {}))[city] = { avg: c ? Math.round(s / c) : 0, n: back ? a.n28 / HIST_BACK : a.n7 / HIST_DAYS,
-      ...(back ? { w: HIST_BACK } : {}), ...(!a.c7 && a.c28 ? { aw: HIST_BACK } : {}) };
+    const list = [...acc[id][city]], all = sum(list, -Infinity);
+    const last = list.reduce((a, [t]) => Math.max(a, t), 0);
+    const upTo = last - (HIST_DAYS - 1) * 864e5 - 3600e3; // the 7 days up to the last day of data
+    const steady = list.filter(([t]) => t >= upTo).length >= STEADY;
+    const w7 = sum(list, steady ? upTo : cut7), back = !w7.n && all.n > 0;
+    const c = w7.c || all.c, s = w7.c ? w7.s : all.s;
+    (into[id] || (into[id] = {}))[city] = { avg: c ? Math.round(s / c) : 0, n: back ? all.n / HIST_BACK : w7.n / HIST_DAYS,
+      ...(back ? { w: HIST_BACK } : {}), ...(!w7.c && all.c ? { aw: HIST_BACK } : {}), ...(steady ? { at: last } : {}) };
   }
   return into;
 }
@@ -122,7 +130,7 @@ async function getJson(url, signal) {
 /* ---------- cache ---------- */
 
 const KEY = server => 'aoc.market.v1.' + server;
-const HIST_VER = 2; // 2: every quality, 4 weeks back. Sales history saved under an older rule is fetched again.
+const HIST_VER = 3; // 2: every quality, 4 weeks back. 3: steady sellers up to their last day of data. Sales history saved under an older rule is fetched again.
 
 export function emptyMarket() { return { prices: {}, hist: {}, pAt: {}, hAt: {}, hv: HIST_VER }; }
 

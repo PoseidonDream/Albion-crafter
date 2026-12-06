@@ -271,7 +271,8 @@ export function evaluate(item, s, m, data, now = Date.now()) {
   const extra = fee + (item.$ || 0);
   const fc = focusCost(item, s, data);
   const journal = journalValue(item, s, m, buyCity, sellCity, now);
-  const jv = s.journals && journal && journal.value != null ? journal.value : 0;
+  // Journals only count when they pay: when an empty one costs more than a full one sells for, you'd leave them
+  const jv = s.journals && journal && journal.value > 0 ? journal.value : 0;
   const profitN = outN * net - costN - extra + jv;
   const profitF = fc ? outF * net - costF - extra + jv : null;
   const priced = !missing.length && !!sale;
@@ -285,7 +286,7 @@ export function evaluate(item, s, m, data, now = Date.now()) {
     profitN, profitF, fc, spf: fc && priced ? profitF / fc : null,
     marginN: costN + extra > 0 ? profitN / (costN + extra) : 0,
     marginF: fc && costF + extra > 0 ? profitF / (costF + extra) : 0,
-    perDay: hist ? hist.n : null, perW: hist ? hist.w || 7 : null, avg: hist ? hist.avg : null, priced, status,
+    perDay: hist ? hist.n : null, perW: hist ? hist.w || 7 : null, perAt: hist ? hist.at || null : null, avg: hist ? hist.avg : null, priced, status,
     est: [...rows.filter(r => r.unit && r.unit.est).map(r => r.id), ...(sale && sale.est ? [item.id] : [])]
   };
 }
@@ -294,16 +295,16 @@ export function evaluate(item, s, m, data, now = Date.now()) {
 
 // Cheapest way to buy a recipe when you shop in the craft city plus at most `extra` other markets
 // (extra >= 6 means anywhere). Returns { plan: { resourceId: city }, home, cities: [other cities used] }.
-// Ties go to fewer cities. Resources you priced yourself, or that aren't traded, need no city.
+// It leaves the fewest materials without a price, then uses the fewest estimates (s.estimate), then costs the least;
+// ties go to fewer cities. Resources you priced yourself, or that aren't traded, need no city.
 export function routePlan(item, s, data, m, extra = 0, now = Date.now()) {
   const craft = craftCityFor(item, s, data);
   const home = MARKETS.includes(craft) ? craft : (MARKETS.includes(s.buyCity) ? s.buyCity : 'Caerleon');
   const r = rates(item, craft, s, data);
   const res = item.r.filter(([id]) => !((s.overrides || {})[id] > 0) && !FREE.test(id)).map(([id, qty, noReturn]) => {
-    const prices = {};
-    for (const c of MARKETS) { const u = unitIn(m, id, c, s, now); if (u && !u.est) prices[c] = u.u; }
-    if (!Object.keys(prices).length) for (const c of MARKETS) { const u = unitIn(m, id, c, s, now); if (u) prices[c] = u.u; } // estimates only if nothing real
-    return { id, w: qty * (noReturn || item.pr ? 1 : 1 - r.rN), prices };
+    const prices = {}, est = {};
+    for (const c of MARKETS) { const u = unitIn(m, id, c, s, now); if (u) { prices[c] = u.u; if (u.est) est[c] = true; } }
+    return { id, w: qty * (noReturn || item.pr ? 1 : 1 - r.rN), prices, est };
   });
   const others = MARKETS.filter(c => c !== home && !avoided(s, c));
   const k = Math.min(Math.max(0, extra | 0), others.length);
@@ -319,17 +320,19 @@ export function routePlan(item, s, data, m, extra = 0, now = Date.now()) {
   let best = null;
   for (const set of sets) {
     const allowed = [home, ...set], plan = {}, used = new Set();
-    let cost = 0, missing = 0;
+    let cost = 0, missing = 0, ests = 0;
     for (const x of res) {
-      let pick = null;
-      for (const c of allowed) if (x.prices[c] != null && (pick == null || x.prices[c] < x.prices[pick])) pick = c;
+      let pick = null; // a real price beats an estimate, then the cheaper one
+      for (const c of allowed) if (x.prices[c] != null && (pick == null || (x.est[pick] && !x.est[c]) || (!x.est[pick] === !x.est[c] && x.prices[c] < x.prices[pick]))) pick = c;
       if (pick == null) { missing++; continue; }
       plan[x.id] = pick; cost += x.w * x.prices[pick];
+      if (x.est[pick]) ests++;
       if (pick !== home) used.add(pick);
     }
-    const better = !best || missing < best.missing || (missing === best.missing && (cost < best.cost - 1e-6 ||
-      (Math.abs(cost - best.cost) <= 1e-6 && used.size < best.cities.length)));
-    if (better) best = { plan, home, cities: [...used], cost, missing };
+    // Fewest materials left without a price, then fewest estimates, then the cheapest, then the fewest cities
+    const better = !best || missing < best.missing || (missing === best.missing && (ests < best.ests || (ests === best.ests && (cost < best.cost - 1e-6 ||
+      (Math.abs(cost - best.cost) <= 1e-6 && used.size < best.cities.length)))));
+    if (better) best = { plan, home, cities: [...used], cost, missing, ests };
   }
   return best;
 }
