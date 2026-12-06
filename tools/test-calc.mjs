@@ -441,7 +441,9 @@ test('estimates fill missing prices', () => {
   near(est.net, 1000 * (1 - 0.04 - C.SETUP_FEE));
   const old = sale('Lymhurst', { estimate: true });
   assert.equal(old.p, 700); assert.equal(old.est, 'old');                     // past maxAge, last seen
-  assert.equal(sale('best', { estimate: true }).city, 'Martlock');            // a real price beats a higher estimate
+  assert.equal(sale('best', { estimate: true }).city, 'Bridgewatch');         // where it sells beats where it hasn't sold
+  m.hist.X.Martlock = { avg: 900, n: 2 };
+  assert.equal(sale('best', { estimate: true }).city, 'Martlock');            // both sell: a real price beats a higher estimate
   assert.equal(sale('Martlock', { estimate: true }).est, undefined);
   const unit = C.resourceUnit(m, 'X', 'Bridgewatch', S({ estimate: true, buyMode: 'instant' }), T);
   assert.equal(unit.u, 1000); assert.equal(unit.est, 'avg');
@@ -584,4 +586,43 @@ test('with no price in the sell city: sell now to a buy order there, else in the
   e = C.evaluate(sword, S({ fallbackSell: true, sellCity: 'Bridgewatch' }), m, data, T);
   assert.equal(e.sale.insteadOf, 'Bridgewatch');
   assert.equal(e.journal.full, null);
+});
+
+test('a listing far above what it sold for this week counts at the week’s average', () => {
+  const m = { prices: { X: { Lymhurst: { s: 3000, sd: at, b: 800, bd: at } } }, hist: { X: { Lymhurst: { avg: 1000, n: 1 } } } };
+  const sale = (o = {}) => C.salePrice(m, 'X', 'Lymhurst', S({ sellBasis: 'listing', ...o }), T);
+  let x = sale();
+  assert.deepEqual([x.p, x.listed, x.basis, x.est], [1000, 3000, 'listing', undefined]); // on by default
+  near(x.net, 1000 * (1 - 0.04 - C.SETUP_FEE));
+  assert.deepEqual([sale({ priceCheck: false }).p, sale({ priceCheck: false }).listed], [3000, undefined]);
+  m.prices.X.Lymhurst.s = 1400;                                               // under 1.5x: the listing stands
+  assert.equal(sale().p, 1400);
+  m.prices.X.Lymhurst.s = 3000;
+  m.hist.X.Lymhurst = { avg: 1000, n: 2 / 7 };                                // 2 sold this week: too few to judge
+  assert.equal(sale().p, 3000);
+  m.hist.X.Lymhurst = { avg: 1000, n: 2 / 28, w: 28, aw: 28 };                // 2 sold in 4 weeks: too few
+  assert.equal(sale().p, 3000);
+  m.hist.X.Lymhurst = { avg: 1000, n: 4 / 28, w: 28, aw: 28 };                // none this week: the 4-week average
+  assert.deepEqual([sale().p, sale().listed, sale().aw], [1000, 3000, 28]);
+  m.hist.X.Lymhurst = { avg: 1000, n: 1 };
+  assert.equal(sale({ sellBasis: 'buyorder' }).p, 800);                       // buy orders are what you get now: never changed
+  assert.equal(C.salePrice(m, 'X', 'Lymhurst', S({ overrides: { X: 5000 } }), T).p, 5000); // your own price wins
+});
+
+test('the best city to sell in is one where it sells', () => {
+  const m = { prices: { X: { Caerleon: { s: 20000, sd: at }, Martlock: { s: 9000, sd: at }, Thetford: { s: 7000, sd: at } } }, hist: {} };
+  const best = (o = {}) => C.salePrice(m, 'X', 'best', S(o), T);
+  assert.equal(best().city, 'Caerleon');                                      // no sales data at all: the highest price, as before
+  m.hist.X = { Martlock: { avg: 8500, n: 1 } };
+  assert.equal(best().city, 'Martlock');                                      // Caerleon hasn't sold one in 4 weeks
+  m.hist.X.Caerleon = { avg: 19000, n: 0.2 };
+  assert.equal(best().city, 'Caerleon');                                      // now it has
+  delete m.hist.X.Caerleon;
+  m.prices.X['Black Market'] = { b: 15000, bd: at };                         // a buy order sells instantly, history or not
+  assert.equal(best().city, 'Black Market');
+  delete m.prices.X['Black Market'];
+  const sword = item('T4_MAIN_SWORD');                                        // the sell-elsewhere fallback picks the same way
+  const mats = { T4_METALBAR: { Lymhurst: { s: 100, sd: at } }, T4_LEATHER: { Lymhurst: { s: 200, sd: at } } };
+  const e = C.evaluate(sword, S({ fallbackSell: true }), { prices: { ...mats, T4_MAIN_SWORD: m.prices.X }, hist: { T4_MAIN_SWORD: { Thetford: { avg: 7000, n: 3 } } } }, data, T);
+  assert.deepEqual([e.sale.city, e.sale.insteadOf, e.perDay], ['Thetford', 'Lymhurst', 3]);
 });
