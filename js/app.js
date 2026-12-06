@@ -1,9 +1,9 @@
 // Crafting page: rank crafts for the trip you're willing to make (left), work out one item in detail (right).
-import * as C from './calc.js?v=17'; // ?v: a cached older copy can't be mixed in
+import * as C from './calc.js?v=18'; // ?v: a cached older copy can't be mixed in
 import * as M from './market.js?v=3'; // ?v: picks up the all-qualities sales history
 import * as P from './profile.js';
 import * as L from './levels.js';
-import * as H from './haul.js?v=17';
+import * as H from './haul.js?v=18';
 import * as I from './i18n.js';
 
 /* ---------- helpers ---------- */
@@ -844,10 +844,12 @@ function renderBench() {
     const how = u.how === 'manual' ? 'Use your own' : u.how === 'order' ? 'Buy order' : 'Buy now';
     const top = u.how === 'order' ? Math.round(u.u / 1.025) : u.u;
     const at = u.how === 'manual' ? '' : ` at ${fmt(top)}${u.how === 'order' ? ` (top bid; post at ${fmt(top + 1)})` : ''}`;
-    // A buy order only fills as fast as people sell that material there
-    const traded = u.how === 'order' ? ((MK.hist[r.id] || {})[u.city] || null) : null;
+    // A buy order only fills as fast as people sell that material there, and the cheapest listing is often only
+    // a few: more than a day of that city's trading takes time, or costs more than this price
+    const order = u.how === 'order', traded = u.how === 'manual' ? null : ((MK.hist[r.id] || {})[u.city] || null);
     const fillDays = traded && traded.n > 0 ? r.buy / traded.n : null;
-    const fill = ok(fillDays) && fillDays > 1 ? ` · ~${fmt1(fillDays)} days of trading here${fillDays > SLOW_DAYS ? ', may fill slowly' : ''}` : '';
+    const fill = ok(fillDays) ? (fillDays > 1 ? ` · ~${fmt1(fillDays)} days of trading here${fillDays > SLOW_DAYS ? (order ? ', may fill slowly' : ', likely not all at this price') : ''}` : '')
+      : u.how !== 'manual' && r.buy > 1 ? ` · none sold here in 4 weeks${order ? ', may not fill' : ', likely few at this price'}` : '';
     add(u.how === 'manual' ? 'Your own stock' : u.city, `${how}: ${fmt(r.buy)} × ${nm(r.id)}${at}${fill}`, r.total, 'buy');
   }
   const jCount = Math.floor(b.journalCount + 1e-9);

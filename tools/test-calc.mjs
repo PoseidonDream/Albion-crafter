@@ -324,6 +324,11 @@ test('buying everything in one city and carrying it', () => {
   // Lymhurst has both: 100*95 + 50*40; Thetford has both: 100*100 + 50*50; Martlock lacks bars
   assert.deepEqual(t.slice(0, 3).map(x => [x.city, x.cost, x.missing.length]), [['Lymhurst', 11500, 0], ['Thetford', 12500, 0], ['Martlock', 8000, 1]]);
   assert.equal(C.cityTotals(rows, S({ overrides: { T3_METALBAR: 10 } }), m, now)[0].cost, 100 * 80 + 50 * 10); // own price kept; Martlock now complete
+  // An estimate (no one selling there now) comes after real prices, as on a trip, even when it's cheaper
+  m.hist.T3_METALBAR = { Martlock: { avg: 10, n: 5 } };
+  const te = C.cityTotals(rows, S({ buyMode: 'instant', estimate: true }), m, now);
+  assert.deepEqual(te.slice(0, 3).map(x => [x.city, x.cost, x.est]), [['Lymhurst', 11500, []], ['Thetford', 12500, []], ['Martlock', 8500, ['T3_METALBAR']]]);
+  delete m.hist.T3_METALBAR;
   // weights come from the game data
   assert.ok(C.weightOf(data, 'T4_METALBAR') > 0);
   assert.equal(C.weightOf(data, 'T4_METALBAR_LEVEL1@1'), C.weightOf(data, 'T4_METALBAR_LEVEL1'));
@@ -497,7 +502,7 @@ test('making the materials yourself and enchanting', () => {
 test('trading between cities', () => {
   const m = { prices: { T4_PLANKS: {
     Lymhurst: { s: 100, sd: at, b: 0, bd: 0 }, Martlock: { s: 160, sd: at, b: 0, bd: 0 }, Caerleon: { s: 300, sd: at, b: 0, bd: 0 }
-  } }, hist: { T4_PLANKS: { Martlock: { avg: 155, n: 40 }, Caerleon: { avg: 290, n: 10 } } } };
+  } }, hist: { T4_PLANKS: { Lymhurst: { avg: 100, n: 500 }, Martlock: { avg: 155, n: 40 }, Caerleon: { avg: 290, n: 10 } } } };
   const s = S({ buyMode: 'instant', sellBasis: 'listing', premium: true });
   const net = p => p * (1 - 0.04 - 0.025);
   let t = C.bestTrade('T4_PLANKS', s, m, data, { kg: 3200, budget: 1e6, days: 0 }, T);
@@ -511,8 +516,17 @@ test('trading between cities', () => {
   assert.equal(t.units, 80); assert.equal(t.limit, 'sales');      // 40 a day x 2 days
   t = C.bestTrade('T4_PLANKS', s, m, data, { kg: 3200, budget: 1000, days: 0, skip: C.CAERLEON }, T);
   assert.equal(t.units, 10); assert.equal(t.limit, 'budget');
+  // ... and no more than the buy city sells in those days: the cheapest listing is often only a few
+  m.hist.T4_PLANKS.Lymhurst.n = 25;
+  t = C.bestTrade('T4_PLANKS', s, m, data, { kg: 3200, budget: 1e6, days: 2, skip: C.CAERLEON }, T);
+  assert.equal(t.units, 50); assert.equal(t.limit, 'supply'); assert.equal(t.buyPerDay, 25);
+  t = C.bestTrade('T4_PLANKS', s, m, data, { kg: 3200, budget: 1e6, days: 0, skip: C.CAERLEON }, T);
+  assert.equal(t.limit, 'weight');                                  // no limit without days
+  delete m.hist.T4_PLANKS.Lymhurst;                                  // no sales data where you buy: none to count on
+  t = C.bestTrade('T4_PLANKS', s, m, data, { kg: 3200, budget: 1e6, days: 2, skip: C.CAERLEON }, T);
+  assert.equal(t.units, 0); assert.equal(t.limit, 'supply'); assert.ok(t.noBuyHist);
   // With a sales limit, a city with no sales data counts as selling none, so a city with data wins
-  const m2 = { prices: m.prices, hist: { T4_PLANKS: { Martlock: { avg: 155, n: 40 } } } };
+  const m2 = { prices: m.prices, hist: { T4_PLANKS: { Lymhurst: { avg: 100, n: 500 }, Martlock: { avg: 155, n: 40 } } } };
   m2.prices.T4_PLANKS.Thetford = { s: 400, sd: at, b: 0, bd: 0 };   // pays more, but no sales data
   t = C.bestTrade('T4_PLANKS', s, m2, data, { kg: 3200, budget: 1e6, days: 2, skip: C.CAERLEON }, T);
   assert.equal(t.sell.city, 'Martlock'); assert.equal(t.units, 80);

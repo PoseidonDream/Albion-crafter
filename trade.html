@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark light">
 <script>try{if(localStorage.getItem('aoc.theme')==='light')document.documentElement.dataset.theme='light'}catch(e){}</script>
 <script>/* Site version: when a newer one is published, load it instead of a copy the browser kept (bump with version.json) */
-(function(){var mine='24',hash=location.hash;try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
+(function(){var mine='25',hash=location.hash;try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
 if(!j||String(j.v)===mine||new URLSearchParams(location.search).get('v')===String(j.v))return;
 location.replace(location.pathname+'?v='+encodeURIComponent(j.v)+hash)}).catch(function(){})}catch(e){}})();</script>
 <title>Trade · Albion Crafter</title>
@@ -59,7 +59,7 @@ location.replace(location.pathname+'?v='+encodeURIComponent(j.v)+hash)}).catch(f
     <div class="field"><label class="lbl" for="mount">You carry with</label><select id="mount"></select></div>
     <div class="field"><label class="lbl" for="kg">Carry weight (kg)</label><input type="number" id="kg" min="0" step="100" inputmode="numeric"></div>
     <div class="field" title="Each trade buys as many as this much silver pays for, unless your mount or the sales limit stops it first. Leave it empty for no limit."><label class="lbl" for="budget">Silver to spend</label><input type="number" id="budget" min="0" step="100000" inputmode="numeric" placeholder="no limit" style="width:140px"></div>
-    <div class="field"><label class="lbl" for="days" title="Buy no more than the destination sells in this many days (0 = no limit)">Sells within (days)</label><input type="number" id="days" min="0" step="1" inputmode="numeric" style="width:80px"></div>
+    <div class="field"><label class="lbl" for="days" title="Buy no more than the destination sells, or the market you buy in sells, in this many days (0 = no limit)">Sells within (days)</label><input type="number" id="days" min="0" step="1" inputmode="numeric" style="width:80px"></div>
     <label class="check" title="Skip Caerleon and its Black Market for buying and selling"><input type="checkbox" id="noCaerleon"><span>Avoid Caerleon</span></label>
     <label class="check" title="Never buy, sell or craft in Brecilien, so nothing has to be carried through the mists"><input type="checkbox" id="noBrecilien"><span>Avoid Brecilien</span></label>
     <label class="check"><input type="checkbox" id="premium"><span>Premium</span></label>
@@ -70,11 +70,11 @@ location.replace(location.pathname+'?v='+encodeURIComponent(j.v)+hash)}).catch(f
       <span class="ctl"><span class="muted" id="tSub"></span>
         <select id="sort" aria-label="Sort by"><option value="trip">Most profit per trip</option><option value="profit">Most profit each</option><option value="margin">Best margin</option></select></span></div>
     <div class="scroll"><table class="trade" id="trades"></table></div>
-    <p class="note">Profit each = what it sells for after tax and fees − what it costs. Per trip = as many as your mount carries, your silver buys and the destination sells in the days you set, whichever is fewest. Travel time and danger aren't counted: routes through Caerleon cross red zones.</p>
+    <p class="note">Profit each = what it sells for after tax and fees − what it costs. Per trip = as many as your mount carries, your silver buys, the destination sells and the market you buy in sells in the days you set, whichever is fewest (the cheapest listing is often only a few). Travel time and danger aren't counted: routes through Caerleon cross red zones.</p>
   </section>
 </div>
 
-<script type="module" src="js/trade.js?v=18"></script>
+<script type="module" src="js/trade.js?v=19"></script>
 <script type="module" src="js/calcpad.js"></script>
 <script type="module" src="js/theme.js"></script>
 </body>

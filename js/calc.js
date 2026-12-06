@@ -375,18 +375,20 @@ export const focusCrafts = (e, s) => (e.fc ? Math.floor(Math.max(0, +s.focus || 
 
 // What a batch's materials cost if every one is bought in the same market. `rows` are batch rows
 // ({ id, buy, unit }). Materials you priced yourself or that aren't traded keep their cost.
-// Returns one entry per market: { city, cost, missing: [ids] }, cheapest complete city first.
+// Returns one entry per market: { city, cost, missing: [ids], est: [ids priced by an estimate] }, in the
+// trip's order: fewest missing, then fewest estimates (no one is selling those there now), then cheapest.
 export function cityTotals(rows, s, m, now = Date.now()) {
   return MARKETS.filter(c => !avoided(s, c)).map(city => {
     let cost = 0;
-    const missing = [];
+    const missing = [], est = [];
     for (const r of rows) {
       const u = resourceUnit(m, r.id, city, s, now);
       if (!u) { missing.push(r.id); continue; }
+      if (u.est) est.push(r.id);
       cost += r.buy * u.u;
     }
-    return { city, cost, missing };
-  }).sort((a, b) => a.missing.length - b.missing.length || a.cost - b.cost);
+    return { city, cost, missing, est };
+  }).sort((a, b) => a.missing.length - b.missing.length || a.est.length - b.est.length || a.cost - b.cost);
 }
 
 /* ---------- carrying it ---------- */
@@ -566,17 +568,20 @@ export function bestTrade(id, s, m, data, opts = {}, now = Date.now()) {
       if (!sale) continue;
       const profit = sale.net - buy.u;
       if (profit <= 0) continue;
-      const h = ((m.hist || {})[id] || {})[sc];
-      const perDay = h ? h.n : null;
+      const hs = ((m.hist || {})[id] || {})[sc], hb = ((m.hist || {})[id] || {})[bc];
+      const perDay = hs ? hs.n : null, buyPerDay = hb ? hb.n : null;
+      // with a sales limit set, a city with no sales data counts as selling none, and as having none to buy:
+      // the cheapest listing is often one or two, so buy no more than the buy city trades in those days either
+      const inDays = n => (opts.days > 0 ? (n != null ? Math.floor(n * opts.days) : 0) : Infinity);
       const caps = [['weight', w > 0 && opts.kg > 0 ? Math.floor(opts.kg / w) : Infinity],
         ['budget', opts.budget > 0 ? Math.floor(opts.budget / buy.u) : Infinity],
-        // with a sales limit set, a city with no sales data counts as selling none
-        ['sales', opts.days > 0 ? (perDay != null ? Math.floor(perDay * opts.days) : 0) : Infinity]];
+        ['sales', inDays(perDay)], ['supply', inDays(buyPerDay)]];
       const [limit, units] = caps.reduce((a, c) => (c[1] < a[1] ? c : a));
       const n = Number.isFinite(units) ? units : 0;
       const trip = n * profit;
       if (!best || trip > best.trip || (trip === best.trip && profit > best.profit)) {
-        best = { id, buy, sell: sale, profit, margin: profit / buy.u, units: n, limit, trip, perDay, kg: n * w, noHist: perDay == null };
+        best = { id, buy, sell: sale, profit, margin: profit / buy.u, units: n, limit, trip, perDay, buyPerDay, kg: n * w,
+          noHist: perDay == null, noBuyHist: buyPerDay == null };
       }
     }
   }
