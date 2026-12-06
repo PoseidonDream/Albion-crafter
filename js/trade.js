@@ -1,7 +1,7 @@
 // Trade page: buy in one city, carry it, sell in another. Ranks items by profit per trip with the
 // mount, silver and sales you have.
-import * as C from './calc.js?v=16';
-import * as M from './market.js?v=2'; // ?v: picks up the all-qualities sales history
+import * as C from './calc.js?v=17';
+import * as M from './market.js?v=3'; // ?v: picks up the all-qualities sales history
 import * as P from './profile.js';
 import * as I from './i18n.js';
 

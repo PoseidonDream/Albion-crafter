@@ -203,6 +203,10 @@ test('journal profit is added per craft', () => {
   const m2 = { prices: { ...m.prices, T4_JOURNAL_WARRIOR_FULL: undefined } };
   const e2 = C.evaluate(sword, S(), m2, data, T);
   assert.equal(e2.jv, 0); assert.equal(e2.priced, true);
+  // A full journal worth less than an empty one: left out, not counted as a loss
+  const m3 = { prices: { ...m.prices, T4_JOURNAL_WARRIOR_FULL: { Lymhurst: { s: 1000, sd: at } } } };
+  const e3 = C.evaluate(sword, S(), m3, data, T);
+  assert.ok(e3.journal.value < 0); assert.equal(e3.jv, 0); near(e3.profitN, off.profitN);
   // Potions and refining fill no journal
   assert.equal(item('T4_POTION_HEAL').j, undefined);
   assert.equal(item('T5_METALBAR').j, undefined);
@@ -625,4 +629,32 @@ test('the best city to sell in is one where it sells', () => {
   const mats = { T4_METALBAR: { Lymhurst: { s: 100, sd: at } }, T4_LEATHER: { Lymhurst: { s: 200, sd: at } } };
   const e = C.evaluate(sword, S({ fallbackSell: true }), { prices: { ...mats, T4_MAIN_SWORD: m.prices.X }, hist: { T4_MAIN_SWORD: { Thetford: { avg: 7000, n: 3 } } } }, data, T);
   assert.deepEqual([e.sale.city, e.sale.insteadOf, e.perDay], ['Thetford', 'Lymhurst', 3]);
+});
+
+test('an item that sells most days is measured up to its last day of data, not up to today', () => {
+  const now = Date.parse('2026-12-06T12:00:00Z'), day = n => new Date(now - n * 864e5).toISOString().slice(0, 10) + 'T00:00:00';
+  const row = (item_id, quality, data) => ({ item_id, location: 'Lymhurst', quality, data: data.map(([d, item_count, avg_price]) => ({ timestamp: day(d), item_count, avg_price })) });
+  const week = (from, n, p) => Array.from({ length: 7 }, (_, i) => [from + i, n, p]);
+  const h = M.parseHistory([
+    row('A', 1, week(12, 10, 100)), row('A', 2, week(12, 5, 130)),   // sold every day until 12 days ago, then no data
+    row('B', 1, [[10, 4, 50], [15, 2, 60]]),                          // two sales days: rare, measured as before
+    row('C', 1, week(1, 3, 70)), row('C', 5, [[20, 1, 999]])          // sells every day up to yesterday
+  ], {}, now);
+  const a = h.A.Lymhurst, b = h.B.Lymhurst, c = h.C.Lymhurst;
+  assert.deepEqual([a.n, a.avg, a.w, a.at], [15, 110, undefined, Date.parse(day(12) + 'Z')]); // 15 a day, (10*100 + 5*130) / 15
+  near(b.n, 6 / 28); assert.deepEqual([b.w, b.at, b.avg], [28, undefined, 53]);            // nothing in 7 days: the 4-week pace
+  near(c.n, 3); assert.equal(c.at, Date.parse(day(1) + 'Z'));                             // the Masterpiece 20 days ago is outside the week
+});
+
+test('a trip prices every material it can, using an estimate rather than leaving one out', () => {
+  const it = item('T6_SHOES_LEATHER_FEY@2'), [[lea], [art]] = it.r;
+  const home = C.craftCityFor(it, S(), data);
+  const m = { prices: { [lea]: { Martlock: { s: 26000, sd: at } } },
+    hist: { [lea]: { [home]: { avg: 28000, n: 50 } }, [art]: { 'Fort Sterling': { avg: 170000, n: 7 } } } };
+  // one extra city: Fort Sterling for the artifact (only an estimate there), the leather at its estimate at home
+  const r = C.routePlan(it, S({ estimate: true }), data, m, 1, T);
+  assert.deepEqual([r.missing, r.plan[art], r.plan[lea], r.cities], [0, 'Fort Sterling', home, ['Fort Sterling']]);
+  // two extra cities: the real leather price wins over the estimate
+  const r2 = C.routePlan(it, S({ estimate: true }), data, m, 2, T);
+  assert.deepEqual([r2.missing, r2.plan[lea], r2.ests], [0, 'Martlock', 1]);
 });

@@ -1,9 +1,9 @@
 // Refining planner: one resource at a time, every tier and enchantment, with live prices.
-import * as C from './calc.js?v=16'; // ?v: a cached older copy can't be mixed in
-import * as M from './market.js?v=2'; // ?v: picks up the all-qualities sales history
+import * as C from './calc.js?v=17'; // ?v: a cached older copy can't be mixed in
+import * as M from './market.js?v=3'; // ?v: picks up the all-qualities sales history
 import * as P from './profile.js';
 import * as L from './levels.js';
-import * as H from './haul.js?v=16';
+import * as H from './haul.js?v=17';
 import * as I from './i18n.js';
 
 /* ---------- helpers ---------- */
@@ -64,6 +64,8 @@ function settings(extra = {}) {
   };
 }
 const nameOf = id => D.names[id.replace(/@\d$/, '')] || id;
+// Market history goes up to the last time a player with the data client looked; say so when that's 2+ days back.
+const dataAge = at => { const d = at ? Math.floor((Date.now() - at) / 864e5) : 0; return d >= 2 ? ` (data ${d} days old)` : ''; };
 const resOf = it => it.c.replace('refine_', '');
 const tag = it => `<span class="tag skip mono">${it.t}.${it.e}</span>`;
 const UNITS = 1000; // refines shown when neither silver nor days are set, or a price is missing
@@ -383,8 +385,8 @@ function renderDetail(it, s) {
   const vol = id => {
     const vals = C.MARKETS.map(c => (MK.hist[id] || {})[c] || null);
     const top = Math.max(0, ...vals.map(h => (h ? h.n : 0)));
-    return '<span class="rl" title="How many sold a day on average over the last 7 days (4 weeks if none sold in 7)">Sold / day</span>' +
-      vals.map((h, i) => `<span class="pc vol${h && h.n === top && top > 0 ? ' best' : ''}${C.MARKETS[i] === city ? ' home' : ''}" title="${esc(C.MARKETS[i])}${h ? ': ' + fmt1(h.n) + ' sold a day' + (h.w ? ' over the last 4 weeks' : '') : ''}">${h ? fmt1(h.n) : '\u2014'}</span>`).join('');
+    return '<span class="rl" title="How many sold a day on average over the last 7 days (4 weeks if none sold in 7). For items that sell most days: the last 7 days with data.">Sold / day</span>' +
+      vals.map((h, i) => `<span class="pc vol${h && h.n === top && top > 0 ? ' best' : ''}${C.MARKETS[i] === city ? ' home' : ''}" title="${esc(C.MARKETS[i])}${h ? ': ' + fmt1(h.n) + ' sold a day' + (h.w ? ' over the last 4 weeks' : '') + dataAge(h.at) : ''}">${h ? fmt1(h.n) : '\u2014'}</span>`).join('');
   };
   const nmCell = (id, sub) => `<div class="nm" style="grid-row:span 3"><b>${esc(nameOf(id))}</b><small>${sub}</small>
     <input type="number" min="0" step="1" inputmode="numeric" data-ov="${esc(id)}" value="${shared.overrides[id] || ''}" placeholder="your own price" aria-label="Your own price for ${esc(nameOf(id))}"></div>`;
@@ -460,7 +462,7 @@ function renderDetail(it, s) {
       <div class="card" style="padding:0">
         <h3 style="font-size:13px">Profit per unit</h3>
         <div class="scroll"><table><thead><tr><th>Scenario</th><th>Return</th><th>Cost</th><th>Profit</th><th>Margin</th><th>Per 1,000</th></tr></thead><tbody>${scenRows}</tbody></table></div>
-        <p class="note">Sells in ${esc(sellAt)} for ${e.sale ? fmt(e.sale.p) : '—'}${ok(e.perDay) ? ` · about ${fmt1(e.perDay)} sold a day${e.perW === 28 ? ' over the last 4 weeks' : ''}` : ''}. Refining doesn’t fill laborer journals: in the game files they fill from gathering or from crafting gear, so there is no journal profit here.</p>
+        <p class="note">Sells in ${esc(sellAt)} for ${e.sale ? fmt(e.sale.p) : '—'}${ok(e.perDay) ? ` · about ${fmt1(e.perDay)} sold a day${e.perW === 28 ? ' over the last 4 weeks' : ''}${dataAge(e.perAt)}` : ''}. Refining doesn’t fill laborer journals: in the game files they fill from gathering or from crafting gear, so there is no journal profit here.</p>
         ${e.sale && e.sale.listed ? `<p class="note">${esc(nameOf(e.item.id))} is listed at ${fmt(e.sale.listed)} in ${esc(sellAt)}, but it sold for ${fmt(e.sale.p)} on average there over the last ${e.sale.aw ? '4 weeks' : '7 days'}, so this counts ${fmt(e.sale.p)}.</p>` : ''}
       </div>
       <div class="card" style="padding:0">

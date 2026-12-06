@@ -49,7 +49,7 @@ const TR = {
   // item panel
   'Every tier and enchantment': 'Tüm kademe ve efsunlar', 'Buy materials': 'Malzeme al', 'Craft': 'Üret', 'Craft and sell': 'Üret ve sat', 'Sell': 'Sat', 'Already have': 'Zaten var',
   'Your own stock': 'Kendi stoğun', 'No price yet': 'Henüz fiyat yok', 'You spend': 'Harcadığın', 'You get after tax': 'Vergi sonrası eline geçen', 'Profit': 'Kâr', 'Focus used': 'Kullanılan odak',
-  'Days to sell': 'Satış süresi (gün)', 'none': 'yok', 'off': 'kapalı', 'no price': 'fiyat yok', 'no sales data': 'satış verisi yok',
+  'Days to sell': 'Satış süresi (gün)', 'none': 'yok', 'off': 'kapalı', 'left out': 'dahil değil', 'no price': 'fiyat yok', 'no sales data': 'satış verisi yok',
   'Buy everything in one city': 'Her şeyi tek şehirden al', 'Buy everything in': 'Hepsini al', 'Materials cost': 'Malzeme maliyeti', 'cheapest': 'en ucuz',
   'Carry it: which mount': 'Taşıma: hangi binek', 'Mount': 'Binek', 'Carries (kg)': 'Taşır (kg)', 'Cheapest price': 'En ucuz fiyat', 'Silver per kg': 'Kg başına gümüş', 'Trips': 'Sefer',
   'Plan another weight': 'Başka bir ağırlık planla', 'Back to this load': 'Bu yüke dön', 'Mount prices are the cheapest in any city.': 'Binek fiyatları herhangi bir şehirdeki en ucuz fiyattır.',
@@ -134,9 +134,9 @@ const TR = {
   'The highest price someone is offering. Post your own order at about this price and wait for sellers. Usually cheaper; adds a 2.5% fee.': 'Birinin önerdiği en yüksek fiyat. Kendi emrini bu fiyat civarında ver ve satıcıları bekle. Genelde daha ucuz; %2,5 ücret ekler.',
   'List your items at about the cheapest current price and wait for buyers. 2.5% fee plus tax.': 'Eşyalarını şu anki en ucuz fiyat civarında listele ve alıcıları bekle. %2,5 ücret artı vergi.',
   'List at about the cheapest current price and wait for buyers. 2.5% fee plus tax.': 'Şu anki en ucuz fiyat civarında listele ve alıcıları bekle. %2,5 ücret artı vergi.',
-  "How many sold a day in that city, every quality, on average over the last 7 days (or 4 weeks if none sold in 7). Selling more than this takes longer; for materials it shows where they're traded most.": 'O şehirde her kaliteden, son 7 günde (7 günde hiç satılmadıysa son 4 haftada) ortalama günde kaç tane satıldığı. Bundan fazlasını satmak daha uzun sürer; malzemelerde en çok nerede alınıp satıldığını gösterir.',
-  'How many sold a day, every quality, on average over the last 7 days (4 weeks if none sold in 7)': 'Her kaliteden, son 7 günde (7 günde hiç satılmadıysa son 4 haftada) ortalama günde kaç tane satıldığı',
-  'How many sold a day on average over the last 7 days (4 weeks if none sold in 7)': 'Son 7 günde (7 günde hiç satılmadıysa son 4 haftada) ortalama günde kaç tane satıldığı',
+  "How many sold a day in that city, every quality, on average over the last 7 days (or 4 weeks if none sold in 7). Market history only goes up to the last time a player with the data client looked, often days ago, so for items that sell most days it is the last 7 days with data (“data 6 days old”). Selling more than this takes longer; for materials it shows where they're traded most.": 'O şehirde her kaliteden, son 7 günde (7 günde hiç satılmadıysa son 4 haftada) ortalama günde kaç tane satıldığı. Pazar geçmişi yalnızca data client açık bir oyuncunun en son baktığı güne kadar gider, bu çoğu zaman birkaç gün öncedir; bu yüzden neredeyse her gün satılan eşyalarda verisi olan son 7 gündür (“veri 6 günlük”). Bundan fazlasını satmak daha uzun sürer; malzemelerde en çok nerede alınıp satıldığını gösterir.',
+  'How many sold a day, every quality, on average over the last 7 days (4 weeks if none sold in 7). For items that sell most days: the last 7 days with data.': 'Her kaliteden, son 7 günde (7 günde hiç satılmadıysa son 4 haftada) ortalama günde kaç tane satıldığı. Neredeyse her gün satılan eşyalarda: verisi olan son 7 gün.',
+  'How many sold a day on average over the last 7 days (4 weeks if none sold in 7). For items that sell most days: the last 7 days with data.': 'Son 7 günde (7 günde hiç satılmadıysa son 4 haftada) ortalama günde kaç tane satıldığı. Neredeyse her gün satılan eşyalarda: verisi olan son 7 gün.',
   'Average price it actually sold for over the last 7 days (4 weeks if none sold in 7)': 'Son 7 günde (7 günde hiç satılmadıysa son 4 haftada) gerçekte satıldığı ortalama fiyat',
   'Prices come from players who browse the market with the Albion Data Client running. Run it, look at the missing items in that city’s market in game, then press Refresh prices.': 'Fiyatlar, Albion Data Client açıkken pazara bakan oyunculardan gelir. Onu çalıştır, oyunda eksik eşyalara o şehrin pazarında bak, sonra Fiyatları yenile’ye bas.',
   'Get the Albion Data Client': 'Albion Data Client’ı indir',
@@ -289,8 +289,9 @@ const PATTERNS = [
   [/^Last 7 days: (.+?) on average\. About ([\d.,]+) sold a day over 30 days\.$/, 'Son 7 gün: ortalama $1. 30 günde günde yaklaşık $2 satıldı.'],
   [/^Only Excellent or Masterpiece quality sold here in the last 30 days, so there is no price line\. About ([\d.,]+) sold a day\.$/, 'Burada son 30 günde yalnızca Mükemmel ya da Şaheser kalite satıldı, bu yüzden fiyat çizgisi yok. Günde yaklaşık $1 satıldı.'],
   [/^against the 30-day ([\d,]+)\. About ([\d.,]+) sold a day over 30 days\.$/, '(30 günlük ortalama $1). 30 günde günde yaklaşık $2 satıldı.'],
-  [/^About ([\d.,]+) sell a day in (.+?)(, last 4 weeks)?\. (.*)$/, (m, n, c, w, rest) => `${c} şehrinde ${w ? 'son 4 haftada ' : ''}günde yaklaşık ${n} satılıyor. ${rest}`],
+  [/^About ([\d.,]+) sell a day in (.+?)(, last 4 weeks)?( \(data [\d,]+ days old\))?\. (.*)$/, (m, n, c, w, a, rest) => `${c} şehrinde ${w ? 'son 4 haftada ' : ''}günde yaklaşık ${n} satılıyor${a || ''}. ${rest}`],
   [/^Type it to match the game exactly for every tier and enchantment of (.+)\.$/, '$1 için her kademe ve efsunda oyunla birebir eşleşmesi için yaz.'],
+  [/^Filling journals loses silver at these prices: a full one sells for ([\d,]+) after tax, less than the ([\d,]+) an empty one costs\. So this leaves them out\.$/, 'Bu fiyatlarla günlük doldurmak gümüş kaybettirir: dolu biri vergiden sonra $1 eder, boş birinin fiyatı olan $2’den az. Bu yüzden günlükler hesaba katılmıyor.'],
   [/^Each craft fills ([\d.]+)% of an? (.+) \(([\d.]+) crafts per journal\)(?:: empty ([\d,]+), full sells for ([\d,]+))?\.$/, (m, p, j, n, e, f) => `Her üretim bir ${j} günlüğünün %${p} kadarını doldurur (günlük başına ${n} üretim)${e ? `: boş ${e}, dolu ${f}` : ''}.`],
   [/^For your ([\d,]+) crafts\.$/, '$1 üretimin için.'],
   [/^([\d,]+) with focus \/ ([\d,]+) without$/, '$1 odakla / $2 odaksız'],
@@ -338,7 +339,7 @@ const TOKENS = [
   [/ · ~([\d.,]+) days of trading here(, may fill slowly)?/g, (m, d, slow) => ` · burada ~${d} günlük ticaret${slow ? ', yavaş dolabilir' : ''}`],
   [/ · ([\d.]+%) a day on your silver/g, ' · gümüşüne günde $1'], [/\/hour\b/g, '/saat'],
   [/ at ([\d,]+)(?= \(|$| ·)/g, ' @ $1'], [/\bTax 4% with Premium\./g, 'Vergi: Premium ile %4.'], [/\bTax 8% without Premium\./g, 'Vergi: Premium olmadan %8.'],
-  [/\bStation fee ([\d,]+) per craft\./g, 'İstasyon ücreti: üretim başına $1.'], [/ sold a day over the last 4 weeks\b/g, ' satılıyor (günde, son 4 hafta)'], [/ at about ([\d,]+)$/, ', ortalama $1'], [/ sold a day\b/g, ' satılıyor (günde)'], [/, last 4 weeks\b/g, ', son 4 hafta'],
+  [/\bStation fee ([\d,]+) per craft\./g, 'İstasyon ücreti: üretim başına $1.'], [/ sold a day over the last 4 weeks\b/g, ' satılıyor (günde, son 4 hafta)'], [/ at about ([\d,]+)$/, ', ortalama $1'], [/ sold a day\b/g, ' satılıyor (günde)'], [/, last 4 weeks\b/g, ', son 4 hafta'], [/ \(data ([\d,]+) days old\)/g, ' (veri $1 günlük)'],
   [/\bfull in (\d+) days?\b/g, '$1 günde dolar'], [/\ba day\b/g, 'günde'], [/\bfocus refills only with Premium\b/g, 'odak sadece Premium ile dolar']
 ];
 

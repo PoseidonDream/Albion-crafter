@@ -1,9 +1,9 @@
 // Crafting page: rank crafts for the trip you're willing to make (left), work out one item in detail (right).
-import * as C from './calc.js?v=16'; // ?v: a cached older copy can't be mixed in
-import * as M from './market.js?v=2'; // ?v: picks up the all-qualities sales history
+import * as C from './calc.js?v=17'; // ?v: a cached older copy can't be mixed in
+import * as M from './market.js?v=3'; // ?v: picks up the all-qualities sales history
 import * as P from './profile.js';
 import * as L from './levels.js';
-import * as H from './haul.js?v=16';
+import * as H from './haul.js?v=17';
 import * as I from './i18n.js';
 
 /* ---------- helpers ---------- */
@@ -47,7 +47,9 @@ let bench = { id: null, picks: {}, sellPin: null, haulKg: null, trendCity: null 
 const detail = new Map();   // 'server|id' -> { q: quality prices, series: 30-day sales } for the open item
 const refItems = new Map(); // refined material id -> its refining recipe
 const SLOW_DAYS = 3;        // a batch that takes longer than this to sell gets a warning
-const SOLD_HELP = 'How many sold a day, every quality, on average over the last 7 days (4 weeks if none sold in 7)';
+const SOLD_HELP = 'How many sold a day, every quality, on average over the last 7 days (4 weeks if none sold in 7). For items that sell most days: the last 7 days with data.';
+// Market history goes up to the last time a player with the data client looked; say so when that's 2+ days back.
+const dataAge = at => { const d = at ? Math.floor((Date.now() - at) / 864e5) : 0; return d >= 2 ? ` (data ${d} days old)` : ''; };
 // Market data only exists where players with the data client have looked; this says how to add more.
 const gapNote = () => `<p class="note">Prices come from players who browse the market with the Albion Data Client running. Run it, look at the missing items in that city’s market in game, then press Refresh prices. <a href="https://github.com/ao-data/albiondata-client" target="_blank" rel="noopener">Get the Albion Data Client</a></p>`;
 let autoSel = false;
@@ -123,7 +125,7 @@ function trip(it, extra = +S.extra, picks = null, sellPin = null) {
   return e;
 }
 // Silver a batch takes up front: materials and fees, plus the empty journals it fills.
-const spendOf = (e, b) => b.cost + (S.journals && e.journal && e.journal.value != null ? Math.floor(b.journalCount + 1e-9) * e.journal.empty.u : 0);
+const spendOf = (e, b) => b.cost + (S.journals && e.journal && e.journal.value > 0 ? Math.floor(b.journalCount + 1e-9) * e.journal.empty.u : 0);
 // How many crafts: as many as your silver pays for, and no more than the sell city sells in the
 // days you set. One when neither is set (or a material has no price and no days are set). When not
 // even one fits, one is shown and `e.over` (what one craft costs, more than your silver) or
@@ -813,7 +815,7 @@ function renderBench() {
   const craftAt = e.craftCity === 'custom' ? 'your hideout' : e.craftCity, home = homeOf(e);
   const st = STATUS[e.status];
   const bonus = Math.round((e.pb - (+S.daily || 0) / 100) * 100);
-  const j = e.journal, jOn = !!(S.journals && j && j.value != null);
+  const j = e.journal, jOn = !!(S.journals && j && j.value > 0), jLoses = !!(S.journals && j && j.value != null && j.value <= 0);
   const sellCity = e.sale ? e.sale.city : e.sellCity;
 
   // Tier x enchantment grid for this item
@@ -896,7 +898,7 @@ function renderBench() {
     const vals = C.SELL_MARKETS.map(c => (sell || c !== 'Black Market' ? ((MK.hist[id] || {})[c] || null) : null));
     const top = Math.max(0, ...vals.map(h => (h ? h.n : 0)));
     return `<span class="rl" title="${esc(SOLD_HELP)}">Sold / day</span>` +
-      vals.map((h, i) => h ? `<span class="pcb vol${h.n === top && top > 0 ? ' best' : ''}" title="${esc(C.SELL_MARKETS[i])}: ${fmt1(h.n)} sold a day${h.w ? ' over the last 4 weeks' : ''}${h.avg ? ' at about ' + fmt(h.avg) : ''}">${fmt1(h.n)}</span>`
+      vals.map((h, i) => h ? `<span class="pcb vol${h.n === top && top > 0 ? ' best' : ''}" title="${esc(C.SELL_MARKETS[i])}: ${fmt1(h.n)} sold a day${h.w ? ' over the last 4 weeks' : ''}${dataAge(h.at)}${h.avg ? ' at about ' + fmt(h.avg) : ''}">${fmt1(h.n)}</span>`
         : '<span class="pcb vol empty" aria-hidden="true">—</span>').join('');
   };
   const matRows = it.r.map(([id, qty, noReturn], i) => {
@@ -977,16 +979,17 @@ function renderBench() {
       <div class="totals">
         <div class="tot"><span>You spend</span><b>${fmt(spend)}</b>${+S.budget > 0 && !e.over && !e.missing.length ? `<span>of your ${fmt(S.budget)}</span>` : ''}</div>
         <div class="tot"><span>You get after tax</span><b>${e.sale ? fmt(get) : '—'}</b></div>
-        ${j ? `<div class="tot"><span>Journals</span><b class="${jOn ? cls(b.journals) : 'muted'}">${jOn ? fmtS(b.journals) : j.value == null ? 'no price' : 'off'}</b></div>` : ''}
+        ${j ? `<div class="tot"><span>Journals</span><b class="${jOn ? cls(b.journals) : 'muted'}">${jOn ? fmtS(b.journals) : j.value == null ? 'no price' : jLoses ? 'left out' : 'off'}</b></div>` : ''}
         <div class="tot"><span>Profit</span><b class="${cls(e.priced ? b.profit : null)}">${e.priced ? fmtS(b.profit) : '—'}</b></div>
         <div class="tot"><span>Focus used</span><b>${b.focusUsed ? fmt(b.focusUsed) : 'none'}</b>${S.useFocus && e.fc && !b.Nf ? `<span>one craft needs ${fmt(e.fc)}, you have ${fmt(S.focus)}</span>` : ''}</div>
-        <div class="tot"><span>Days to sell</span><b class="${days > slowAt() ? 'neg' : ''}">${ok(days) ? fmt1(days) : '—'}</b><span>${ok(e.perDay) ? `${fmt1(e.perDay)} sell a day in ${esc(sellCity)}${e.perW === 28 ? ', last 4 weeks' : ''}` : 'no sales data'}</span></div>
+        <div class="tot"><span>Days to sell</span><b class="${days > slowAt() ? 'neg' : ''}">${ok(days) ? fmt1(days) : '—'}</b><span>${ok(e.perDay) ? `${fmt1(e.perDay)} sell a day in ${esc(sellCity)}${e.perW === 28 ? ', last 4 weeks' : ''}${dataAge(e.perAt)}` : 'no sales data'}</span></div>
         <div class="tot"><span>Return on silver</span><b class="${cls(e.priced ? e.roi : null)}">${e.priced && ok(e.roi) ? pct(e.roi) : '—'}</b><span>${e.priced && ok(e.roiDay) ? `${pct(e.roiDay)} a day while it sells` : ''}</span></div>
         <div class="tot"><span>Silver per hour</span><b class="${cls(e.priced ? e.sph : null)}">${e.priced ? fmtS(e.sph) : '—'}</b><span>for a ${fmt(S.tripMin)}-minute trip</span></div>
       </div>
       ${e.priced && gain > 0.5 ? `<p class="callout">Buying on the way earns <b>${fmtS(gain)}</b> more than buying everything in ${esc(home)}.</p>` : ''}
       ${lefts.length ? `<p class="note">Left over after the batch (the last craft's returns, and rounding up): ${lefts.map(r => `${fmt1(r.left)} × ${esc(nm(r.id))}`).join(', ')}, worth about ${fmt(b.leftValue)}. That's counted in the profit; use it in your next batch.</p>` : ''}
       ${j ? `<p class="note">Each craft fills ${fmt1(j.share * 100)}% of ${/^[AEIOU]/.test(journalName(j.id)) ? 'an' : 'a'} ${esc(journalName(j.id))} (${fmt1(j.perJournal)} crafts per journal)${j.empty && j.full ? `: empty ${fmt(j.empty.u)}, full sells for ${fmt(j.full.p)}` : ''}.</p>` : ''}
+      ${jLoses ? `<p class="note">Filling journals loses silver at these prices: a full one sells for ${fmt(j.full.net)} after tax, less than the ${fmt(j.empty.u)} an empty one costs. So this leaves them out.</p>` : ''}
       <div>${cmp}</div>
     </section>
 
@@ -1019,12 +1022,12 @@ function renderBench() {
           <dt>Sell order</dt><dd>List your items at about the cheapest current price and wait for buyers. 2.5% fee plus tax.</dd>
           <dt>Sell now</dt><dd>Sell instantly to the highest buy order. Tax only, usually less money.</dd>
           <dt>Sold for</dt><dd>What it actually sold for on average over the last 7 days, from Normal to Outstanding quality (they sell for about the same). If none sold in 7 days, the last 4 weeks.</dd>
-          <dt>Sold / day</dt><dd>How many sold a day in that city, every quality, on average over the last 7 days (or 4 weeks if none sold in 7). Selling more than this takes longer; for materials it shows where they're traded most.</dd>
+          <dt>Sold / day</dt><dd>How many sold a day in that city, every quality, on average over the last 7 days (or 4 weeks if none sold in 7). Market history only goes up to the last time a player with the data client looked, often days ago, so for items that sell most days it is the last 7 days with data (“data 6 days old”). Selling more than this takes longer; for materials it shows where they're traded most.</dd>
           <dt>✓</dt><dd>The kind of price the calculator is using. Switch it with the buttons above the table.</dd>
           <dt>Posting orders</dt><dd>Your trip suggests 1 silver above the top buy order and 1 below the cheapest listing, so yours is first in line.</dd>
         </dl>
       </details>
-      <p class="note">${hist && hist.avg ? `About ${fmt1(hist.n)} sell a day in ${esc(sellCity)}${hist.w ? ', last 4 weeks' : ''}. ` : ''}${e.fee ? `Station fee ${fmt(e.fee)} per craft. ` : ''}Tax ${S.premium ? '4% with Premium' : '8% without Premium'}.</p>
+      <p class="note">${hist && hist.avg ? `About ${fmt1(hist.n)} sell a day in ${esc(sellCity)}${hist.w ? ', last 4 weeks' : ''}${dataAge(hist.at)}. ` : ''}${e.fee ? `Station fee ${fmt(e.fee)} per craft. ` : ''}Tax ${S.premium ? '4% with Premium' : '8% without Premium'}.</p>
     </section>
 
     ${qualitySection(it, e, b, sellCity, det)}

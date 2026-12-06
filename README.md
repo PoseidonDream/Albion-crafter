@@ -22,6 +22,15 @@ uses Normal to Outstanding, which sell for about the same. Both cover the last 7
 sold in the last 7 (marked "last 4 weeks"). On real Europe data (December 2026) this gave a sell price to 6% → 48% of T5–T6 spears in
 Fort Sterling, and sales data to 0% → 71%.
 
+**Sales data stops where the last player looked.** A city's sales history only reaches the last time someone with the
+data client opened that item's history, often days ago, and the days since are missing, not days without sales. So for
+an item that sold on at least 4 of the 7 days up to its last day of data, *sold per day* and the average price use those
+7 days, and the item panel says how old they are ("data 6 days old"). Items that sell less often keep the rule above, so
+a single old sale isn't stretched into a daily pace. On the December 2026 data, 2,016 of 2,481 steady sellers' history
+ended 2 or more days back, and counting the missing days as zero had put their pace at a median of half the real one
+(a fifth for 1 in 10). With *Sell within 7 days*, that capped 140 of 645 crafts by sales instead of 86, and the list's
+total profit read 49M instead of 67M.
+
 **Filling the gaps.** The data only exists where a player running the
 [Albion Data Client](https://github.com/ao-data/albiondata-client) has looked at the market. If an item you care about
 has no price, run the client, open that item in the city's market in game, then press **Refresh prices** here.
@@ -115,6 +124,11 @@ With **When the sell city has no price, sell elsewhere** (More settings, on by d
 no recent sales in your sell city sells now to a buy order there if one is up, or else in the best city that has a
 price. The row then reads *sell Lymhurst (no price in Fort Sterling)* and the item panel says why. On real Europe data
 (December 2026) this took T5–T6 spears sold in Fort Sterling from 23 of 48 items priced to 45.
+
+**Buying on a trip.** With *Shop for materials in* set to +1 or +2 cities, the trip leaves the fewest materials without
+a price, then uses the fewest estimated prices, then costs the least. Before, a material with a real price only in a
+city the trip couldn't add was left unpriced even when the craft city had an estimate for it; this prices 4 more of the
+645 crafts above at .0–.2 and 12 more of 430 at .3–.4.
 
 **Where it sells.** When the site picks the city to sell in (*Sell in: Best city*, or the fallback above), a city where
 the item sold in the last 4 weeks beats one with no sales record, then a real price beats an estimate, then the most
@@ -226,6 +240,9 @@ Crafting gear fills Blacksmith's, Fletcher's, Imbuer's and Tinker's journals. Ea
 (from the game files; artifact and crystal items fill faster), so the crafting page adds
 share of a journal × (full journal price after tax − empty journal price) to the profit. Turn it off under
 *Count laborer journals*. Refining, potions and food don't fill any journal in the game files, so they get none.
+When a full journal sells for less after tax than an empty one costs (common for T4: 3,500 empty against 3,110 full
+in Lymhurst in December 2026, about 30% of the journals priced), filling them loses silver, so they're left out: no
+journal profit or loss, no empty journals to buy, and the item panel says why.
 
 ## How it's worked out
 
