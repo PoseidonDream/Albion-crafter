@@ -16,6 +16,16 @@ with profit per craft, margin, silver per focus point, and how many sell per day
 Prices load **live from the [Albion Online Data Project](https://www.albion-online-data.com/)** in your browser,
 for the Americas, Europe or Asia server. You don't need to paste anything.
 
+**Sales data counts every quality.** Crafted gear sells as Normal, Good, Outstanding, Excellent or Masterpiece, and
+Normal is only about a third of sales (Good alone sells more). *Sold per day* counts all of them; the average sale price
+uses Normal to Outstanding, which sell for about the same. Both cover the last 7 days, or the last 4 weeks when nothing
+sold in the last 7 (marked "last 4 weeks"). On real Europe data (December 2026) this gave a sell price to 6% → 48% of T5–T6 spears in
+Fort Sterling, and sales data to 0% → 71%.
+
+**Filling the gaps.** The data only exists where a player running the
+[Albion Data Client](https://github.com/ao-data/albiondata-client) has looked at the market. If an item you care about
+has no price, run the client, open that item in the city's market in game, then press **Refresh prices** here.
+
 ## Using it
 
 The crafting page has two halves.
@@ -26,7 +36,10 @@ as many crafts as that silver buys (materials, station fees and empty journals i
 your silver earns on each. Each row shows how many crafts that is, its route (for example *Thetford → Martlock →
 Lymhurst*), whether it pays with or only with focus, and how many sell a day. Items where one craft costs more than your
 silver go to the end, priced for one craft. Leave the box empty to compare one craft of each. Each item is crafted in its bonus city unless you pick another under *More settings*.
-Batches that would take more than 3 days to sell at the current pace are marked *slow*. Click ☆ to add an item to
+**Sell within (days)** caps each item at what its sell city sells in that many days at the last 7 days' pace, so the
+list ranks what you can actually sell in time instead of cheap items that would take weeks. Items with no sales there,
+or fewer than one craft's worth, go to the end. With the silver box empty, each item gets all that sells in those days.
+Batches that would take more than 3 days (or the days you set) to sell at the current pace are marked *slow*. Click ☆ to add an item to
 **★ Favorites** (in the category list) for a quick daily check, and **Download CSV** saves the list as a spreadsheet.
 
 **From raw resources** (in the item panel): buy the raw resources, refine them in their bonus city, then craft. It
@@ -69,8 +82,8 @@ under *More settings*).
   kg and trips needed.
   Type another weight to plan a bigger haul.
 - **Prices in every city**: for each material, its **Buy now** price (cheapest seller) and **Buy order** price
-  (highest bid); for the item, its **Sell order**, **Sell now** and 7-day **Sold for** prices, and for both, how many
-  **sold per day** in each city. Green is the best in each row and ✓ marks the kind of price being used. Click any price
+  (highest bid); for the item, its **Sell order**, **Sell now** and recent **Sold for** prices, and for both, how many
+  **sold per day** in each city (every quality). Green is the best in each row and ✓ marks the kind of price being used. Click any price
   to buy or sell there; the trip and profit update.
   *What do these prices mean?* under the table explains each term. Type a price in *your own price* for materials you
   gathered yourself.
@@ -90,7 +103,7 @@ saved in your browser and every page and open tab follows it.
 
 **Missing prices.** Enchanted gear often has no sell order up in a city. With **Estimate missing prices from recent
 sales** (More settings, on by default), a city with no current price uses what the item sold for there on average over
-the last 7 days, or else the last price seen; those profits are marked **≈ estimate** and the item panel says which
+the last 7 days (or 4 weeks if none sold in 7), or else the last price seen; those profits are marked **≈ estimate** and the item panel says which
 price was estimated. A real price always beats an estimate, and the Trade page never uses them. Items with no price at
 all stay in the list, at the end, with what's missing (for example "no sell price in Bridgewatch"); click one to type
 your own price, or try selling in the Best city.
@@ -154,7 +167,8 @@ Opening it asks first, then fills those masteries in for that character in your 
 - For the selected tier: every city's price for the raw resource, the previous tier's refined resource and the product,
   profit with and without focus and on bonus days, and a batch plan that says which buy orders to place in which city.
   The batch is as many refines as your **Silver to spend** (at the top) buys, materials and station fees included;
-  leave it empty for 1,000. **As many as my focus allows** sets the silver to what your focus covers.
+  leave it empty for 1,000. **Sell within (days)** caps the batch, and the *For your silver* grid, at what the sell
+  city sells in that many days. **As many as my focus allows** sets the silver to what your focus covers.
 - **Buy everything in one city** and **Carry it: which mount**, as on the crafting page; clicking a city sets
   *Buy in* to that city only.
 - How many of each material and product sold per day in every city.

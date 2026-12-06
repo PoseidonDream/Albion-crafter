@@ -13,6 +13,8 @@ const MAX_URL = 3900;           // the API rejects URLs over 4096 characters
 const PARALLEL = 2;             // the API allows 180 requests a minute
 const REUSE_MIN = 30;           // prices younger than this are not fetched again unless asked
 const HIST_DAYS = 7;
+const HIST_BACK = 28;           // look this far back when nothing sold in the last 7 days
+const PRICE_Q = 3;              // Normal, Good and Outstanding sell for about the same; Excellent and Masterpiece for more
 
 const parseDate = v => {
   if (!v || v.startsWith('0001')) return 0;
@@ -44,9 +46,9 @@ export function priceRequests(server, ids) {
 }
 
 export function historyRequests(server, ids, now = new Date()) {
-  const from = new Date(now.getTime() - (HIST_DAYS + 1) * 864e5);
+  const from = new Date(now.getTime() - (HIST_BACK + 1) * 864e5);
   const base = `${SERVERS[server].host}/api/v2/stats/history/`;
-  const q = `.json?locations=${locationQuery()}&qualities=1&time-scale=24&date=${mdy(from)}&end_date=${mdy(now)}`;
+  const q = `.json?locations=${locationQuery()}&qualities=1,2,3,4,5&time-scale=24&date=${mdy(from)}&end_date=${mdy(now)}`;
   return chunk(ids, base.length + q.length).map(c => ({ url: base + c.join(',') + q, ids: c }));
 }
 
@@ -61,19 +63,32 @@ export function parsePrices(rows, into = {}) {
   return into;
 }
 
-// Rows from /history -> { id: { city: { avg, n } } }: average sale price and sold per day, last 7 days.
+// Rows from /history -> { id: { city: { avg, n, w? } } }, every quality counted together:
+//   n    sold a day over the last 7 days, or over the last 28 when nothing sold in the last 7 (then w = 28)
+//   avg  average sale price of Normal to Outstanding quality (they sell for about the same), last 7 days,
+//        else the last 28 (then aw = 28)
+// Only counting Normal quality missed most sales: Good alone sells more than Normal.
 export function parseHistory(rows, into = {}, now = Date.now()) {
-  const since = now - HIST_DAYS * 864e5 - 12 * 3600e3;
+  const slack = 12 * 3600e3, cut7 = now - HIST_DAYS * 864e5 - slack, cut28 = now - HIST_BACK * 864e5 - slack;
+  const acc = {};
   for (const r of rows || []) {
-    if (!r || !r.item_id || !Array.isArray(r.data) || (r.quality && r.quality !== 1)) continue;
-    const city = normCity(r.location || r.city || '');
-    let count = 0, silver = 0;
+    if (!r || !r.item_id || !Array.isArray(r.data)) continue;
+    const q = +r.quality || 1, city = normCity(r.location || r.city || '');
+    const byCity = acc[r.item_id] || (acc[r.item_id] = {});
+    const a = byCity[city] || (byCity[city] = { n7: 0, n28: 0, c7: 0, s7: 0, c28: 0, s28: 0 });
     for (const p of r.data) {
-      if (parseDate(p.timestamp) < since) continue;
-      count += +p.item_count || 0;
-      silver += (+p.avg_price || 0) * (+p.item_count || 0);
+      const t = parseDate(p.timestamp), n = +p.item_count || 0;
+      if (t < cut28 || !n) continue;
+      const v = (+p.avg_price || 0) * n, recent = t >= cut7, priced = q <= PRICE_Q;
+      a.n28 += n; if (priced) { a.c28 += n; a.s28 += v; }
+      if (recent) { a.n7 += n; if (priced) { a.c7 += n; a.s7 += v; } }
     }
-    (into[r.item_id] || (into[r.item_id] = {}))[city] = { avg: count ? Math.round(silver / count) : 0, n: count / HIST_DAYS };
+  }
+  for (const id in acc) for (const city in acc[id]) {
+    const a = acc[id][city], back = !a.n7 && a.n28 > 0;
+    const c = a.c7 || a.c28, s = a.c7 ? a.s7 : a.s28;
+    (into[id] || (into[id] = {}))[city] = { avg: c ? Math.round(s / c) : 0, n: back ? a.n28 / HIST_BACK : a.n7 / HIST_DAYS,
+      ...(back ? { w: HIST_BACK } : {}), ...(!a.c7 && a.c28 ? { aw: HIST_BACK } : {}) };
   }
   return into;
 }
@@ -107,15 +122,16 @@ async function getJson(url, signal) {
 /* ---------- cache ---------- */
 
 const KEY = server => 'aoc.market.v1.' + server;
+const HIST_VER = 2; // 2: every quality, 4 weeks back. Sales history saved under an older rule is fetched again.
 
-export function emptyMarket() { return { prices: {}, hist: {}, pAt: {}, hAt: {} }; }
+export function emptyMarket() { return { prices: {}, hist: {}, pAt: {}, hAt: {}, hv: HIST_VER }; }
 
 export function loadMarket(server) {
   try {
     const raw = localStorage.getItem(KEY(server));
     if (raw) {
       const m = JSON.parse(raw);
-      if (m && m.prices && m.hist) return { pAt: {}, hAt: {}, ...m };
+      if (m && m.prices && m.hist) return m.hv === HIST_VER ? { pAt: {}, hAt: {}, ...m } : { pAt: {}, ...m, hist: {}, hAt: {}, hv: HIST_VER };
     }
   } catch { /* storage blocked or corrupt */ }
   return emptyMarket();
@@ -203,18 +219,27 @@ export function parseQualityPrices(rows) {
 export const qualityUrl = (server, id) => `${SERVERS[server].host}/api/v2/stats/prices/${encodeURIComponent(id)}.json?locations=${locationQuery()}&qualities=1,2,3,4,5`;
 export async function qualityPrices(server, id, signal) { return parseQualityPrices(await getJson(qualityUrl(server, id), signal)); }
 
-// Daily sales of one item over `days` days: { city: [{ t, avg, n }] } oldest first.
+// Daily sales of one item over `days` days: { city: [{ t, avg, n }] } oldest first. n counts every
+// quality; avg is the average price of Normal to Outstanding (0 on a day only better ones sold).
 export function parseSeries(rows) {
-  const out = {};
+  const by = {};
   for (const r of rows || []) {
-    if (!r || !Array.isArray(r.data) || (r.quality && r.quality !== 1)) continue;
-    const city = normCity(r.location || r.city || '');
-    out[city] = r.data.map(p => ({ t: parseDate(p.timestamp), avg: +p.avg_price || 0, n: +p.item_count || 0 })).filter(p => p.t).sort((a, b) => a.t - b.t);
+    if (!r || !Array.isArray(r.data)) continue;
+    const q = +r.quality || 1, days = by[normCity(r.location || r.city || '')] ||= {};
+    for (const p of r.data) {
+      const t = parseDate(p.timestamp), n = +p.item_count || 0;
+      if (!t) continue;
+      const d = days[t] ||= { t, n: 0, c: 0, s: 0 };
+      d.n += n;
+      if (q <= PRICE_Q) { d.c += n; d.s += (+p.avg_price || 0) * n; }
+    }
   }
+  const out = {};
+  for (const city in by) out[city] = Object.values(by[city]).map(d => ({ t: d.t, avg: d.c ? Math.round(d.s / d.c) : 0, n: d.n })).sort((a, b) => a.t - b.t);
   return out;
 }
 export const seriesUrl = (server, id, days = 30, now = new Date()) => {
   const from = new Date(now.getTime() - days * 864e5);
-  return `${SERVERS[server].host}/api/v2/stats/history/${encodeURIComponent(id)}.json?locations=${locationQuery()}&qualities=1&time-scale=24&date=${mdy(from)}&end_date=${mdy(now)}`;
+  return `${SERVERS[server].host}/api/v2/stats/history/${encodeURIComponent(id)}.json?locations=${locationQuery()}&qualities=1,2,3,4,5&time-scale=24&date=${mdy(from)}&end_date=${mdy(now)}`;
 };
 export async function salesSeries(server, id, days = 30, signal) { return parseSeries(await getJson(seriesUrl(server, id, days), signal)); }

@@ -14,11 +14,12 @@
 //   buyPlan    { resourceId: city } to buy given resources in given cities (see routePlan)
 //   skipSell   markets never picked as the best place to sell (e.g. CAERLEON: Caerleon and its Black Market)
 //   skipBuy    markets never picked as the cheapest place to buy
-//   estimate   true: with no current price in a city, use its 7-day average sale price, then an older
+//   estimate   true: with no current price in a city, use its recent average sale price, then an older
 //              price (past maxAge); those prices carry est: 'avg' | 'old'. Real prices still win.
 //   avoid      markets never used at all: not to buy, sell or craft in, not on a route (e.g. BRECILIEN, in the mists)
 // Market object `m`: { prices: { id: { city: { s, sd, b, bd } } }, hist: { id: { city: { avg, n } } } }
-//   s = lowest sell listing, b = highest buy order, sd/bd = when seen (ms), avg/n = 7-day average and sold per day.
+//   s = lowest sell listing, b = highest buy order, sd/bd = when seen (ms), avg/n = average sale price and sold per
+//   day, every quality, over 7 days (over 28 when none sold in 7: w / aw = 28; see market.js parseHistory).
 
 export const MARKETS = ['Caerleon', 'Bridgewatch', 'Fort Sterling', 'Lymhurst', 'Martlock', 'Thetford', 'Brecilien'];
 export const SELL_MARKETS = [...MARKETS, 'Black Market'];
@@ -107,11 +108,11 @@ function fresh(at, s, now) {
   return at && now - at <= s.maxAge * 3600e3;
 }
 
-// One market price. basis: 'listing' (lowest sell order), 'buyorder' (highest buy order), 'average' (7-day).
+// One market price. basis: 'listing' (lowest sell order), 'buyorder' (highest buy order), 'average' (recent sales).
 export function marketPrice(m, id, city, basis, s, now = Date.now()) {
   if (basis === 'average') {
     const h = ((m.hist || {})[id] || {})[city];
-    return h && h.avg > 0 ? { p: h.avg, at: null, n: h.n } : null;
+    return h && h.avg > 0 ? { p: h.avg, at: null, n: h.n, ...(h.aw ? { aw: h.aw } : {}) } : null;
   }
   const q = ((m.prices || {})[id] || {})[city];
   if (!q) return null;
@@ -119,12 +120,12 @@ export function marketPrice(m, id, city, basis, s, now = Date.now()) {
   return p > 0 && fresh(at, s, now) ? { p, at } : null;
 }
 
-// An estimate when `city` has no current price (only with s.estimate): the 7-day average it sold
+// An estimate when `city` has no current price (only with s.estimate): the recent average it sold
 // for there, else the last price seen, however old.
 function estimatePrice(m, id, city, basis, s, now) {
   if (!s.estimate) return null;
   const a = marketPrice(m, id, city, 'average', s, now);
-  if (a) return { p: a.p, at: null, est: 'avg', n: a.n };
+  if (a) return { ...a, est: 'avg' };
   const q = ((m.prices || {})[id] || {})[city];
   const p = q && (basis === 'buyorder' ? q.b : q.s), at = q && (basis === 'buyorder' ? q.bd : q.sd);
   return p > 0 ? { p, at, est: 'old' } : null;
@@ -167,7 +168,7 @@ function saleIn(m, id, city, s, now) {
   const x = marketPrice(m, id, city, basis, s, now) || estimatePrice(m, id, city, basis, s, now);
   if (!x) return null;
   const net = x.p * (1 - tax(s) - (basis === 'buyorder' ? 0 : SETUP_FEE));
-  return { p: x.p, net, at: x.at, city, basis, ...(x.est ? { est: x.est, n: x.n } : {}) };
+  return { p: x.p, net, at: x.at, city, basis, ...(x.est ? { est: x.est, n: x.n } : {}), ...(x.aw ? { aw: x.aw } : {}) };
 }
 
 export function salePrice(m, id, sellCity, s, now = Date.now()) {
@@ -244,7 +245,7 @@ export function evaluate(item, s, m, data, now = Date.now()) {
     profitN, profitF, fc, spf: fc && priced ? profitF / fc : null,
     marginN: costN + extra > 0 ? profitN / (costN + extra) : 0,
     marginF: fc && costF + extra > 0 ? profitF / (costF + extra) : 0,
-    perDay: hist ? hist.n : null, avg: hist ? hist.avg : null, priced, status,
+    perDay: hist ? hist.n : null, perW: hist ? hist.w || 7 : null, avg: hist ? hist.avg : null, priced, status,
     est: [...rows.filter(r => r.unit && r.unit.est).map(r => r.id), ...(sale && sale.est ? [item.id] : [])]
   };
 }
@@ -468,6 +469,15 @@ export function mostCrafts(silver, plan, cap = 1e6) {
   hi = Math.min(hi, cap + 1);
   while (hi - lo > 1) { const mid = Math.floor((lo + hi) / 2); if (plan(mid) <= silver) lo = mid; else hi = mid; }
   return { N: lo, cost: plan(lo) };
+}
+
+// Most crafts (or refines) of `e` whose output its sell city sells in `days` days at the last 7
+// days' pace. null when there's no limit (days not set); 0 when not even one craft's output sells
+// in time, or the sell city has no sales data.
+export function salesCap(e, s, days, useFocus) {
+  if (!(days > 0)) return null;
+  const can = e.perDay > 0 ? e.perDay * days : 0;
+  return mostCrafts(can, N => batch(e, s, N, useFocus).items, 1e8).N;
 }
 
 /* ---------- enchanting it yourself ---------- */

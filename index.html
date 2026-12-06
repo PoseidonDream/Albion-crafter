@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark light">
 <script>try{if(localStorage.getItem('aoc.theme')==='light')document.documentElement.dataset.theme='light'}catch(e){}</script>
 <script>/* Site version: when a newer one is published, load it instead of a copy the browser kept (bump with version.json) */
-(function(){var mine='19',hash=location.hash;try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
+(function(){var mine='20',hash=location.hash;try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
 if(!j||String(j.v)===mine||new URLSearchParams(location.search).get('v')===String(j.v))return;
 location.replace(location.pathname+'?v='+encodeURIComponent(j.v)+hash)}).catch(function(){})}catch(e){}})();</script>
 <title>Albion Crafter</title>
@@ -73,6 +73,10 @@ location.replace(location.pathname+'?v='+encodeURIComponent(j.v)+hash)}).catch(f
       <label class="lbl" for="budget">Silver to spend</label>
       <input type="number" id="budget" min="0" step="100000" inputmode="numeric" placeholder="1 craft" style="width:130px">
     </div>
+    <div class="field" title="Craft no more of an item than its sell city sells in this many days, at the last 7 days' pace. Leave it empty for no limit.">
+      <label class="lbl" for="sellDays">Sell within (days)</label>
+      <input type="number" id="sellDays" min="0" step="1" inputmode="numeric" placeholder="no limit" style="width:90px">
+    </div>
     <label class="check"><input type="checkbox" id="useFocus"><span>Use focus</span></label>
     <label class="check" title="Crafting gear fills Blacksmith, Fletcher, Imbuer and Tinker journals"><input type="checkbox" id="journals"><span>Journals</span></label>
     <details class="more" style="flex-basis:100%">
@@ -123,7 +127,7 @@ location.replace(location.pathname+'?v='+encodeURIComponent(j.v)+hash)}).catch(f
             <option value="48">2 days</option><option value="168">1 week</option><option value="0">Any age</option>
           </select>
         </div>
-        <label class="check" title="When a city has no current price, use what it sold for on average over the last 7 days (marked ≈)"><input type="checkbox" id="estimate"><span>Estimate missing prices from recent sales</span></label>
+        <label class="check" title="When a city has no current price, use what it sold for on average over the last 7 days, or 4 weeks if none sold in 7 (marked ≈)"><input type="checkbox" id="estimate"><span>Estimate missing prices from recent sales</span></label>
         <label class="check"><input type="checkbox" id="premium"><span>Premium (4% tax instead of 8%)</span></label>
       </div>
     </details>
@@ -186,7 +190,7 @@ location.replace(location.pathname+'?v='+encodeURIComponent(j.v)+hash)}).catch(f
   <p class="note">Recipes, focus costs, city bonuses and journals come from the game files (<span id="dataInfo"></span>). Return rate = 1 − 1 ÷ (1 + production bonus): city 18%, city specialty +15%, focus +59%, daily bonus +10/20%. Focus cost = base × 0.5^(efficiency ÷ 10,000). Tax 4% with Premium (8% without), plus 2.5% for placing an order. Prices from the <a href="https://www.albion-online-data.com/" target="_blank" rel="noopener">Albion Online Data Project</a>, normal quality. Transport and risk aren't counted.</p>
 </div>
 
-<script type="module" src="js/app.js?v=15"></script>
+<script type="module" src="js/app.js?v=16"></script>
 <script type="module" src="js/calcpad.js"></script>
 <script type="module" src="js/theme.js"></script>
 </body>

@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import * as C from '../js/calc.js';
 import * as L from '../js/levels.js';
 import * as K from '../js/calcpad.js';
+import * as M from '../js/market.js';
 
 const data = JSON.parse(readFileSync(new URL('../data/items.json', import.meta.url), 'utf8'));
 const item = id => data.items.find(x => x.id === id);
@@ -422,6 +423,11 @@ test('from raw resources to the item', () => {
   const most = C.mostCrafts(cost(25) + 1, cost);
   assert.ok(most.N >= 25 && cost(most.N + 1) > cost(25) + 1);
   assert.equal(C.mostCrafts(1, cost).N, 0);
+  // no more than sells in the days you set
+  assert.equal(C.salesCap(e, s, 0, false), null);                         // no limit
+  assert.equal(C.salesCap({ ...e, perDay: 4 }, s, 3, false), 12);         // 4 a day x 3 days, one sword a craft
+  assert.equal(C.salesCap({ ...e, perDay: 0.2 }, s, 3, false), 0);        // not even one sells in time
+  assert.equal(C.salesCap({ ...e, perDay: null }, s, 3, false), 0);       // no sales data
 });
 
 test('estimates fill missing prices', () => {
@@ -519,4 +525,37 @@ test('laborers', () => {
   near(v.value, 72 * 100 * (1 - 0.065), 0.5);
   const merc = C.laborerValue(data.journals.T4_JOURNAL_MERCENARY, S(), { prices: {}, hist: {} }, 'Martlock', 1, T);
   assert.equal(merc.value, data.journals.T4_JOURNAL_MERCENARY.loot[0][2] * data.journals.T4_JOURNAL_MERCENARY.n);
+});
+
+test('sales history counts every quality and looks back 4 weeks when the last 7 days are empty', () => {
+  const now = Date.parse('2026-12-06T12:00:00Z'), day = n => new Date(now - n * 864e5).toISOString().slice(0, 10) + 'T00:00:00';
+  const row = (item_id, quality, data, location = 'Fort Sterling') => ({ item_id, location, quality, data: data.map(([d, item_count, avg_price]) => ({ timestamp: day(d), item_count, avg_price })) });
+  const h = M.parseHistory([
+    row('A', 1, [[2, 2, 100], [20, 50, 90]]), row('A', 2, [[1, 3, 110]]), row('A', 4, [[1, 5, 200]]),
+    row('B', 1, [[20, 14, 50], [40, 99, 10]]),
+    row('C', 5, [[1, 1, 999]]), row('C', 1, [[10, 7, 300]])
+  ], {}, now);
+  near(h.A['Fort Sterling'].n, 10 / 7);                  // Normal, Good and Excellent sales together, last 7 days
+  assert.equal(h.A['Fort Sterling'].avg, 106);           // price from Normal to Outstanding only: (2*100 + 3*110) / 5
+  assert.equal(h.A['Fort Sterling'].w, undefined);
+  near(h.B['Fort Sterling'].n, 14 / 28);                 // nothing in 7 days: the 4-week pace, older sales ignored
+  assert.equal(h.B['Fort Sterling'].w, 28);
+  assert.equal(h.B['Fort Sterling'].avg, 50);
+  near(h.C['Fort Sterling'].n, 1 / 7);                   // only a Masterpiece sold this week
+  assert.equal(h.C['Fort Sterling'].avg, 300);           // its price isn't used; the 4-week Normal price is
+  const s = M.parseSeries([row('A', 1, [[2, 2, 100]]), row('A', 2, [[2, 2, 120], [3, 1, 130]]), row('A', 5, [[4, 1, 900]])]);
+  assert.deepEqual(s['Fort Sterling'].map(p => [p.n, p.avg]), [[1, 0], [1, 130], [4, 110]]);
+  const [r] = M.historyRequests('europe', ['T4_BAG'], new Date(now));
+  assert.match(r.url, /qualities=1,2,3,4,5&time-scale=24&date=11-7-2026&end_date=12-6-2026/);
+});
+
+test('sales history saved under the old Normal-only rule is dropped, prices kept', () => {
+  const store = {};
+  globalThis.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
+  store['aoc.market.v1.europe'] = JSON.stringify({ prices: { A: { Lymhurst: { s: 5 } } }, hist: { A: { Lymhurst: { avg: 5, n: 1 } } }, pAt: { A: 1 }, hAt: { A: 1 } });
+  const m = M.loadMarket('europe');
+  assert.deepEqual([m.prices.A.Lymhurst.s, m.pAt.A, Object.keys(m.hist).length, Object.keys(m.hAt).length], [5, 1, 0, 0]);
+  M.saveMarket('europe', { ...m, hist: { A: { Lymhurst: { avg: 6, n: 2 } } }, hAt: { A: 2 } });
+  assert.equal(M.loadMarket('europe').hist.A.Lymhurst.n, 2);
+  delete globalThis.localStorage;
 });
