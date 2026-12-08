@@ -28,6 +28,14 @@ const TR = {
   'Sell in': 'Satış yeri', 'Craft city': 'Üretim şehri', 'Best city': 'En iyi şehir', "Don't sell in Caerleon": "Caerleon'da satma",
   'Never pick Caerleon or its Black Market as the best place to sell': "Caerleon'u ve Karaborsa'yı asla en iyi satış yeri seçme",
   'Never pick Caerleon as the best place to sell': "Caerleon'u asla en iyi satış yeri seçme",
+  "Don't buy in Caerleon": "Caerleon'da alma",
+  'Never buy materials or mounts in Caerleon: not on your trip, as the cheapest city or in the one-city totals. Items crafted in Caerleon get their materials from the cheapest other city. Clicking a Caerleon price still buys there.':
+    "Caerleon'da asla malzeme ya da binek alma: ne yolculuğunda, ne en ucuz şehir olarak, ne de tek şehir toplamlarında. Caerleon'da üretilen eşyaların malzemeleri en ucuz başka şehirden gelir. Bir Caerleon fiyatına tıklarsan yine oradan alınır.",
+  'Never sell in Caerleon or its Black Market: items crafted in Caerleon sell in the best other city. Clicking a Caerleon price still sells there.':
+    "Caerleon'da ya da Karaborsa'da asla satma: Caerleon'da üretilen eşyalar en iyi başka şehirde satılır. Bir Caerleon fiyatına tıklarsan yine orada satılır.",
+  'Never buy in Caerleon: not as the cheapest city, in the one-city totals or for mounts': "Caerleon'da asla alma: ne en ucuz şehir olarak, ne tek şehir toplamlarında, ne de binekler için",
+  'Never buy in Caerleon': "Caerleon'da asla alma", 'Never sell in Caerleon or its Black Market': "Caerleon'da ya da Karaborsa'da asla satma",
+  'Never pick Caerleon as the cheapest place to buy empty journals': "Boş günlükleri almak için Caerleon'u asla en ucuz yer seçme",
   'How many to craft': 'Kaç tane üretilecek', '1 craft': '1 üretim',
   'Each item shows as many crafts as this much silver buys: materials, station fees and empty journals': 'Her eşya, bu kadar gümüşün yettiği kadar üretimle gösterilir: malzemeler, istasyon ücretleri ve boş günlükler', 'Use focus': 'Odak kullan', 'Journals': 'Günlükler', 'More settings': 'Diğer ayarlar', 'Craft in': 'Üretim yeri',
   'Bonus city for each item': 'Her eşya için bonus şehri', 'Cities': 'Şehirler', 'Rests': 'Dinlenme yerleri', 'Hideout or island': 'Sığınak veya ada', 'Hideout bonus, %': 'Sığınak bonusu, %',

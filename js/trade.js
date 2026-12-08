@@ -1,6 +1,6 @@
 // Trade page: buy in one city, carry it, sell in another. Ranks items by profit per trip with the
 // mount, silver and sales you have.
-import * as C from './calc.js?v=18';
+import * as C from './calc.js?v=19';
 import * as M from './market.js?v=3'; // ?v: picks up the all-qualities sales history
 import * as P from './profile.js';
 import * as I from './i18n.js';
@@ -23,7 +23,7 @@ const byId = new Map(), raw = [];
 
 function saveShared() {
   const all = read(SHARED);
-  for (const k of ['server', 'premium', 'noCaerleon', 'noBrecilien']) all[k] = shared[k];
+  for (const k of ['server', 'premium', 'noCaerleon', 'noCaerleonBuy', 'noBrecilien']) all[k] = shared[k];
   write(SHARED, all);
   P.syncActive({ ...all });
   P.flashSaved(true);
@@ -123,6 +123,7 @@ function wire() {
   num('kg', 'kg'); num('budget', 'budget'); num('days', 'days');
   $('noCaerleon').addEventListener('change', e => { shared.noCaerleon = e.target.checked; saveShared(); render(); });
   if ($('noBrecilien')) $('noBrecilien').addEventListener('change', e => { shared.noBrecilien = e.target.checked; saveShared(); render(); });
+  if ($('noCaerleonBuy')) $('noCaerleonBuy').addEventListener('change', e => { shared.noCaerleonBuy = e.target.checked; saveShared(); render(); });
   $('premium').addEventListener('change', e => { shared.premium = e.target.checked; saveShared(); render(); });
   document.addEventListener('click', e => {
     const seg = e.target.closest('.seg[data-key] button[data-v]');
@@ -146,6 +147,7 @@ function writeControls() {
   for (const k of ['kg', 'budget', 'days']) if (document.activeElement !== $(k)) $(k).value = k === 'budget' && !(own.budget > 0) ? '' : own[k];
   $('noCaerleon').checked = !!shared.noCaerleon; $('premium').checked = !!shared.premium;
   if ($('noBrecilien')) $('noBrecilien').checked = !!shared.noBrecilien;
+  if ($('noCaerleonBuy')) $('noCaerleonBuy').checked = !!shared.noCaerleonBuy;
   document.querySelectorAll('.seg[data-key]').forEach(seg => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(own[seg.dataset.key]) === b.dataset.v)));
   document.querySelectorAll('[data-tier]').forEach(b => b.setAttribute('aria-pressed', own.tiers.includes(+b.dataset.tier)));
   document.querySelectorAll('[data-ench]').forEach(b => b.setAttribute('aria-pressed', own.enchants.includes(+b.dataset.ench)));
@@ -160,7 +162,7 @@ function render() {
   if (!D) return;
   writeControls();
   const s = { ...C.DEFAULTS, premium: shared.premium, maxAge: shared.maxAge ?? C.DEFAULTS.maxAge, buyMode: own.buyMode, sellBasis: own.sellBasis, priceCheck: shared.priceCheck !== false };
-  const opts = { skip: [...(shared.noCaerleon ? C.CAERLEON : []), ...(shared.noBrecilien ? C.BRECILIEN : [])], kg: own.kg, budget: own.budget, days: own.days };
+  const opts = { skip: shared.noBrecilien ? C.BRECILIEN : [], skipBuy: shared.noCaerleonBuy ? C.CAERLEON : [], skipSell: shared.noCaerleon ? C.CAERLEON : [], kg: own.kg, budget: own.budget, days: own.days };
   const view = viewItems();
   const key = { trip: t => t.trip, profit: t => t.profit, margin: t => t.margin }[own.sort] || (t => t.trip);
   const budget = +own.budget || 0;

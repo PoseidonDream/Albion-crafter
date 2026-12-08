@@ -400,6 +400,51 @@ test('avoid Brecilien', () => {
   assert.equal(tr(avoid), null);                                         // Martlock to Martlock is no trade
 });
 
+test('not buying in Caerleon', () => {
+  const pick = item('T4_2H_TOOL_PICK'), cape = item('T4_CAPEITEM_FW_BRIDGEWATCH'); // tools: +15% in Caerleon; capes: no bonus anywhere
+  const p = (c, s) => [c, { s, sd: at, b: 0, bd: 0 }];
+  const m = { prices: {
+    T4_PLANKS: Object.fromEntries([p('Caerleon', 100), p('Lymhurst', 130), p('Martlock', 140)]),
+    T4_METALBAR: Object.fromEntries([p('Caerleon', 200), p('Martlock', 230), p('Thetford', 260)]),
+    T4_2H_TOOL_PICK: Object.fromEntries([p('Caerleon', 5000), p('Martlock', 4000)]),
+    T6_MOUNT_OX: Object.fromEntries([p('Caerleon', 100000), p('Lymhurst', 190000)])
+  }, hist: {} };
+  const no = { skipBuy: ['Caerleon'] };
+  // Ties go to a city you buy (and sell) in; a real bonus still wins
+  assert.equal(C.craftCityFor(cape, S(), data), 'Caerleon');
+  assert.equal(C.craftCityFor(cape, S(no), data), 'Bridgewatch');
+  assert.equal(C.craftCityFor(cape, S({ skipSell: C.CAERLEON }), data), 'Bridgewatch');
+  assert.equal(C.craftCityFor(pick, S(no), data), 'Caerleon');
+  // Crafting in Caerleon without buying there: the cheapest other city
+  let e = C.evaluate(pick, S(no), m, data, T);
+  assert.equal(e.craftCity, 'Caerleon');
+  assert.deepEqual(e.rows.map(r => r.unit.city), ['Lymhurst', 'Martlock']);
+  assert.equal(C.evaluate(pick, S(), m, data, T).rows[0].unit.city, 'Caerleon');
+  // ... and a route: "craft city only" is one other city, +1 adds another
+  let r = C.routePlan(pick, S(no), data, m, 0, T);
+  assert.equal(r.home, 'Caerleon'); assert.deepEqual(r.cities, ['Martlock']); assert.deepEqual(r.plan, { T4_PLANKS: 'Martlock', T4_METALBAR: 'Martlock' });
+  r = C.routePlan(pick, S(no), data, m, 1, T);
+  assert.deepEqual(r.plan, { T4_PLANKS: 'Lymhurst', T4_METALBAR: 'Martlock' });
+  assert.ok(!Object.values(C.routePlan(pick, S(no), data, m, 6, T).plan).includes('Caerleon'));
+  assert.deepEqual(C.routePlan(pick, S(), data, m, 0, T).plan, { T4_PLANKS: 'Caerleon', T4_METALBAR: 'Caerleon' });
+  // a price you click still counts
+  e = C.evaluate(pick, S({ ...no, buyPlan: { T4_PLANKS: 'Caerleon' } }), m, data, T);
+  assert.equal(e.rows[0].unit.city, 'Caerleon');
+  // one-city totals and mounts leave it out
+  assert.ok(!C.cityTotals(e.rows.map(x => ({ id: x.id, buy: 1 })), S(no), m, T).some(x => x.city === 'Caerleon'));
+  assert.equal(C.mountOptions(data, m, S(), 1000, T).list.find(x => x.id === 'T6_MOUNT_OX').city, 'Caerleon');
+  assert.equal(C.mountOptions(data, m, S(no), 1000, T).list.find(x => x.id === 'T6_MOUNT_OX').city, 'Lymhurst');
+  // Not selling in Caerleon when it's the craft city: the best other city
+  assert.equal(C.evaluate(pick, S({ sellBasis: 'listing' }), m, data, T).sale.city, 'Caerleon');
+  assert.equal(C.evaluate(pick, S({ sellBasis: 'listing', skipSell: C.CAERLEON }), m, data, T).sale.city, 'Martlock');
+  // Trade: buying and selling are skipped separately
+  const tm = { prices: { T4_PLANKS: Object.fromEntries([p('Caerleon', 100), p('Lymhurst', 120), p('Martlock', 300)]) }, hist: {} };
+  const tr = o => C.bestTrade('T4_PLANKS', S({ sellBasis: 'listing', buyMode: 'instant' }), tm, data, { days: 0, ...o }, T);
+  assert.equal(tr({}).buy.city, 'Caerleon');
+  assert.equal(tr({ skipBuy: ['Caerleon'] }).buy.city, 'Lymhurst');
+  assert.equal(tr({ skipSell: C.CAERLEON }).buy.city, 'Caerleon');
+});
+
 test('from raw resources to the item', () => {
   const ids = ['T6_METALBAR', 'T6_LEATHER', 'T6_ORE', 'T6_HIDE', 'T5_METALBAR', 'T5_LEATHER', 'T5_ORE', 'T5_HIDE', 'T4_METALBAR', 'T4_LEATHER',
     'T4_ORE', 'T4_HIDE', 'T3_METALBAR', 'T3_LEATHER', 'T3_ORE', 'T3_HIDE', 'T2_METALBAR', 'T2_LEATHER', 'T2_ORE', 'T2_HIDE', 'T6_MAIN_SWORD'];

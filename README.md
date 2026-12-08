@@ -152,10 +152,19 @@ Bridgewatch"); click one to type your own price. **Copy missing list** (next to 
 what to sell and what to buy, so you can open each one in that city's market in game with the
 [Albion Data Client](https://github.com/ao-data/albiondata-client) running, then press Refresh prices.
 
-**Don't sell in Caerleon** (next to *Sell in*, on both pages) keeps Caerleon and its Black Market out of the best place
-to sell, for players who don't want to go through the red zones. You can still click a Caerleon price to sell there.
+**Don't sell in Caerleon** and **Don't buy in Caerleon** (next to *Sell in*, on every page) are for players who don't
+want to go through the red zones. They're saved for every page.
 
-**Avoid Brecilien** (on every page, next to the Caerleon box) leaves Brecilien out entirely: it's never picked as the
+- **Don't sell:** keeps Caerleon and its Black Market out of the best place to sell. An item crafted in Caerleon (food,
+  tools, gatherer gear, knuckles, shapeshifter staffs) then sells in the best other city.
+- **Don't buy:** Caerleon is never where materials or mounts are bought: not on your trip, not as the cheapest city, not
+  in *Buy everything in one city*. An item crafted in Caerleon gets its materials from the cheapest other city. With
+  *Craft city only*, that's the one city that has them all for the least; *+1 city* adds another.
+- **Craft city:** items with the same bonus everywhere (faction capes, cooking, furniture, mounts) are crafted in the
+  first other city with either box ticked, instead of in Caerleon.
+- **Your own pick:** clicking a Caerleon price in *Prices in every city* still buys or sells there.
+
+**Avoid Brecilien** (on every page, next to the Caerleon boxes) leaves Brecilien out entirely: it's never picked as the
 city to buy, sell or craft in (potions, bags and capes then go to their next best city), nor on a buying route, in the
 one-city totals, for mount prices or in trades, so nothing has to be carried through the mists. Picking Brecilien
 yourself still works. The setting is shared by all pages.
@@ -232,8 +241,9 @@ you set, whichever is fewest. The last one matters because the cheapest listing 
 1.5 do. Now none do. A city with no sales record counts as having none to buy, as the destination does for selling.
 Refined resources barely change, since those markets trade tens of thousands a day. **You
 spend** shows what that costs and how much of your silver it is; items you can't buy even one of with your silver go
-to the end. Leave the silver empty for no limit. **Avoid Caerleon** leaves Caerleon and the Black Market out of buying
-and selling.
+to the end. Leave the silver empty for no limit. **Don't buy in Caerleon** and **Don't sell in Caerleon** leave Caerleon (and,
+for selling, the Black Market) out of either side of a trade. They replace the single *Avoid Caerleon* box, so if you
+had ticked it, tick *Don't buy* again to keep Caerleon out of buying too.
 
 ## Laborers
 
