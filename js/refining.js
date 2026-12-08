@@ -1,9 +1,9 @@
 // Refining planner: one resource at a time, every tier and enchantment, with live prices.
-import * as C from './calc.js?v=19'; // ?v: a cached older copy can't be mixed in
-import * as M from './market.js?v=3'; // ?v: picks up the all-qualities sales history
+import * as C from './calc.js?v=20'; // ?v: a cached older copy can't be mixed in
+import * as M from './market.js?v=4'; // ?v: picks up the sales history with better qualities' prices
 import * as P from './profile.js';
 import * as L from './levels.js';
-import * as H from './haul.js?v=19';
+import * as H from './haul.js?v=20';
 import * as I from './i18n.js';
 
 /* ---------- helpers ---------- */
@@ -16,6 +16,13 @@ const fmt1 = n => (ok(n) ? (Math.abs(n) >= 100 ? fmt(n) : n.toFixed(1)) : '—')
 const fmtS1 = n => (ok(n) ? (Math.abs(n) >= 100 ? fmtS(n) : (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toFixed(1)) : '—');
 const pct = x => (ok(x) ? (x * 100).toFixed(1) + '%' : '—');
 const cls = n => (!ok(n) ? 'muted' : n > 0 ? 'pos' : n < 0 ? 'neg' : '');
+// Selling to a buy order that pays far more than it sold for lately (calc marks it `jump`): shown, not changed
+const jumpText = (name, x) => {
+  const r = (x.p / x.jump.avg).toFixed(1), w = x.jump.aw ? '4 weeks' : '7 days';
+  return x.city === 'Black Market'
+    ? `The Black Market pays ${fmt(x.p)} for ${name} now, ${r} times what it paid on average over the last ${w} (${fmt(x.jump.avg)}): the price jumped lately and may fall back before you sell.`
+    : `The top buy order for ${name} in ${x.city} is ${fmt(x.p)}, ${r} times what it sold for there on average over the last ${w} (${fmt(x.jump.avg)}): the price jumped lately and may fall back before you sell.`;
+};
 const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 function ago(t) {
   if (!t) return '';
@@ -465,7 +472,8 @@ function renderDetail(it, s) {
         <h3 style="font-size:13px">Profit per unit</h3>
         <div class="scroll"><table><thead><tr><th>Scenario</th><th>Return</th><th>Cost</th><th>Profit</th><th>Margin</th><th>Per 1,000</th></tr></thead><tbody>${scenRows}</tbody></table></div>
         <p class="note">Sells in ${esc(sellAt)} for ${e.sale ? fmt(e.sale.p) : '—'}${ok(e.perDay) ? ` · about ${fmt1(e.perDay)} sold a day${e.perW === 28 ? ' over the last 4 weeks' : ''}${dataAge(e.perAt)}` : ''}. Refining doesn’t fill laborer journals: in the game files they fill from gathering or from crafting gear, so there is no journal profit here.</p>
-        ${e.sale && e.sale.listed ? `<p class="note">${esc(nameOf(e.item.id))} is listed at ${fmt(e.sale.listed)} in ${esc(sellAt)}, but it sold for ${fmt(e.sale.p)} on average there over the last ${e.sale.aw ? '4 weeks' : '7 days'}, so this counts ${fmt(e.sale.p)}.</p>` : ''}
+        ${e.sale && e.sale.listed ? `<p class="note">${esc(nameOf(e.item.id))} is listed at ${fmt(e.sale.listed)} in ${esc(sellAt)}, but ${e.sale.hiq ? `only Excellent and Masterpiece sold there over the last ${e.sale.aw ? '4 weeks' : '7 days'}, for ${fmt(e.sale.p)} on average, so this counts ${fmt(e.sale.p)} (Normal sells for less).` : `it sold for ${fmt(e.sale.p)} on average there over the last ${e.sale.aw ? '4 weeks' : '7 days'}, so this counts ${fmt(e.sale.p)}.`}</p>` : ''}
+        ${e.sale && e.sale.jump ? `<p class="note">${esc(jumpText(nameOf(e.item.id), e.sale))}</p>` : ''}
       </div>
       <div class="card" style="padding:0">
         <h3 style="font-size:13px">Plan a batch: ${fmt(N)} refine${N === 1 ? '' : 's'}</h3>

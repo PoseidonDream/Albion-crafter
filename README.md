@@ -146,6 +146,19 @@ sold in 7; at least 3 sold), the profit uses that average instead. The row is ta
 and the Trade table show the listing next to it. On the December 2026 data, the median listing was 1.04 times the
 week's average sale price and 1 in 12 was above 1.5 times; three of the top 20 crafts rested on a listing more than
 twice what the item sold for (77,000 listed against 29,000 sold, for example).
+When only Excellent and Masterpiece sold there in the last 4 weeks (true of 2,242 of 15,897 item and city pairs with
+sales on that data), the listing is checked against what they sold for instead. They sell for more (a median 1.35
+times Normal to Outstanding), so this only catches listings far above anything that sold. Before, those listings
+went unchecked: the top weapon craft (all weapons, T4–T8 .0–.2, 1M silver, 7 days) was a Master's Flamewalker Staff
+6.1 at +5.9M, from one Normal listed at 7,000,000 in Thetford where Excellent ones had sold for about 836,000. Only
+2 or 3 listings across 4,377 items change, but the weapons list's total went from 141M to 134M.
+
+**Price jumped**: selling to a buy order (the Black Market, or *Sell now*) that pays more than 1.5 times what the
+item sold for there lately is tagged *price jumped*, and the item panel says by how much. That price is real, so the
+profit keeps it, but it may fall back before you sell. On the December 2026 data the Black Market's price for a
+few T4 items had jumped two to three times in two days (an Adept's Morning Star 4.1 sold there for about 13,800 a day
+until December 4, then 23,000 to 40,000), and two of the top three weapon crafts (T4–T6 .0–.1) sold to those orders
+(the Morning Star at 29,704 against a 7-day average of 17,217).
 
 Items with no price at all stay in the list, at the end, with what's missing (for example "no sell price in
 Bridgewatch"); click one to type your own price. **Copy missing list** (next to Download CSV) copies them city by city,
@@ -245,6 +258,16 @@ to the end. Leave the silver empty for no limit. **Don't buy in Caerleon** and *
 for selling, the Black Market) out of either side of a trade. They replace the single *Avoid Caerleon* box, so if you
 had ticked it, tick *Don't buy* again to keep Caerleon out of buying too.
 
+**Best trips** (above *Best trades*) fills one trip with several items: for every pair of cities, the items to buy in
+one and sell in the other that make the most within your mount's carry weight and your silver, each no more than
+sells in the days you set. Items go in by what they make for the weight and silver they take, and a trip never makes
+less than the best single item between those two cities. The top five are listed; click one to see what to buy, how
+many and what each makes. At the page's defaults (refined T4–T6 .0–.1, 3,200 kg, 5M silver, 3 days) on December
+2026 Europe data, the best single item made 1.75M a trip and the best trip 2.90M (Thetford → Caerleon: 1,702
+Uncommon Titanium Steel Bars, which is all that sells in 3 days, and 3,738 Uncommon Steel Bars to fill the ox).
+For gear (six categories, T4–T8 .0–.2) it was 4.25M → 4.66M, or 4.26M → 5.02M with 1,500 kg and 7 days. When one
+item already takes all your silver, the two are about the same.
+
 ## Laborers
 
 `laborers.html` (**Laborers** at the top) compares, for every journal and tier, giving the full journal to a laborer
@@ -280,8 +303,9 @@ journal profit or loss, no empty journals to buy, and the item panel says why.
 | Enchanting | plain item's cost + runes (.1) + souls (.2) + relics (.3), counts from the game's upgrade requirements |
 | Laborer | journal's item count × happiness × Σ chance × sale price after tax |
 | Trade per trip | units = fewest of carry weight ÷ item weight, silver ÷ buy price, sold per day × days where you sell and where you buy; profit = units × (sale after tax − buy) |
+| Best trip | per pair of cities, items added by profit ÷ (weight ÷ carry weight + price ÷ silver), each up to its sales limit, until the mount or the silver is full; also tried by weight alone, silver alone and most made alone, and the best kept |
 | Profit per craft | items × price after tax − resources used after returns − station fee |
-| Sale price check | a sell listing above 1.5 × what it sold for there on average (last 7 days, or 4 weeks if none sold in 7; at least 3 sold) counts at that average |
+| Sale price check | a sell listing above 1.5 × what it sold for there on average (last 7 days, or 4 weeks if none sold in 7; at least 3 sold) counts at that average; with only Excellent and Masterpiece sold, their average. A buy order above 1.5 × that average is tagged *price jumped* |
 | Batch | buys what N crafts need when each craft's returns go into the next; the last craft's returns are left over and counted at their price |
 | Return per day | profit ÷ silver spent ÷ days to sell (at least 1) |
 

@@ -1,7 +1,7 @@
 // Laborers page: for each journal tier, what a laborer brings back for a full journal against
 // selling the full journal, with live prices.
-import * as C from './calc.js?v=19';
-import * as M from './market.js?v=3'; // ?v: picks up the all-qualities sales history
+import * as C from './calc.js?v=20';
+import * as M from './market.js?v=4'; // ?v: picks up the sales history with better qualities' prices
 import * as P from './profile.js';
 import * as I from './i18n.js';
 
