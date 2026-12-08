@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark light">
 <script>try{if(localStorage.getItem('aoc.theme')==='light')document.documentElement.dataset.theme='light'}catch(e){}</script>
 <script>/* Site version: when a newer one is published, load it instead of a copy the browser kept (bump with version.json) */
-(function(){var mine='25',hash=location.hash;try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
+(function(){var mine='26',hash=location.hash;try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
 if(!j||String(j.v)===mine||new URLSearchParams(location.search).get('v')===String(j.v))return;
 location.replace(location.pathname+'?v='+encodeURIComponent(j.v)+hash)}).catch(function(){})}catch(e){}})();</script>
 <title>Laborers · Albion Crafter</title>
@@ -50,7 +50,8 @@ location.replace(location.pathname+'?v='+encodeURIComponent(j.v)+hash)}).catch(f
       <div class="seg" data-key="sellBasis"><button type="button" data-v="listing">Sell order</button><button type="button" data-v="buyorder">Sell now</button></div></div>
     <div class="field"><label class="lbl" for="happy" title="A laborer's happiness, from their house's furniture: 50% to 150%">Happiness (%)</label><input type="number" id="happy" min="50" max="150" step="5" inputmode="numeric" style="width:90px"></div>
     <div class="field" title="Each journal tier shows as many empty journals as this much silver buys. Leave it empty to hide that column."><label class="lbl" for="budget">Silver to spend</label><input type="number" id="budget" min="0" step="100000" inputmode="numeric" style="width:130px"></div>
-    <label class="check" title="Never pick Caerleon or its Black Market as the best city"><input type="checkbox" id="noCaerleon"><span>Avoid Caerleon</span></label>
+    <label class="check" title="Never pick Caerleon as the cheapest place to buy empty journals"><input type="checkbox" id="noCaerleonBuy"><span>Don't buy in Caerleon</span></label>
+    <label class="check" title="Never pick Caerleon or its Black Market as the best place to sell"><input type="checkbox" id="noCaerleon"><span>Don't sell in Caerleon</span></label>
     <label class="check" title="Never buy, sell or craft in Brecilien, so nothing has to be carried through the mists"><input type="checkbox" id="noBrecilien"><span>Avoid Brecilien</span></label>
     <label class="check"><input type="checkbox" id="premium"><span>Premium</span></label>
   </section>
@@ -63,7 +64,7 @@ location.replace(location.pathname+'?v='+encodeURIComponent(j.v)+hash)}).catch(f
   </section>
 </div>
 
-<script type="module" src="js/laborers.js?v=19"></script>
+<script type="module" src="js/laborers.js?v=20"></script>
 <script type="module" src="js/calcpad.js"></script>
 <script type="module" src="js/theme.js"></script>
 </body>

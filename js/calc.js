@@ -12,8 +12,10 @@
 //   overrides { marketId: price }                  prices you typed in yourself
 //   journals   true to add laborer journal profit (crafting gear fills Blacksmith, Fletcher, Imbuer, Tinker journals)
 //   buyPlan    { resourceId: city } to buy given resources in given cities (see routePlan)
-//   skipSell   markets never picked as the best place to sell (e.g. CAERLEON: Caerleon and its Black Market)
-//   skipBuy    markets never picked as the cheapest place to buy
+//   skipSell   markets never picked as the best place to sell (e.g. CAERLEON: Caerleon and its Black Market); when it's
+//              the craft city and you sell there, the best other city is used instead
+//   skipBuy    markets you don't buy in: never the cheapest, on a route, in the one-city totals or for mounts; when it's
+//              the craft city, materials come from the cheapest other city (a price you pick yourself still counts)
 //   estimate   true: with no current price in a city, use its recent average sale price, then an older
 //              price (past maxAge); those prices carry est: 'avg' | 'old'. Real prices still win.
 //   avoid      markets never used at all: not to buy, sell or craft in, not on a route (e.g. BRECILIEN, in the mists)
@@ -32,6 +34,8 @@ export const SELL_MARKETS = [...MARKETS, 'Black Market'];
 export const CAERLEON = ['Caerleon', 'Black Market']; // the Black Market is in Caerleon
 export const BRECILIEN = ['Brecilien']; // reached only through the mists
 const avoided = (s, c) => !!(s && s.avoid && s.avoid.includes(c));
+const noBuy = (s, c) => !!(s && s.skipBuy && s.skipBuy.includes(c)) || avoided(s, c);
+const noSell = (s, c) => !!(s && s.skipSell && s.skipSell.includes(c)) || avoided(s, c);
 export const FOCUS_BONUS = 0.59;          // production bonus from using focus
 export const SETUP_FEE = 0.025;           // placing a sell or buy order
 export const NUTRITION_PER_VALUE = 0.1125; // station nutrition used per point of item value
@@ -59,14 +63,16 @@ export function cityBonus(item, city, data) {
   return (item.rf ? c.refine : c.craft) + (c.mods[item.cc] || 0);
 }
 
-// 'auto' picks the market city with the biggest bonus for the item (ties keep MARKETS order).
+// 'auto' picks the market city with the biggest bonus for the item. Ties go to a city you buy and sell in
+// (not one in skipBuy or skipSell), then keep MARKETS order.
 export function craftCityFor(item, s, data) {
   if (s.craftCity !== 'auto') return s.craftCity;
   let best = null, bestV = -1;
+  const skipped = c => noBuy(s, c) || noSell(s, c);
   for (const c of MARKETS) {
     if (avoided(s, c)) continue;
     const v = cityBonus(item, c, data);
-    if (v > bestV + 1e-9) { best = c; bestV = v; }
+    if (v > bestV + 1e-9 || (v > bestV - 1e-9 && skipped(best) && !skipped(c))) { best = c; bestV = v; }
   }
   return best || 'Caerleon';
 }
@@ -162,7 +168,7 @@ export function resourceUnit(m, id, buyCity, s, now = Date.now()) {
   if (buyCity === 'cheapest') {
     let best = null;
     for (const c of MARKETS) {
-      if ((s.skipBuy || []).includes(c) || avoided(s, c)) continue;
+      if (noBuy(s, c)) continue;
       const x = unitIn(m, id, c, s, now);
       if (better(x, best, (a, b) => a.u < b.u)) best = x;
     }
@@ -247,8 +253,11 @@ export function journalValue(item, s, m, buyCity, sellCity, now = Date.now()) {
 
 export function evaluate(item, s, m, data, now = Date.now()) {
   const craftCity = craftCityFor(item, s, data);
-  const buyCity = s.buyCity === 'craft' ? (craftCity === 'custom' ? 'Caerleon' : craftCity) : s.buyCity;
-  const sellCity = s.sellCity === 'craft' ? (craftCity === 'custom' ? 'Caerleon' : craftCity) : s.sellCity;
+  let buyCity = s.buyCity === 'craft' ? (craftCity === 'custom' ? 'Caerleon' : craftCity) : s.buyCity;
+  let sellCity = s.sellCity === 'craft' ? (craftCity === 'custom' ? 'Caerleon' : craftCity) : s.sellCity;
+  // Crafting in a city you don't buy or sell in: buy in the cheapest other city, sell in the best one
+  if (s.buyCity === 'craft' && noBuy(s, buyCity)) buyCity = 'cheapest';
+  if (s.sellCity === 'craft' && noSell(s, sellCity)) sellCity = 'best';
   const r = rates(item, craftCity, s, data);
   const missing = [];
   let costN = 0, costF = 0;
@@ -296,18 +305,20 @@ export function evaluate(item, s, m, data, now = Date.now()) {
 // Cheapest way to buy a recipe when you shop in the craft city plus at most `extra` other markets
 // (extra >= 6 means anywhere). Returns { plan: { resourceId: city }, home, cities: [other cities used] }.
 // It leaves the fewest materials without a price, then uses the fewest estimates (s.estimate), then costs the least;
-// ties go to fewer cities. Resources you priced yourself, or that aren't traded, need no city.
+// ties go to fewer cities. Resources you priced yourself, or that aren't traded, need no city. It never buys in
+// s.skipBuy: when that's the craft city, "craft city only" means one other city, and each extra adds one more.
 export function routePlan(item, s, data, m, extra = 0, now = Date.now()) {
   const craft = craftCityFor(item, s, data);
   const home = MARKETS.includes(craft) ? craft : (MARKETS.includes(s.buyCity) ? s.buyCity : 'Caerleon');
+  const homeOk = !noBuy(s, home);
   const r = rates(item, craft, s, data);
   const res = item.r.filter(([id]) => !((s.overrides || {})[id] > 0) && !FREE.test(id)).map(([id, qty, noReturn]) => {
     const prices = {}, est = {};
     for (const c of MARKETS) { const u = unitIn(m, id, c, s, now); if (u) { prices[c] = u.u; if (u.est) est[c] = true; } }
     return { id, w: qty * (noReturn || item.pr ? 1 : 1 - r.rN), prices, est };
   });
-  const others = MARKETS.filter(c => c !== home && !avoided(s, c));
-  const k = Math.min(Math.max(0, extra | 0), others.length);
+  const others = MARKETS.filter(c => c !== home && !noBuy(s, c));
+  const k = Math.min(Math.max(0, extra | 0) + (homeOk ? 0 : 1), others.length);
   const sets = [[]];
   (function grow(start, cur) {
     for (let i = start; i < others.length; i++) {
@@ -317,9 +328,10 @@ export function routePlan(item, s, data, m, extra = 0, now = Date.now()) {
     }
   })(0, []);
   if (!k) sets.length = 1;
+  if (!homeOk) sets.shift(); // nothing bought where you craft: at least one other city
   let best = null;
   for (const set of sets) {
-    const allowed = [home, ...set], plan = {}, used = new Set();
+    const allowed = homeOk ? [home, ...set] : set, plan = {}, used = new Set();
     let cost = 0, missing = 0, ests = 0;
     for (const x of res) {
       let pick = null; // a real price beats an estimate, then the cheaper one
@@ -377,8 +389,9 @@ export const focusCrafts = (e, s) => (e.fc ? Math.floor(Math.max(0, +s.focus || 
 // ({ id, buy, unit }). Materials you priced yourself or that aren't traded keep their cost.
 // Returns one entry per market: { city, cost, missing: [ids], est: [ids priced by an estimate] }, in the
 // trip's order: fewest missing, then fewest estimates (no one is selling those there now), then cheapest.
+// Markets you don't buy in (s.skipBuy) are left out.
 export function cityTotals(rows, s, m, now = Date.now()) {
-  return MARKETS.filter(c => !avoided(s, c)).map(city => {
+  return MARKETS.filter(c => !noBuy(s, c)).map(city => {
     let cost = 0;
     const missing = [], est = [];
     for (const r of rows) {
@@ -404,7 +417,7 @@ export function mountOptions(data, m, s, kg, now = Date.now()) {
   const list = (data.mounts || []).map(x => {
     let best = null;
     for (const c of MARKETS) {
-      if (avoided(s, c)) continue;
+      if (noBuy(s, c)) continue;
       const p = marketPrice(m, x.id, c, 'listing', s, now) || marketPrice(m, x.id, c, 'buyorder', s, now);
       if (p && (!best || p.p < best.price)) best = { price: p.p, city: c };
     }
@@ -551,19 +564,20 @@ export function enchantPath(item, byId, s, m, data, now = Date.now()) {
 
 /* ---------- trading between cities ---------- */
 
-// Best way to buy an item in one market and sell it in another. opts: { skip: [cities], kg: carry
-// capacity, budget: silver, days: cap units at what sells in this many days (0 = no cap) }.
+// Best way to buy an item in one market and sell it in another. opts: { skip: [cities], skipBuy: [cities not to buy in],
+// skipSell: [cities not to sell in], kg: carry capacity, budget: silver, days: cap units at what sells in this many days (0 = no cap) }.
 // Returns null when no pair makes money, else { buy, sell, profit (per unit), margin, units, limit, trip, perDay }.
 export function bestTrade(id, s, m, data, opts = {}, now = Date.now()) {
   const plain = { ...s, overrides: {} }, skip = [...(opts.skip || []), ...(s.avoid || [])];
+  const skipBuy = [...skip, ...(opts.skipBuy || [])], skipSell = [...skip, ...(opts.skipSell || [])];
   const w = weightOf(data, id);
   let best = null;
   for (const bc of MARKETS) {
-    if (skip.includes(bc)) continue;
+    if (skipBuy.includes(bc)) continue;
     const buy = resourceUnit(m, id, bc, plain, now);
     if (!buy || !(buy.u > 0)) continue;
     for (const sc of SELL_MARKETS) {
-      if (sc === bc || skip.includes(sc)) continue;
+      if (sc === bc || skipSell.includes(sc)) continue;
       const sale = salePrice(m, id, sc, plain, now);
       if (!sale) continue;
       const profit = sale.net - buy.u;

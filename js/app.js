@@ -1,9 +1,9 @@
 // Crafting page: rank crafts for the trip you're willing to make (left), work out one item in detail (right).
-import * as C from './calc.js?v=18'; // ?v: a cached older copy can't be mixed in
+import * as C from './calc.js?v=19'; // ?v: a cached older copy can't be mixed in
 import * as M from './market.js?v=3'; // ?v: picks up the all-qualities sales history
 import * as P from './profile.js';
 import * as L from './levels.js';
-import * as H from './haul.js?v=18';
+import * as H from './haul.js?v=19';
 import * as I from './i18n.js';
 
 /* ---------- helpers ---------- */
@@ -36,7 +36,7 @@ const DEFAULTS = {
   server: 'europe', cat: 'all', q: '', tiers: [4, 5, 6, 7, 8], enchants: [0], extra: 1, sellWhere: 'craft', budget: 1000000, sellDays: 7, sv: 2,
   useFocus: false, journals: true, show: 'all', sort: 'profit', sel: null,
   craftCity: 'auto', customBonus: 25, buyMode: 'instant', sellBasis: 'listing', daily: 0, stationFee: 0, focus: 10000,
-  maxAge: 48, premium: true, noCaerleon: false, noBrecilien: false, favs: [], tripMin: 30, planSilver: 5000000, planDays: 1, planCraft: false, planOpen: false, rawDeep: false, rawFocus: false, rawSilver: 0, estimate: true, fallbackSell: true, priceCheck: true, levels: {}, fce: {}, overrides: {}
+  maxAge: 48, premium: true, noCaerleon: false, noCaerleonBuy: false, noBrecilien: false, favs: [], tripMin: 30, planSilver: 5000000, planDays: 1, planCraft: false, planOpen: false, rawDeep: false, rawFocus: false, rawSilver: 0, estimate: true, fallbackSell: true, priceCheck: true, levels: {}, fce: {}, overrides: {}
 };
 const FOCUS_PER_DAY = 10000; // Premium focus a day
 const PAGE = 60;
@@ -86,7 +86,7 @@ function calcS(extra = {}) {
     ...C.DEFAULTS, premium: S.premium, focus: S.focus, levels: S.levels, fce: S.fce, overrides: S.overrides, journals: S.journals,
     daily: +S.daily || 0, stationFee: +S.stationFee || 0, maxAge: +S.maxAge, buyMode: S.buyMode, sellBasis: S.sellBasis,
     craftCity: S.craftCity, customBonus: S.customBonus, buyCity: 'craft', sellCity: S.sellWhere === 'best' ? 'best' : 'craft',
-    skipSell: S.noCaerleon ? C.CAERLEON : [], avoid: S.noBrecilien ? C.BRECILIEN : [], estimate: S.estimate !== false, fallbackSell: S.fallbackSell !== false, priceCheck: S.priceCheck !== false, ...extra
+    skipSell: S.noCaerleon ? C.CAERLEON : [], skipBuy: S.noCaerleonBuy ? C.CAERLEON : [], avoid: S.noBrecilien ? C.BRECILIEN : [], estimate: S.estimate !== false, fallbackSell: S.fallbackSell !== false, priceCheck: S.priceCheck !== false, ...extra
   };
 }
 
@@ -102,7 +102,7 @@ function refineS() {
     ...C.DEFAULTS, premium: S.premium, focus: S.focus, levels: S.levels, fce: S.fce, overrides: S.overrides, maxAge: +S.maxAge,
     craftCity: 'auto', buyCity: r.buyWhere === 'cheapest' ? 'cheapest' : C.MARKETS.includes(r.buyWhere) ? r.buyWhere : 'craft',
     sellCity: r.sellWhere === 'best' ? 'best' : 'craft', sellBasis: r.sellBasis, buyMode: r.buyMode, daily: +r.daily || 0,
-    stationFee: +r.fee || 0, journals: false, skipSell: S.noCaerleon ? C.CAERLEON : [], avoid: S.noBrecilien ? C.BRECILIEN : [], estimate: S.estimate !== false, priceCheck: S.priceCheck !== false
+    stationFee: +r.fee || 0, journals: false, skipSell: S.noCaerleon ? C.CAERLEON : [], skipBuy: S.noCaerleonBuy ? C.CAERLEON : [], avoid: S.noBrecilien ? C.BRECILIEN : [], estimate: S.estimate !== false, priceCheck: S.priceCheck !== false
   };
 }
 const planOpen = () => !!($('planBox') && $('planBox').open);
@@ -257,6 +257,7 @@ function wire() {
   $('craftCity').addEventListener('change', e => { S.craftCity = e.target.value; $('f-custom').hidden = S.craftCity !== 'custom'; save(); recompute(); });
   for (const k of ['useFocus', 'journals', 'premium', 'noCaerleon']) $(k).addEventListener('change', e => { S[k] = e.target.checked; save(); recompute(); });
   if ($('noBrecilien')) $('noBrecilien').addEventListener('change', e => { S.noBrecilien = e.target.checked; save(); recompute(); }); // missing in an older cached page
+  if ($('noCaerleonBuy')) $('noCaerleonBuy').addEventListener('change', e => { S.noCaerleonBuy = e.target.checked; save(); recompute(); });
   if ($('estimate')) $('estimate').addEventListener('change', e => { S.estimate = e.target.checked; save(); recompute(); });
   if ($('fallbackSell')) $('fallbackSell').addEventListener('change', e => { S.fallbackSell = e.target.checked; save(); recompute(); });
   if ($('priceCheck')) $('priceCheck').addEventListener('change', e => { S.priceCheck = e.target.checked; save(); recompute(); });
@@ -323,6 +324,7 @@ function writeControls() {
   $('maxAge').value = String(S.maxAge); $('craftCity').value = S.craftCity; $('f-custom').hidden = S.craftCity !== 'custom';
   for (const k of ['useFocus', 'journals', 'premium', 'noCaerleon']) $(k).checked = !!S[k];
   if ($('noBrecilien')) $('noBrecilien').checked = !!S.noBrecilien;
+  if ($('noCaerleonBuy')) $('noCaerleonBuy').checked = !!S.noCaerleonBuy;
   if ($('estimate')) $('estimate').checked = S.estimate !== false;
   if ($('fallbackSell')) $('fallbackSell').checked = S.fallbackSell !== false;
   if ($('priceCheck')) $('priceCheck').checked = S.priceCheck !== false;
@@ -854,7 +856,7 @@ function renderBench() {
   }
   const jCount = Math.floor(b.journalCount + 1e-9);
   const craftKey = e.craftCity === 'custom' ? 'Your hideout' : e.craftCity;
-  if (jOn && jCount > 0) add(home, `Buy ${jCount} empty ${journalName(j.id)}${jCount > 1 ? 's' : ''}`, jCount * j.empty.u, 'buy');
+  if (jOn && jCount > 0) add(C.MARKETS.includes(j.empty.city) ? j.empty.city : home, `Buy ${jCount} empty ${journalName(j.id)}${jCount > 1 ? 's' : ''}`, jCount * j.empty.u, 'buy');
   add(craftKey, `Craft ${fmt(N)} × ${it.name}${b.Nf ? ` (${fmt(b.Nf)} with focus)` : ''}`, null, 'craft');
   const sellHow = !e.sale ? 'Sell' : e.sale.basis === 'buyorder' ? 'Sell now' : e.sale.basis === 'listing' ? 'Sell order' : 'Sell';
   add(sellCity, `${sellHow}: ${fmt(b.items)}${e.sale ? ' at ' + (e.sale.est ? '≈' : '') + fmt(e.sale.p) : ''}${e.sale && e.sale.listed ? ` (the ${e.sale.aw ? '4-week' : '7-day'} average sale; cheapest listing ${fmt(e.sale.listed)})` : e.sale && e.sale.basis === 'listing' && e.sale.p > 1 ? ` (cheapest listing; list at ${fmt(e.sale.p - 1)})` : ''}`, e.sale ? b.revenue : null, 'sell');
@@ -875,7 +877,7 @@ function renderBench() {
   const anyPick = Object.keys(bench.picks).length > 0 || !!bench.sellPin;
   const local = trip(it, 0, null, bench.sellPin);
   const gain = b.profit - local.b.profit;
-  const cmp = [[0, `Buy everything in ${home}`], [1, 'Shop in 1 more city'], [2, 'Shop in 2 more cities'], [6, 'Shop in any city']].map(([k, label]) => {
+  const cmp = [[0, S.noCaerleonBuy && C.CAERLEON.includes(home) ? 'Buy everything in one city' : `Buy everything in ${home}`], [1, 'Shop in 1 more city'], [2, 'Shop in 2 more cities'], [6, 'Shop in any city']].map(([k, label]) => {
     const ev = k === +S.extra && !anyPick ? e : trip(it, k, null, bench.sellPin);
     return `<button type="button" class="cmp-row${k === +S.extra ? ' cur' : ''}" data-extra="${k}" style="width:100%;border:none;border-top:1px solid var(--line2);background:transparent;text-align:left;cursor:pointer;min-height:40px">
       <span>${label}</span><span class="muted">${esc(routeText(ev))}</span><span class="${cls(ev.priced ? ev.b.profit : null)}" style="text-align:right">${ev.priced ? fmtS(ev.b.profit) : '<span class="muted">prices missing</span>'}</span></button>`;
@@ -888,11 +890,11 @@ function renderBench() {
   const usingBuy = S.buyMode === 'order' ? 'buyorder' : 'listing';
   const priceRow = (kind, label, cities, opts) => {
     const vals = cities.map(c => ({ c, x: C.SELL_MARKETS.includes(c) && (opts.sell || c !== 'Black Market') ? C.marketPrice(MK, opts.id, c, kind, plain) : null }));
-    const off = c => (opts.sell && S.noCaerleon && C.CAERLEON.includes(c)) || (S.noBrecilien && C.BRECILIEN.includes(c)); // skipped
+    const off = c => ((opts.sell ? S.noCaerleon : S.noCaerleonBuy) && C.CAERLEON.includes(c)) || (S.noBrecilien && C.BRECILIEN.includes(c)); // skipped
     const have = vals.filter(v => v.x && !off(v.c)).map(v => v.x.p);
     const best = have.length ? (opts.sell ? Math.max(...have) : Math.min(...have)) : 0;
     return `<span class="rl${opts.used ? ' used' : ''}" title="${esc(opts.help)}">${label}${opts.used ? ' ✓' : ''}</span>` + vals.map(v => v.x
-      ? `<button type="button" class="pcb${v.x.p === best && !off(v.c) ? ' best' : ''}${off(v.c) ? ' off' : ''}" ${opts.attr(v.c)} data-mode="${kind}" aria-pressed="${!!opts.used && v.c === opts.chosen}" title="${esc(v.c)}${ageOf(v.x.at)}${off(v.c) ? (C.BRECILIEN.includes(v.c) ? ' (you avoid Brecilien; click to use it anyway)' : ' (you skip Caerleon when selling; click to sell here anyway)') : ''}" aria-label="${label} in ${esc(v.c)}: ${fmt(v.x.p)}">${fmt(v.x.p)}</button>`
+      ? `<button type="button" class="pcb${v.x.p === best && !off(v.c) ? ' best' : ''}${off(v.c) ? ' off' : ''}" ${opts.attr(v.c)} data-mode="${kind}" aria-pressed="${!!opts.used && v.c === opts.chosen}" title="${esc(v.c)}${ageOf(v.x.at)}${off(v.c) ? (C.BRECILIEN.includes(v.c) ? ' (you avoid Brecilien; click to use it anyway)' : opts.sell ? ' (you skip Caerleon when selling; click to sell here anyway)' : ' (you skip Caerleon when buying; click to buy here anyway)') : ''}" aria-label="${label} in ${esc(v.c)}: ${fmt(v.x.p)}">${fmt(v.x.p)}</button>`
       : '<span class="pcb empty" aria-hidden="true">—</span>').join('');
   };
   // Sold per day in each city, every quality, from the sales history (7 days, or 4 weeks if none sold in 7)
