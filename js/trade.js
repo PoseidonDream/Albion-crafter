@@ -1,7 +1,7 @@
 // Trade page: buy in one city, carry it, sell in another. Ranks items by profit per trip with the
 // mount, silver and sales you have.
-import * as C from './calc.js?v=19';
-import * as M from './market.js?v=3'; // ?v: picks up the all-qualities sales history
+import * as C from './calc.js?v=20';
+import * as M from './market.js?v=4'; // ?v: picks up the sales history with better qualities' prices
 import * as P from './profile.js';
 import * as I from './i18n.js';
 
@@ -126,6 +126,8 @@ function wire() {
   if ($('noCaerleonBuy')) $('noCaerleonBuy').addEventListener('change', e => { shared.noCaerleonBuy = e.target.checked; saveShared(); render(); });
   $('premium').addEventListener('change', e => { shared.premium = e.target.checked; saveShared(); render(); });
   document.addEventListener('click', e => {
+    const sum = e.target.closest('details.trip > summary');
+    if (sum) { const d = sum.parentElement; tripOpen.set(d.dataset.route, !d.open); return; } // the click opens or closes it next
     const seg = e.target.closest('.seg[data-key] button[data-v]');
     if (seg) { own[seg.parentElement.dataset.key] = seg.dataset.v; saveOwn(); render(); return; }
     const tier = e.target.closest('[data-tier]'), ench = e.target.closest('[data-ench]');
@@ -158,6 +160,34 @@ const LIMIT = { weight: 'your mount is full', budget: 'your silver runs out', sa
 const limitText = t => (t.limit === 'sales' && t.noHist ? 'no sales data there'
   : t.limit === 'supply' ? (t.noBuyHist ? `no sales data in ${t.buy.city}` : `all that sells in ${t.buy.city} in time`) : LIMIT[t.limit] || '');
 const over = t => t.limit === 'budget' && t.units === 0; // one costs more than your silver
+const TRIPS = 5;
+const tripOpen = new Map(); // route -> open or closed, as you left it; the first trip starts open
+const how = u => (u.how === 'order' ? 'buy order' : 'buy now'), sold = x => (x.basis === 'buyorder' ? 'sell now' : x.basis === 'listing' ? 'sell order' : 'sell');
+const itemCell = id => { const name = esc(nameOf(id)); return `<b>${byId.has(id) ? `<a href="index.html#item=${encodeURIComponent(id)}">${name}</a>` : name}</b> <span class="tier">${tierOf(id)}.${enchOf(id)}</span>`; };
+const buyCell = t => `${fmt(t.buy.how === 'order' ? t.buy.u / 1.025 : t.buy.u)}<small class="muted">${esc(t.buy.city)} · ${how(t.buy)}</small>`;
+const sellCell = t => `${fmt(t.sell.p)}<small class="muted">${esc(t.sell.city)} · ${sold(t.sell)}${t.sell.listed ? ` · <span title="Listed at ${fmt(t.sell.listed)}, more than 1.5 times what ${t.sell.hiq ? 'Excellent and Masterpiece' : 'it'} sold for there over the last ${t.sell.aw ? '4 weeks' : '7 days'}, so this counts that average">listed ${fmt(t.sell.listed)}</span>` : ''}${t.sell.jump ? ` · <span title="Pays ${fmt(t.sell.p)} now, ${(t.sell.p / t.sell.jump.avg).toFixed(1)} times what it sold for there on average over the last ${t.sell.jump.aw ? '4 weeks' : '7 days'}: the price jumped lately and may fall back before you sell">jumped, avg ${fmt(t.sell.jump.avg)}</span>` : ''}</small>`;
+
+// Best trips: several items bought in one city and sold in another, filling your mount and silver
+function renderTrips(trips, single) {
+  const limited = own.kg > 0 || own.budget > 0 || own.days > 0;
+  $('rSub').textContent = trips.length && single ? `The best single item makes ${fmtS(single.trip)} a trip` : '';
+  if (!trips.length) {
+    $('trips').innerHTML = `<p class="muted">${loading ? 'Loading prices…' : !limited ? 'Set a carry weight, your silver or the days to sell in to plan a trip.' : 'No trip between two cities makes money at these prices.'}</p>`;
+    return;
+  }
+  const budget = +own.budget || 0;
+  $('trips').innerHTML = trips.slice(0, TRIPS).map((r, i) => `<details class="trip" data-route="${esc(r.buy + '>' + r.sell)}"${(tripOpen.get(r.buy + '>' + r.sell) ?? i === 0) ? ' open' : ''}>
+    <summary><span class="trip-route">${i + 1}. ${esc(r.buy)} → ${esc(r.sell)}</span>
+      <span class="trip-sum">${r.picks.length} item${r.picks.length === 1 ? '' : 's'} · ${fmt(r.kg)}${own.kg > 0 ? ` of ${fmt(own.kg)}` : ''} kg · you spend ${fmt(r.spend)}${budget > 0 ? ` of ${fmt(budget)}` : ''}</span>
+      <span class="trip-profit pos">${fmtS(r.profit)}</span></summary>
+    <div class="scroll"><table class="trade"><thead><tr><th>Item</th><th>Buy</th><th>Sell</th><th>Profit each</th><th>Take</th><th>You spend</th><th>Profit</th></tr></thead><tbody>
+    ${r.picks.map(p => `<tr><td>${itemCell(p.id)}</td><td>${buyCell(p)}</td><td>${sellCell(p)}</td>
+      <td class="pos">${fmtS(p.profit)}<small class="muted">${pct(p.margin)}</small></td>
+      <td>${fmt(p.n)}<small class="muted">${fmt(p.kg)} kg · ${limitText(p)}</small></td>
+      <td>${fmt(p.spend)}</td><td class="pos"><b>${fmtS(p.gain)}</b></td></tr>`).join('')}
+    </tbody></table></div></details>`).join('');
+}
+
 function render() {
   if (!D) return;
   writeControls();
@@ -169,14 +199,14 @@ function render() {
   // what you can't afford even one of goes to the end
   const list = view.map(x => C.bestTrade(x.id, s, MK, D, opts)).filter(Boolean).sort((a, b) => over(a) - over(b) || key(b) - key(a));
   $('tSub').textContent = `${fmt(list.length)} of ${fmt(view.length)} items make money · ${fmt(own.kg)} kg, ${budget > 0 ? `${fmt(budget)} silver` : 'no silver limit'}`;
-  const how = u => (u.how === 'order' ? 'buy order' : 'buy now'), sold = x => (x.basis === 'buyorder' ? 'sell now' : x.basis === 'listing' ? 'sell order' : 'sell');
+  renderTrips(C.bestTrips(view.map(x => x.id), s, MK, D, opts), list.filter(t => t.units > 0).reduce((a, t) => (!a || t.trip > a.trip ? t : a), null));
   $('trades').innerHTML = `<thead><tr><th>Item</th><th>Buy in</th><th>Sell in</th><th>Profit each</th><th title="Where you sell, and under it where you buy: how many sold a day there, every quality, over the last 7 days">Sold / day</th><th>Per trip</th><th>You spend</th><th>Trip profit</th></tr></thead><tbody>` +
     (list.length ? list.slice(0, SHOW).map(t => {
-      const crafted = byId.has(t.id), name = esc(nameOf(t.id)), spend = t.units * t.buy.u, no = over(t);
+      const spend = t.units * t.buy.u, no = over(t);
       return `<tr>
-        <td><b>${crafted ? `<a href="index.html#item=${encodeURIComponent(t.id)}">${name}</a>` : name}</b> <span class="tier">${tierOf(t.id)}.${enchOf(t.id)}</span></td>
-        <td>${fmt(t.buy.how === 'order' ? t.buy.u / 1.025 : t.buy.u)}<small class="muted">${esc(t.buy.city)} · ${how(t.buy)}</small></td>
-        <td>${fmt(t.sell.p)}<small class="muted">${esc(t.sell.city)} · ${sold(t.sell)}${t.sell.listed ? ` · <span title="Listed at ${fmt(t.sell.listed)}, more than 1.5 times what it sold for there over the last ${t.sell.aw ? '4 weeks' : '7 days'}, so this counts that average">listed ${fmt(t.sell.listed)}</span>` : ''}</small></td>
+        <td>${itemCell(t.id)}</td>
+        <td>${buyCell(t)}</td>
+        <td>${sellCell(t)}</td>
         <td class="pos">${fmtS(t.profit)}<small class="muted">${pct(t.margin)}</small></td>
         <td>${t.noHist ? '<span class="muted">no data</span>' : fmt1(t.perDay)}<small class="muted">${esc(t.buy.city)}: ${t.noBuyHist ? 'no data' : fmt1(t.buyPerDay)}</small></td>
         <td>${fmt(t.units)}<small class="muted">${no ? `<span class="neg">one costs ${fmt(t.buy.u)}, more than your ${fmt(budget)} silver</span>` : `${fmt(t.kg)} kg · ${limitText(t)}`}</small></td>

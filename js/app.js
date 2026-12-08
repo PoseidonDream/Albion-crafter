@@ -1,9 +1,9 @@
 // Crafting page: rank crafts for the trip you're willing to make (left), work out one item in detail (right).
-import * as C from './calc.js?v=19'; // ?v: a cached older copy can't be mixed in
-import * as M from './market.js?v=3'; // ?v: picks up the all-qualities sales history
+import * as C from './calc.js?v=20'; // ?v: a cached older copy can't be mixed in
+import * as M from './market.js?v=4'; // ?v: picks up the sales history with better qualities' prices
 import * as P from './profile.js';
 import * as L from './levels.js';
-import * as H from './haul.js?v=19';
+import * as H from './haul.js?v=20';
 import * as I from './i18n.js';
 
 /* ---------- helpers ---------- */
@@ -502,7 +502,7 @@ function renderList() {
     const it = e.item, st = STATUS[e.status], days = daysToSell(e), fav = isFav(it.id), est = e.priced && e.est.length;
     return `<button type="button" class="rank" data-sel="${esc(it.id)}" aria-current="${it.id === S.sel}">
       ${icon(it.id)}
-      <span class="main"><span class="name"><span class="star${fav ? ' on' : ''}" data-fav="${esc(it.id)}" title="${fav ? 'Remove from favorites' : 'Add to favorites'}" aria-hidden="true">${fav ? '★' : '☆'}</span>${esc(it.name)} ${tierTag(it)} <span class="tag ${st[0]}" title="${STATUS_HELP[e.status]}">${st[1]}</span>${est ? ` <span class="tag est" title="${esc(estText(e))}">≈ estimate</span>` : ''}${e.priced && e.sale && e.sale.listed ? ` <span class="tag est" title="${esc(listedText(e))}">listed high</span>` : ''}</span>
+      <span class="main"><span class="name"><span class="star${fav ? ' on' : ''}" data-fav="${esc(it.id)}" title="${fav ? 'Remove from favorites' : 'Add to favorites'}" aria-hidden="true">${fav ? '★' : '☆'}</span>${esc(it.name)} ${tierTag(it)} <span class="tag ${st[0]}" title="${STATUS_HELP[e.status]}">${st[1]}</span>${est ? ` <span class="tag est" title="${esc(estText(e))}">≈ estimate</span>` : ''}${e.priced && e.sale && e.sale.listed ? ` <span class="tag est" title="${esc(listedText(e))}">listed high</span>` : ''}${e.priced && e.sale && e.sale.jump ? ` <span class="tag est" title="${esc(jumpText(it.name, e.sale))}">price jumped</span>` : ''}</span>
         <span class="sub">${!e.priced ? esc(missingText(e)) : (cant(e) ? `<span class="neg">${esc(e.over ? overText(e) : stuckText(e))}</span> · ` : `${fmt(e.b.N)} craft${e.b.N === 1 ? '' : 's'}${e.limit === 'sales' ? `, all that sells in ${dd(S.sellDays)}` : ''} · `) + esc(routeText(e)) + `${ok(e.perDay) ? ' · ' + fmt1(e.perDay) + '/day' : ''}${S.sort === 'roiDay' && ok(e.roiDay) ? ` · ${pct(e.roiDay)} a day on your silver` : ''}${S.sort === 'sph' ? ` · ${fmtS(e.sph)}/hour` : ''}${days > slowAt() && !e.stuck ? ` · <span class="neg" title="Your ${fmt(e.b.items)} take about ${fmt1(days)} days to sell at the current pace">slow: ~${fmt1(days)} days</span>` : ''}`}</span></span>
       <span class="right">${e.priced ? `<span class="p ${cant(e) ? 'muted' : cls(e.b.profit)}">${est ? '≈' : ''}${fmtS(e.b.profit)}</span><span class="pp">${fmtS(perCraft(e))} / craft</span>` : '<span class="p muted">—</span>'}</span>
     </button>`;
@@ -522,7 +522,17 @@ function missingText(e) {
   return parts.join('; ') || 'no price';
 }
 // The sell price was checked against recent sales (More settings: "Check listings against recent sales")
-const listedText = e => `${e.item.name} is listed at ${fmt(e.sale.listed)} in ${e.sale.city}, but it sold for ${fmt(e.sale.p)} on average there over the last ${e.sale.aw ? '4 weeks' : '7 days'}, so this counts ${fmt(e.sale.p)}.`;
+// When only Excellent and Masterpiece sold there (hiq), their average is the yardstick; Normal sells for less.
+const listedText = e => (e.sale.hiq
+  ? `${e.item.name} is listed at ${fmt(e.sale.listed)} in ${e.sale.city}, but only Excellent and Masterpiece sold there over the last ${e.sale.aw ? '4 weeks' : '7 days'}, for ${fmt(e.sale.p)} on average, so this counts ${fmt(e.sale.p)} (Normal sells for less).`
+  : `${e.item.name} is listed at ${fmt(e.sale.listed)} in ${e.sale.city}, but it sold for ${fmt(e.sale.p)} on average there over the last ${e.sale.aw ? '4 weeks' : '7 days'}, so this counts ${fmt(e.sale.p)}.`);
+// Selling to a buy order that pays far more than it sold for lately (calc marks it `jump`): shown, not changed
+const jumpText = (name, x) => {
+  const r = (x.p / x.jump.avg).toFixed(1), w = x.jump.aw ? '4 weeks' : '7 days';
+  return x.city === 'Black Market'
+    ? `The Black Market pays ${fmt(x.p)} for ${name} now, ${r} times what it paid on average over the last ${w} (${fmt(x.jump.avg)}): the price jumped lately and may fall back before you sell.`
+    : `The top buy order for ${name} in ${x.city} is ${fmt(x.p)}, ${r} times what it sold for there on average over the last ${w} (${fmt(x.jump.avg)}): the price jumped lately and may fall back before you sell.`;
+};
 function estText(e) {
   const sale = e.sale && e.sale.est;
   const parts = [];
@@ -859,7 +869,7 @@ function renderBench() {
   if (jOn && jCount > 0) add(C.MARKETS.includes(j.empty.city) ? j.empty.city : home, `Buy ${jCount} empty ${journalName(j.id)}${jCount > 1 ? 's' : ''}`, jCount * j.empty.u, 'buy');
   add(craftKey, `Craft ${fmt(N)} × ${it.name}${b.Nf ? ` (${fmt(b.Nf)} with focus)` : ''}`, null, 'craft');
   const sellHow = !e.sale ? 'Sell' : e.sale.basis === 'buyorder' ? 'Sell now' : e.sale.basis === 'listing' ? 'Sell order' : 'Sell';
-  add(sellCity, `${sellHow}: ${fmt(b.items)}${e.sale ? ' at ' + (e.sale.est ? '≈' : '') + fmt(e.sale.p) : ''}${e.sale && e.sale.listed ? ` (the ${e.sale.aw ? '4-week' : '7-day'} average sale; cheapest listing ${fmt(e.sale.listed)})` : e.sale && e.sale.basis === 'listing' && e.sale.p > 1 ? ` (cheapest listing; list at ${fmt(e.sale.p - 1)})` : ''}`, e.sale ? b.revenue : null, 'sell');
+  add(sellCity, `${sellHow}: ${fmt(b.items)}${e.sale ? ' at ' + (e.sale.est ? '≈' : '') + fmt(e.sale.p) : ''}${e.sale && e.sale.listed ? ` (the ${e.sale.aw ? '4-week' : '7-day'} average sale${e.sale.hiq ? ' of Excellent and Masterpiece' : ''}; cheapest listing ${fmt(e.sale.listed)})` : e.sale && e.sale.basis === 'listing' && e.sale.p > 1 ? ` (cheapest listing; list at ${fmt(e.sale.p - 1)})` : ''}`, e.sale ? b.revenue : null, 'sell');
   if (jOn && jCount > 0) add(sellCity === 'Black Market' ? home : sellCity, `Sell ${jCount} full journal${jCount > 1 ? 's' : ''}`, jCount * j.full.net, 'sell');
   const order = (c) => (c === 'Your own stock' ? 0 : c === 'No price yet' ? 1 : c === craftKey ? 3 : groups.get(c).every(l => l.kind === 'sell') ? 4 : 2);
   const stops = [...groups.keys()].sort((a, c) => order(a) - order(c)).map((c, i) => {
@@ -945,7 +955,8 @@ function renderBench() {
   const fallNote = (!e.sale ? '' : e.sale.insteadOf
     ? `<p class="callout">${esc(it.name)} has no price in ${esc(e.sale.insteadOf)}, so this sells in ${esc(e.sale.city)} instead, ${e.sale.basis === 'buyorder' || e.perDay > 0 ? 'the best city where it sells' : 'the best city that has one'}.</p>`
     : e.sale.now ? `<p class="callout">No sell order is up for ${esc(it.name)} in ${esc(e.sale.city)}, so this sells now to the highest buy order.</p>` : '')
-    + (e.sale && e.sale.listed ? `<p class="callout">${esc(listedText(e))}</p>` : '');
+    + (e.sale && e.sale.listed ? `<p class="callout">${esc(listedText(e))}</p>` : '')
+    + (e.sale && e.sale.jump ? `<p class="callout">${esc(jumpText(it.name, e.sale))}</p>` : '');
 
   // Levels
   const lv = S.levels[it.l] || {}, line = D.lines[it.l] || { name: it.l }, calKey = it.l + '|' + it.s;

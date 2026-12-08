@@ -179,11 +179,24 @@ export function resourceUnit(m, id, buyCity, s, now = Date.now()) {
 
 // A sell listing far above what the item sold for there this past week is a hopeful price, not the market's:
 // count the week's average sale price instead, and keep the listing as `listed`.
-// The average is the last 7 days', or the last 4 weeks' when none sold in 7 (then aw = 28).
+// The average is the last 7 days', or the last 4 weeks' when none sold in 7 (then aw = 28). When only Excellent
+// and Masterpiece sold there (no Normal to Outstanding in 4 weeks), their average is the yardstick (hiq: true):
+// they sell for more, so this only catches listings far above anything that sold.
 function checkListing(m, id, city, x) {
   const h = ((m.hist || {})[id] || {})[city];
-  if (!h || !(h.avg > 0) || !(h.n * (h.w || 7) >= CHECK_MIN - 1e-9) || !(x.p > CHECK_X * h.avg)) return x;
-  return { ...x, p: h.avg, listed: x.p, ...(h.aw ? { aw: h.aw } : {}) };
+  const ref = h ? (h.avg > 0 ? h.avg : h.hi > 0 ? h.hi : 0) : 0;
+  if (!(ref > 0) || !(h.n * (h.w || 7) >= CHECK_MIN - 1e-9) || !(x.p > CHECK_X * ref)) return x;
+  const aw = h.avg > 0 ? h.aw : h.w;
+  return { ...x, p: ref, listed: x.p, ...(aw ? { aw } : {}), ...(h.avg > 0 ? {} : { hiq: true }) };
+}
+
+// A buy order far above what the item sold for there lately (more than CHECK_X times the average, at least CHECK_MIN
+// sold): the price jumped lately, so it may fall back before you sell.
+// Only flagged: it is a real price you can sell to now. Returns { avg, aw? } or null.
+function jumpOf(m, id, city, p) {
+  const h = ((m.hist || {})[id] || {})[city];
+  if (!h || !(h.avg > 0) || !(h.n * (h.w || 7) >= CHECK_MIN - 1e-9) || !(p > CHECK_X * h.avg)) return null;
+  return { avg: h.avg, ...(h.aw ? { aw: h.aw } : {}) };
 }
 
 // What one item sells for in `city`, before and after tax and fees.
@@ -199,9 +212,10 @@ function saleIn(m, id, city, s, now) {
   }
   if (!x) x = estimatePrice(m, id, city, basis, s, now);
   if (!x) return null;
+  const jump = basis === 'buyorder' && !x.est ? jumpOf(m, id, city, x.p) : null;
   const net = x.p * (1 - tax(s) - (basis === 'buyorder' ? 0 : SETUP_FEE));
   return { p: x.p, net, at: x.at, city, basis, ...(x.est ? { est: x.est, n: x.n } : {}), ...(x.aw ? { aw: x.aw } : {}), ...(x.now ? { now: true } : {}),
-    ...(x.listed ? { listed: x.listed } : {}) };
+    ...(x.listed ? { listed: x.listed } : {}), ...(x.hiq ? { hiq: true } : {}), ...(jump ? { jump } : {}) };
 }
 
 // Sold there in the last 4 weeks, or sold instantly to a buy order.
@@ -564,42 +578,95 @@ export function enchantPath(item, byId, s, m, data, now = Date.now()) {
 
 /* ---------- trading between cities ---------- */
 
-// Best way to buy an item in one market and sell it in another. opts: { skip: [cities], skipBuy: [cities not to buy in],
-// skipSell: [cities not to sell in], kg: carry capacity, budget: silver, days: cap units at what sells in this many days (0 = no cap) }.
-// Returns null when no pair makes money, else { buy, sell, profit (per unit), margin, units, limit, trip, perDay }.
-export function bestTrade(id, s, m, data, opts = {}, now = Date.now()) {
+// Every profitable way to buy an item in one market and sell it in another, in market order.
+// opts: { skip: [cities], skipBuy: [cities not to buy in], skipSell: [cities not to sell in],
+// days: cap units at what sells in this many days (0 = no cap) }. Each option: buy, sell, profit and margin per
+// unit, w (kg each), sales and supply (the most units that sell where you sell, and where you buy, in `days`;
+// Infinity without days), perDay and buyPerDay (sold a day there; null with no sales record).
+export function tradeOptions(id, s, m, data, opts = {}, now = Date.now()) {
   const plain = { ...s, overrides: {} }, skip = [...(opts.skip || []), ...(s.avoid || [])];
   const skipBuy = [...skip, ...(opts.skipBuy || [])], skipSell = [...skip, ...(opts.skipSell || [])];
-  const w = weightOf(data, id);
-  let best = null;
+  const w = weightOf(data, id), hist = (m.hist || {})[id] || {};
+  // with a sales limit set, a city with no sales data counts as selling none, and as having none to buy:
+  // the cheapest listing is often one or two, so buy no more than the buy city trades in those days either
+  const inDays = n => (opts.days > 0 ? (n != null ? Math.floor(n * opts.days) : 0) : Infinity);
+  const sales = {};
+  for (const sc of SELL_MARKETS) if (!skipSell.includes(sc)) sales[sc] = salePrice(m, id, sc, plain, now);
+  const out = [];
   for (const bc of MARKETS) {
     if (skipBuy.includes(bc)) continue;
     const buy = resourceUnit(m, id, bc, plain, now);
     if (!buy || !(buy.u > 0)) continue;
     for (const sc of SELL_MARKETS) {
-      if (sc === bc || skipSell.includes(sc)) continue;
-      const sale = salePrice(m, id, sc, plain, now);
-      if (!sale) continue;
+      const sale = sales[sc];
+      if (sc === bc || !sale) continue;
       const profit = sale.net - buy.u;
       if (profit <= 0) continue;
-      const hs = ((m.hist || {})[id] || {})[sc], hb = ((m.hist || {})[id] || {})[bc];
-      const perDay = hs ? hs.n : null, buyPerDay = hb ? hb.n : null;
-      // with a sales limit set, a city with no sales data counts as selling none, and as having none to buy:
-      // the cheapest listing is often one or two, so buy no more than the buy city trades in those days either
-      const inDays = n => (opts.days > 0 ? (n != null ? Math.floor(n * opts.days) : 0) : Infinity);
-      const caps = [['weight', w > 0 && opts.kg > 0 ? Math.floor(opts.kg / w) : Infinity],
-        ['budget', opts.budget > 0 ? Math.floor(opts.budget / buy.u) : Infinity],
-        ['sales', inDays(perDay)], ['supply', inDays(buyPerDay)]];
-      const [limit, units] = caps.reduce((a, c) => (c[1] < a[1] ? c : a));
-      const n = Number.isFinite(units) ? units : 0;
-      const trip = n * profit;
-      if (!best || trip > best.trip || (trip === best.trip && profit > best.profit)) {
-        best = { id, buy, sell: sale, profit, margin: profit / buy.u, units: n, limit, trip, perDay, buyPerDay, kg: n * w,
-          noHist: perDay == null, noBuyHist: buyPerDay == null };
-      }
+      const perDay = hist[sc] ? hist[sc].n : null, buyPerDay = hist[bc] ? hist[bc].n : null;
+      out.push({ id, buy, sell: sale, profit, margin: profit / buy.u, w, perDay, buyPerDay, sales: inDays(perDay), supply: inDays(buyPerDay),
+        noHist: perDay == null, noBuyHist: buyPerDay == null });
+    }
+  }
+  return out;
+}
+
+// The one trade that makes the most on one trip: as many units as your mount carries (opts.kg), your silver buys
+// (opts.budget) and the sales limit allows (opts.days), whichever is fewest (`limit` says which).
+export function bestTrade(id, s, m, data, opts = {}, now = Date.now()) {
+  let best = null;
+  for (const o of tradeOptions(id, s, m, data, opts, now)) {
+    const caps = [['weight', o.w > 0 && opts.kg > 0 ? Math.floor(opts.kg / o.w) : Infinity],
+      ['budget', opts.budget > 0 ? Math.floor(opts.budget / o.buy.u) : Infinity],
+      ['sales', o.sales], ['supply', o.supply]];
+    const [limit, units] = caps.reduce((a, c) => (c[1] < a[1] ? c : a));
+    const n = Number.isFinite(units) ? units : 0;
+    const trip = n * o.profit;
+    if (!best || trip > best.trip || (trip === best.trip && o.profit > best.profit)) {
+      best = { id, buy: o.buy, sell: o.sell, profit: o.profit, margin: o.margin, units: n, limit, trip, perDay: o.perDay,
+        buyPerDay: o.buyPerDay, kg: n * o.w, noHist: o.noHist, noBuyHist: o.noBuyHist };
     }
   }
   return best;
+}
+
+// Best trips: for each pair of cities, the mix of items from `ids` that makes the most on one trip, within your
+// mount's carry weight (opts.kg), your silver (opts.budget) and each item's sales limit (opts.days). Items go in
+// by profit for the share of weight and silver they take (the scarcer one weighs most), each up to its limit; the
+// best of that order, weight alone, silver alone and most made alone (so a trip never makes less than the best single
+// trade between the two) is kept. Pairs with nothing to limit a trip are left out.
+// Returns [{ buy, sell, picks: [{ ...option, n, kg, spend, gain, limit }], profit, spend, kg }], best first.
+export function bestTrips(ids, s, m, data, opts = {}, now = Date.now()) {
+  const kg = opts.kg > 0 ? +opts.kg : 0, budget = opts.budget > 0 ? +opts.budget : 0;
+  const pairs = new Map();
+  for (const id of ids) for (const o of tradeOptions(id, s, m, data, opts, now)) {
+    const k = o.buy.city + '>' + o.sell.city;
+    (pairs.get(k) || pairs.set(k, []).get(k)).push(o);
+  }
+  const alone = o => Math.min(o.sales, o.supply, o.w > 0 && kg ? Math.floor(kg / o.w) : Infinity, budget ? Math.floor(budget / o.buy.u) : Infinity);
+  const fill = (list, score) => {
+    const order = [...list].sort((a, b) => score(b) - score(a) || b.profit - a.profit);
+    let kgLeft = kg || Infinity, silverLeft = budget || Infinity, profit = 0, spend = 0, load = 0;
+    const picks = [];
+    for (const o of order) {
+      const byKg = o.w > 0 ? Math.floor(kgLeft / o.w + 1e-9) : Infinity, bySilver = Math.floor(silverLeft / o.buy.u + 1e-9);
+      const max = Math.min(o.sales, o.supply), n = Math.min(max, byKg, bySilver);
+      if (!Number.isFinite(n) || n <= 0) continue;
+      const limit = n === max ? (o.sales <= o.supply ? 'sales' : 'supply') : n === byKg ? 'weight' : 'budget';
+      picks.push({ ...o, n, kg: n * o.w, spend: n * o.buy.u, gain: n * o.profit, limit });
+      kgLeft -= n * o.w; silverLeft -= n * o.buy.u; profit += n * o.profit; spend += n * o.buy.u; load += n * o.w;
+    }
+    return { picks, profit, spend, kg: load };
+  };
+  const per = cost => o => o.profit / (cost(o) || 1e-12);
+  const scores = [per(o => (kg && o.w > 0 ? o.w / kg : 0) + (budget ? o.buy.u / budget : 0)), per(o => (kg ? o.w / kg : 0)),
+    per(o => (budget ? o.buy.u / budget : 0)), o => (Number.isFinite(alone(o)) ? alone(o) * o.profit : 0)];
+  const trips = [];
+  for (const list of pairs.values()) {
+    let best = null;
+    for (const score of scores) { const t = fill(list, score); if (!best || t.profit > best.profit + 1e-9) best = t; }
+    if (best.picks.length) trips.push({ buy: list[0].buy.city, sell: list[0].sell.city, ...best });
+  }
+  return trips.sort((a, b) => b.profit - a.profit);
 }
 
 /* ---------- laborers ---------- */

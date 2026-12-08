@@ -580,6 +580,44 @@ test('trading between cities', () => {
   assert.notEqual(C.resourceUnit(m2, 'T4_PLANKS', 'cheapest', S({ buyMode: 'instant', skipBuy: ['Lymhurst'] }), T).city, 'Lymhurst');
 });
 
+test('a trip fills your mount and silver with several items', () => {
+  const m = { prices: {
+    T4_PLANKS: { Lymhurst: { s: 100, sd: at }, Martlock: { s: 200, sd: at } },
+    T4_METALBAR: { Lymhurst: { s: 100, sd: at }, Martlock: { s: 160, sd: at } }
+  }, hist: {
+    T4_PLANKS: { Lymhurst: { avg: 100, n: 500 }, Martlock: { avg: 200, n: 10 } },
+    T4_METALBAR: { Lymhurst: { avg: 100, n: 500 }, Martlock: { avg: 160, n: 1000 } }
+  } };
+  const s = S({ buyMode: 'instant', sellBasis: 'listing', premium: true });
+  const net = p => p * (1 - 0.04 - 0.025), ids = ['T4_PLANKS', 'T4_METALBAR'];
+  // silver runs out: planks first (more profit per silver) up to what sells in 2 days, then bars with the rest
+  let trips = C.bestTrips(ids, s, m, data, { budget: 10000, days: 2 }, T);
+  assert.equal(trips.length, 1);
+  let [r] = trips;
+  assert.deepEqual([r.buy, r.sell, r.picks.map(p => [p.id, p.n, p.limit])], ['Lymhurst', 'Martlock', [['T4_PLANKS', 20, 'sales'], ['T4_METALBAR', 80, 'budget']]]);
+  near(r.profit, 20 * (net(200) - 100) + 80 * (net(160) - 100));
+  near(r.spend, 10000);
+  const single = Math.max(...ids.map(id => C.bestTrade(id, s, m, data, { budget: 10000, days: 2 }, T).trip));
+  assert.ok(r.profit > single);                                   // more than the best single item (bars alone: 100)
+  // the mount is full: no more weight than it carries, and each item within its sales limit
+  const wP = C.weightOf(data, 'T4_PLANKS'), wM = C.weightOf(data, 'T4_METALBAR'), kg = 20 * wP + 30 * wM;
+  [r] = C.bestTrips(ids, s, m, data, { kg, days: 2 }, T);
+  assert.ok(r.kg <= kg + 1e-9);
+  assert.ok(r.picks.every(p => p.n <= Math.min(p.sales, p.supply)));
+  assert.ok(r.profit >= Math.max(...ids.map(id => C.bestTrade(id, s, m, data, { kg, days: 2 }, T).trip)) - 1e-9);
+  // never less than the best single trade, whatever the order would pick first
+  for (const o of [{ kg: 300, budget: 7000, days: 3 }, { kg: 50, days: 1 }, { budget: 2500, days: 5 }]) {
+    const best = Math.max(...ids.map(id => C.bestTrade(id, s, m, data, o, T).trip));
+    assert.ok(C.bestTrips(ids, s, m, data, o, T)[0].profit >= best - 1e-9, JSON.stringify(o));
+  }
+  // nothing to limit a trip: no plan; not buying in Lymhurst: no trip makes money
+  assert.deepEqual(C.bestTrips(ids, s, m, data, {}, T), []);
+  assert.deepEqual(C.bestTrips(ids, s, m, data, { budget: 10000, days: 2, skipBuy: ['Lymhurst'] }, T), []);
+  // a city with no sales data counts as selling none within the days, as for one trade
+  delete m.hist.T4_PLANKS.Martlock;
+  assert.deepEqual(C.bestTrips(ids, s, m, data, { budget: 10000, days: 2 }, T)[0].picks.map(p => p.id), ['T4_METALBAR']);
+});
+
 test('laborers', () => {
   const j = data.journals.T4_JOURNAL_ORE;
   assert.equal(j.n, 48);
@@ -608,6 +646,12 @@ test('sales history counts every quality and looks back 4 weeks when the last 7 
   assert.equal(h.B['Fort Sterling'].avg, 50);
   near(h.C['Fort Sterling'].n, 1 / 7);                   // only a Masterpiece sold this week
   assert.equal(h.C['Fort Sterling'].avg, 300);           // its price isn't used; the 4-week Normal price is
+  assert.equal(h.C['Fort Sterling'].hi, undefined);      // ... and with a Normal price, no better-quality one
+  assert.equal(h.A['Fort Sterling'].hi, undefined);
+  // only Excellent and Masterpiece in 4 weeks: avg 0, and hi is what they sold for, over the same days as n
+  const h2 = M.parseHistory([row('D', 4, [[1, 2, 900], [2, 2, 1100]]), row('D', 5, [[20, 1, 5000]]), row('E', 4, [[15, 3, 700]])], {}, now);
+  assert.deepEqual([h2.D['Fort Sterling'].avg, h2.D['Fort Sterling'].hi], [0, 1000]); // last 7 days: (2*900 + 2*1100) / 4
+  assert.deepEqual([h2.E['Fort Sterling'].avg, h2.E['Fort Sterling'].hi, h2.E['Fort Sterling'].w], [0, 700, 28]);
   const s = M.parseSeries([row('A', 1, [[2, 2, 100]]), row('A', 2, [[2, 2, 120], [3, 1, 130]]), row('A', 5, [[4, 1, 900]])]);
   assert.deepEqual(s['Fort Sterling'].map(p => [p.n, p.avg]), [[1, 0], [1, 130], [4, 110]]);
   const [r] = M.historyRequests('europe', ['T4_BAG'], new Date(now));
@@ -667,8 +711,27 @@ test('a listing far above what it sold for this week counts at the week’s aver
   assert.equal(sale().p, 3000);
   m.hist.X.Lymhurst = { avg: 1000, n: 4 / 28, w: 28, aw: 28 };                // none this week: the 4-week average
   assert.deepEqual([sale().p, sale().listed, sale().aw], [1000, 3000, 28]);
+  // only Excellent and Masterpiece sold there: their average is the yardstick (they sell for more, so it's lenient)
+  m.hist.X.Lymhurst = { avg: 0, hi: 1500, n: 5 / 28, w: 28 };
+  assert.deepEqual([sale().p, sale().listed, sale().hiq, sale().aw], [1500, 3000, true, 28]);
+  m.hist.X.Lymhurst = { avg: 0, hi: 2500, n: 1 };
+  assert.deepEqual([sale().p, sale().listed, sale().hiq], [3000, undefined, undefined]); // under 1.5x of what they sold for
+  m.hist.X.Lymhurst = { avg: 0, n: 1 };                                       // no prices at all: unchecked
+  assert.equal(sale().p, 3000);
+  m.hist.X.Lymhurst = { avg: 1000, hi: 99, n: 1 };                           // a Normal price always comes first
+  assert.deepEqual([sale().p, sale().hiq], [1000, undefined]);
   m.hist.X.Lymhurst = { avg: 1000, n: 1 };
   assert.equal(sale({ sellBasis: 'buyorder' }).p, 800);                       // buy orders are what you get now: never changed
+  assert.equal(sale({ sellBasis: 'buyorder' }).jump, undefined);
+  // ... but one far above what it sold for lately is flagged: the price jumped and may fall back
+  m.prices.X.Lymhurst.b = 1600;
+  assert.deepEqual([sale({ sellBasis: 'buyorder' }).p, sale({ sellBasis: 'buyorder' }).jump], [1600, { avg: 1000 }]);
+  m.hist.X.Lymhurst = { avg: 1000, n: 4 / 28, w: 28, aw: 28 };
+  assert.deepEqual(sale({ sellBasis: 'buyorder' }).jump, { avg: 1000, aw: 28 });
+  m.hist.X.Lymhurst = { avg: 1000, n: 2 / 7 };                                // too few sold to judge
+  assert.equal(sale({ sellBasis: 'buyorder' }).jump, undefined);
+  m.hist.X.Lymhurst = { avg: 1000, n: 1 };
+  m.prices.X.Lymhurst.b = 800;
   assert.equal(C.salePrice(m, 'X', 'Lymhurst', S({ overrides: { X: 5000 } }), T).p, 5000); // your own price wins
 });
 
