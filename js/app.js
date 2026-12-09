@@ -1,9 +1,9 @@
 // Crafting page: rank crafts for the trip you're willing to make (left), work out one item in detail (right).
-import * as C from './calc.js?v=20'; // ?v: a cached older copy can't be mixed in
+import * as C from './calc.js?v=21'; // ?v: a cached older copy can't be mixed in
 import * as M from './market.js?v=4'; // ?v: picks up the sales history with better qualities' prices
 import * as P from './profile.js';
 import * as L from './levels.js';
-import * as H from './haul.js?v=20';
+import * as H from './haul.js?v=21';
 import * as I from './i18n.js';
 
 /* ---------- helpers ---------- */
@@ -64,6 +64,7 @@ function loadSettings() {
   if (!(+saved.sv >= 2)) { if (!(+s.sellDays > 0)) s.sellDays = 7; s.sv = 2; }
   for (const k of ['levels', 'fce', 'overrides']) s[k] = { ...(s[k] || {}) };
   if (!M.SERVERS[s.server]) s.server = 'europe';
+  if (s.cat === 'factioncape') s.cat = 'cape'; // city and artifact capes now sit with the other capes
   if (!['profit', 'spf', 'margin', 'perDay', 'roiDay', 'sph'].includes(s.sort)) s.sort = 'profit';
   if (!['all', 'profit', 'focus'].includes(s.show)) s.show = 'all';
   if (![0, 1, 2, 6].includes(+s.extra)) s.extra = 1;
@@ -758,6 +759,7 @@ function enchantSection(it) {
 
 // Average sale counting the chance of crafting a better quality.
 function qualitySection(it, e, b, sellCity, d) {
+  if (it.pq) return `<section class="sec"><div class="sec-head"><h3>Quality</h3></div><p class="note">It keeps the quality of the item it’s made from, so it never comes out better than that.</p></section>`;
   let body;
   if (!d || d.loading) body = '<p class="note">Loading prices for each quality…</p>';
   else if (d.err) body = '<p class="note">Couldn’t load prices for each quality.</p>';
@@ -852,7 +854,6 @@ function renderBench() {
   for (const r of b.rows) {
     const u = r.unit;
     if (!u) { add('No price yet', `${fmt(r.buy)} × ${nm(r.id)}`, null, 'buy'); continue; }
-    if (u.how === 'free') continue;
     const how = u.how === 'manual' ? 'Use your own' : u.how === 'order' ? 'Buy order' : 'Buy now';
     const top = u.how === 'order' ? Math.round(u.u / 1.025) : u.u;
     const at = u.how === 'manual' ? '' : ` at ${fmt(top)}${u.how === 'order' ? ` (top bid; post at ${fmt(top + 1)})` : ''}`;
@@ -880,7 +881,7 @@ function renderBench() {
   }).join('');
 
   const days = ok(e.perDay) && e.perDay > 0 ? b.items / e.perDay : null;
-  const lefts = b.rows.filter(r => r.left >= 0.5 && r.unit && r.unit.how !== 'free');
+  const lefts = b.rows.filter(r => r.left >= 0.5 && r.unit);
   const det = loadDetail(it);
   const spend = spendOf(e, b);
   const get = b.revenue + (jOn ? jCount * j.full.net : 0);
@@ -974,7 +975,7 @@ function renderBench() {
     <div class="bench-head">
       <div style="display:flex;gap:12px;align-items:center;min-width:0">${icon(it.id, 'lg')}
         <div style="display:grid;gap:2px;min-width:0"><h2><button type="button" class="star-btn${isFav(it.id) ? ' on' : ''}" data-fav="${esc(it.id)}" aria-pressed="${isFav(it.id)}" title="${isFav(it.id) ? 'Remove from favorites' : 'Add to favorites'}">${isFav(it.id) ? '★' : '☆'}</button> ${esc(it.name)} ${tierTag(it)}</h2>
-          <span class="muted">${esc(catName[it.c] || '')} · craft in ${esc(craftAt)} (+${bonus}%) · return ${pct(e.rN)}${e.fc ? `, with focus ${pct(e.rF)} · ${fmt(e.fc)} focus per craft` : ''}</span></div></div>
+          <span class="muted">${esc(catName[it.c] || '')} · craft in ${esc(craftAt)} (+${bonus}%) · ${it.r.every(r => r[2]) ? 'no resources returned' : `return ${pct(e.rN)}`}${e.fc ? `, with focus ${pct(e.rF)} · ${fmt(e.fc)} focus per craft` : ''}</span></div></div>
       <span class="tag ${st[0]}" style="font-size:13px;padding:3px 10px">${st[1]}</span>
     </div>
     <p class="summary">${summary}</p>

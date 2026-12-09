@@ -1,6 +1,6 @@
 // Trade page: buy in one city, carry it, sell in another. Ranks items by profit per trip with the
 // mount, silver and sales you have.
-import * as C from './calc.js?v=20';
+import * as C from './calc.js?v=21';
 import * as M from './market.js?v=4'; // ?v: picks up the sales history with better qualities' prices
 import * as P from './profile.js';
 import * as I from './i18n.js';
@@ -46,6 +46,7 @@ async function boot() {
   shared = { ...C.DEFAULTS, server: 'europe', ...read(SHARED) };
   if (!M.SERVERS[shared.server]) shared.server = 'europe';
   own = { ...OWN_DEFAULTS, ...read(OWN) };
+  if (own.cat === 'factioncape') own.cat = 'cape'; // city and artifact capes now sit with the other capes
   MK = M.loadMarket(shared.server);
   wire();
   render();
