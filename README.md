@@ -60,6 +60,12 @@ over 30 days to sell and 5 had no sales at all where they were sold. With 7 days
 Batches that would take more than 3 days (or the days you set) to sell at the current pace are marked *slow*. Click ☆ to add an item to
 **★ Favorites** (in the category list) for a quick daily check, and **Download CSV** saves the list as a spreadsheet.
 
+**Find an item** matches every word you type, in any order: *adept claymore*, *claymore adept* and *t6 bag* all work.
+Capitals, accents, apostrophes and Turkish letters don't matter, so *kilic*, *KILIÇ* and *kılıç* find the same swords
+and *adepts* finds *Adept's*. In Turkish the English names and item IDs still work (*broadsword* finds *Ehil Geniş
+Kılıcı*). Before, a Turkish name could only be found by typing its exact letters, though 7,022 of the 7,478 have a
+Turkish letter, and two words found nothing unless they stood together in the name.
+
 **Capes** has every cape type: the plain Cape and the city and artifact capes (Bridgewatch, Fort Sterling, Lymhurst,
 Martlock, Thetford, Caerleon, Brecilien, Avalonian, Smuggler, Heretic, Undead, Keeper, Morgana and Demon). A city or
 artifact cape is made from a plain cape of the same tier and enchantment, its crest, and faction hearts (1 at T4 and
@@ -217,7 +223,9 @@ It keeps your last results.
 **Your levels** (`profile.html`) lists every crafting and refining mastery with all its specializations on one page,
 grouped like the game (Weapons, Armor, Off-hands, Bags & Capes, Gathering, Potions & Food, Refining, Mounts & Furniture).
 Under each box it shows how much less focus that item costs with your levels. Quick fill sets one mastery, a whole
-group or everything at once, and the search box finds a mastery or item by name. The first time someone opens the
+group or everything at once, and the search box finds a mastery or specialization by name the same way as on the
+crafting page (every word in any order, Turkish letters folded). In Turkish, where the specializations keep their
+English names, it also knows their items' Turkish names: *geniş kılıç* lights up Broadsword. The first time someone opens the
 site, it starts here with a short welcome; after that it opens on the crafting page.
 
 The masteries and specializations follow the game's Destiny Board, checked against the game's own text file:

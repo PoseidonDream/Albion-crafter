@@ -197,10 +197,12 @@ async function boot() {
     setStatus('Couldn’t load data/items.json. Serve the folder over http.', 'err');
     return;
   }
+  const en = I.lang === 'tr' ? { ...D.names } : null; // English names stay searchable in Turkish
   await I.localizeData(D);
   for (const it of D.items) {
-    it.name = D.names[it.id.replace(/@\d$/, '')] || it.id;
-    it.lc = it.name.toLowerCase();
+    const key = it.id.replace(/@\d$/, '');
+    it.name = D.names[key] || it.id;
+    it.lc = fold([it.name, en && en[key], it.id].filter(Boolean).join(' | '));
     it.base = it.id.replace(/^T\d_/, '').replace(/@\d$/, '');
     byId.set(it.id, it);
     if (!byBase.has(it.base)) byBase.set(it.base, []);
@@ -367,10 +369,16 @@ function catSet() {
   if (S.cat.startsWith('g:')) { const g = D.groups.find(x => x.key === S.cat.slice(2)); return new Set(g ? g.cats.map(c => c.key) : []); }
   return new Set([S.cat]);
 }
+// Search text: lower case the Turkish way, with accents, apostrophes and Turkish letters folded (ı→i, ç→c, ş→s, ğ→g,
+// ö→o, ü→u), so "kilic", "KILIÇ" and "Kılıç" find the same items and "adepts" finds "Adept's".
+const fold = s => String(s).toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').replace(/['’]/g, '');
+// Every word of the query, in any order
+const words = q => fold(q).split(/\s+/).filter(Boolean);
 function viewItems() {
-  const cats = catSet(), q = S.q.trim().toLowerCase(), tiers = new Set(S.tiers), ench = new Set(S.enchants);
-  if (S.cat === 'fav') { const f = new Set(S.favs); return D.items.filter(it => f.has(it.id) && (!q || it.lc.includes(q) || it.id.toLowerCase().includes(q))); }
-  return D.items.filter(it => (!cats || cats.has(it.c)) && tiers.has(it.t) && ench.has(it.e) && (!q || it.lc.includes(q) || it.id.toLowerCase().includes(q)));
+  const cats = catSet(), q = words(S.q), tiers = new Set(S.tiers), ench = new Set(S.enchants);
+  const hit = it => q.every(w => it.lc.includes(w));
+  if (S.cat === 'fav') { const f = new Set(S.favs); return D.items.filter(it => f.has(it.id) && hit(it)); }
+  return D.items.filter(it => (!cats || cats.has(it.c)) && tiers.has(it.t) && ench.has(it.e) && hit(it));
 }
 function idsFor(items) {
   const price = new Set(), hist = new Set();
