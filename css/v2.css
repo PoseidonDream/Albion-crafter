@@ -310,6 +310,9 @@ table.mounts tr.short td:first-child b{font-weight:500}
 .linkbtn{background:none;border:none;padding:0;font:inherit;font-weight:600;color:var(--accent);cursor:pointer;text-align:left;min-height:28px}
 .linkbtn:hover{text-decoration:underline}
 .linkbtn:disabled{color:var(--muted);cursor:default;text-decoration:none}
+.backlink{display:block;margin-bottom:6px}
+.narrow-only{display:none}
+@media (max-width:1179px){.narrow-only{display:block}}
 .haul-sum{display:grid;gap:4px}
 .haul-sum p{margin:0}
 

@@ -190,9 +190,16 @@ function wire() {
     if (tab) { own.res = tab.dataset.res; own.sel = null; saveOwn(); render(); return; }
     const pick = e.target.closest('[data-pick]');
     if (pick) {
+      const fromPlan = !!pick.closest('#focusPlan'); // ask before render(): it redraws the plan, so the row leaves the page
       const it = byId.get(pick.dataset.pick);
       own.res = resOf(it); own.sel = it.id; saveOwn(); render();
-      if (pick.closest('#focusPlan')) $('detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      // the detail is below the grid and the plan: show it when picked from the plan, or when it's out of sight (phones)
+      if (fromPlan || $('detail').getBoundingClientRect().top > innerHeight - 120) $('detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    if (e.target.closest('[data-togrid]')) { // back from the detail to its cell in the grid
+      const c = document.querySelector('#matrix [aria-pressed="true"]');
+      (c || $('matrix')).scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
     const one = e.target.closest('[data-onecity]');
@@ -450,6 +457,7 @@ function renderDetail(it, s) {
   const keep = act && act.closest && act.closest('#detail') && act.matches('input')
     ? (act.id ? '#' + act.id : act.dataset.ov != null ? `[data-ov="${act.dataset.ov}"]` : act.dataset.lv != null ? `[data-lv="${act.dataset.lv}"]` : act.dataset.cal != null ? '[data-cal]' : act.dataset.haulkg != null ? '[data-haulkg]' : null) : null;
   $('detail').innerHTML = `
+    <button type="button" class="linkbtn backlink" data-togrid>↑ Back to the grid</button>
     <div class="card-head">
       <h2 id="d-h">${esc(name)} ${tag(it)}</h2>
       <span class="muted">${recipe} · refine in ${esc(city)} · ${fmt(e.fc)} focus each · station fee ${fmt1(e.fee)} each</span>

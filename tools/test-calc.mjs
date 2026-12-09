@@ -643,9 +643,17 @@ test('a laborer value resting on loot that has not sold in 4 weeks says so', () 
   near(C.laborerValue(j, s, m, 'Martlock', 1.5, T).unsold, top[1] / j.loot.reduce((a, x) => a + x[1], 0), 1e-9);
   m.hist[top[0]].Martlock = { avg: 100, n: 0.1 };
   assert.equal(C.laborerValue(j, s, m, 'Martlock', 1.5, T).unsold, 0);
-  assert.equal(C.noSales(m, top[0], 'Martlock'), false);
-  assert.equal(C.noSales(m, top[0], 'Thetford'), true);
-  assert.equal(C.noSales(m, 'T4_JOURNAL_ORE_FULL', 'Martlock'), false); // its history wasn't fetched
+  assert.equal(C.noSales(m, top[0], { city: 'Martlock', basis: 'listing' }), false);
+  assert.equal(C.noSales(m, top[0], { city: 'Thetford', basis: 'listing' }), true);
+  assert.equal(C.noSales(m, top[0], { city: 'Thetford', basis: 'buyorder' }), false); // a buy order sells at once
+  assert.equal(C.noSales(m, 'T4_JOURNAL_ORE_FULL', { city: 'Martlock', basis: 'listing' }), false); // history not fetched
+  // selling now to buy orders: nothing counts as unsold
+  delete m.hist[top[0]].Martlock;
+  for (const [id] of j.loot) Object.assign(m.prices[id].Martlock, { b: 90, bd: at });
+  const now = C.laborerValue(j, S({ sellBasis: 'buyorder', premium: true }), m, 'Martlock', 1.5, T);
+  near(now.covered, 1);
+  assert.equal(now.unsold, 0);
+  assert.ok(C.laborerValue(j, s, m, 'Martlock', 1.5, T).unsold > 0);
 });
 
 test('sales history counts every quality and looks back 4 weeks when the last 7 days are empty', () => {

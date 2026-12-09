@@ -1,6 +1,6 @@
 // Laborers page: for each journal tier, what a laborer brings back for a full journal against
 // selling the full journal, and against buying a full one off the market, with live prices.
-import * as C from './calc.js?v=23';
+import * as C from './calc.js?v=24'; // ?v: noSales takes the sale
 import * as M from './market.js?v=4'; // ?v: picks up the sales history with better qualities' prices
 import * as P from './profile.js';
 import * as I from './i18n.js';
@@ -139,7 +139,7 @@ function render() {
     const fullBuy = C.resourceUnit(MK, id + '_FULL', buyCity, s); // a full journal off the market, for your laborer
     const priced = ok(lab.value) && lab.covered > 0.5, gain = priced && fullBuy ? lab.value - fullBuy.u : null;
     const shaky = priced && lab.unsold > 0.5; // mostly loot that hasn't sold lately: only listings say it's worth this
-    const fullShaky = !!full && C.noSales(MK, id + '_FULL', full.city);
+    const fullShaky = C.noSales(MK, id + '_FULL', full);
     const best = ok(lab.value) && lab.covered > 0.5 ? (full && full.net > lab.value ? 'sell' : 'laborer') : full ? 'sell' : null;
     const top = j.loot.filter(x => x[0] !== 'SILVER').slice().sort((a, b) => b[1] - a[1]).slice(0, 3)
       .map(([lid, c]) => `${esc(nameOf(lid))} ${c >= 0.01 ? Math.round(c * 100) + '%' : '<1%'}`).join(', ');
