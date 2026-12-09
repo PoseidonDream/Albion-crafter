@@ -56,7 +56,7 @@ const GROUPS = [
     ['leather_helmet', 'Leather Hoods'], ['leather_armor', 'Leather Jackets'], ['leather_shoes', 'Leather Shoes'],
     ['cloth_helmet', 'Cloth Cowls'], ['cloth_armor', 'Cloth Robes'], ['cloth_shoes', 'Cloth Sandals']]],
   ['offhands', 'Off-hands', [['shieldtype', 'Shields'], ['booktype', 'Tomes, Orbs & Totems'], ['torchtype', 'Torches & Horns']]],
-  ['accessories', 'Bags & Capes', [['bag', 'Bags'], ['cape', 'Capes'], ['factioncape', 'Faction & Artifact Capes']]],
+  ['accessories', 'Bags & Capes', [['bag', 'Bags'], ['cape', 'Capes']]],
   ['gathering', 'Gathering', [['tools', 'Tools'], ['gatherer_fiber', 'Harvester Gear'], ['gatherer_hide', 'Skinner Gear'],
     ['gatherer_ore', 'Miner Gear'], ['gatherer_rock', 'Quarrier Gear'], ['gatherer_wood', 'Lumberjack Gear'], ['gatherer_fish', 'Fisherman Gear']]],
   ['consumables', 'Potions & Food', [['potion', 'Potions'], ['food', 'Food'], ['cooking', 'Cooking Ingredients'], ['butcher', 'Butchering']]],
@@ -76,7 +76,6 @@ const GROUPS = [
 // `mastery: false` = no mastery level; `noLevels: true` = no Destiny Board node at all.
 const LINES = {};
 for (const [, , cats] of GROUPS) for (const [k, n] of cats) LINES[k] = { name: n, mutual: k === 'potion' ? 18 : 30 };
-LINES.factioncape = LINES.cape = { name: 'Capes', mutual: 30 };
 LINES.cooking = LINES.butcher = LINES.food = { name: 'Cooking', mutual: 30 };
 const GATHER = { fiber: ['Harvester', 'sickle'], hide: ['Skinner', 'skinning knife'], ore: ['Miner', 'pickaxe'], rock: ['Quarrier', 'stone hammer'], wood: ['Lumberjack', 'axe'], fish: ['Fisherman', 'fishing rod'] };
 for (const [k, [who, tool]] of Object.entries(GATHER)) LINES['gatherer_' + k] = { name: `${who} (${tool} and gear)`, mutual: 30 };
@@ -105,8 +104,10 @@ function classify(kind, it) {
   if (['armors', 'head', 'shoes'].includes(shop) && LINES[sub]) return { cat: sub, spec: base };
   if (shop === 'offhands' && LINES[sub]) return { cat: sub, spec: base };
   if (shop === 'bags') return { cat: 'bag', spec: base };
+  // Capes: the plain cape and every city and artifact cape (made from a plain cape, its crest and faction
+  // points, Avalonian energy or a Brecilien token, without focus). The decorative capes are left out: they never reach the market.
   if (shop === 'capes' && /^T\d_CAPE$/.test(id)) return { cat: 'cape', spec: 'CAPE' };
-  if (shop === 'capes' && /^T\d_CAPEITEM_/.test(id)) return { cat: 'factioncape', line: 'cape', spec: 'CAPE' };
+  if (shop === 'capes' && /^T\d_CAPEITEM_[A-Z_]+$/.test(id) && !/_BP$/.test(id)) return { cat: 'cape', spec: 'CAPE', noFocus: true };
   if (cc === 'tools') {
     const m = base.match(/^2H_TOOL_([A-Z]+)/), t = m ? m[1] : '';
     if (TOOL_LINE[t]) return { cat: 'tools', line: TOOL_LINE[t], spec: '' };
@@ -191,7 +192,7 @@ async function main() {
       if (!r) continue;
       if (/TRANSMUTE/.test(r['@craftbuttonlocaoverride'] || '')) continue;
       const focus = +(r['@craftingfocus'] || 0);
-      if (!focus && cls.cat !== 'factioncape') continue;
+      if (!focus && !cls.noFocus) continue;
       const id = ench > 0 && !it['@uniquename'].includes('_LEVEL') ? `${it['@uniquename']}@${ench}` : marketId(it['@uniquename'], ench);
       if (!(id in en)) continue; // not a market item
       const res = arr(r.craftresource).map(x => {
@@ -207,6 +208,8 @@ async function main() {
       if (+r['@silver'] > 0) rec.$ = +r['@silver'];
       if (cls.refine) rec.rf = 1;
       if (r['@returnproductnotresource'] === 'true') rec.pr = 1;
+      // Made from another item whose quality it keeps (city and artifact capes): it never comes out better
+      if (arr(r.craftresource).some(x => x['@preservequality'] === 'true')) rec.pq = 1;
       // Upgrading the previous enchantment to this one (runes, souls, relics): [resource id, count]
       const up = upgrade && arr(upgrade.upgraderesource)[0];
       if (up && up['@uniquename'] in en) { rec.up = [up['@uniquename'], +up['@count']]; used.add(up['@uniquename']); }

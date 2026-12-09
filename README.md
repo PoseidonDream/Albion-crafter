@@ -56,6 +56,15 @@ over 30 days to sell and 5 had no sales at all where they were sold. With 7 days
 Batches that would take more than 3 days (or the days you set) to sell at the current pace are marked *slow*. Click ☆ to add an item to
 **★ Favorites** (in the category list) for a quick daily check, and **Download CSV** saves the list as a spreadsheet.
 
+**Capes** has every cape type: the plain Cape and the city and artifact capes (Bridgewatch, Fort Sterling, Lymhurst,
+Martlock, Thetford, Caerleon, Brecilien, Avalonian, Smuggler, Heretic, Undead, Keeper, Morgana and Demon). A city or
+artifact cape is made from a plain cape of the same tier and enchantment, its crest, and faction hearts (1 at T4 and
+T5, 3 at T6, 5 at T7, 10 at T8), Avalonian Energy for the Avalonian cape or Faerie Fire for the Brecilien cape. It
+takes no focus, nothing is returned, and it keeps the plain cape's quality. Every part is bought at its market price,
+hearts included: they trade on the market (about 24,000 to 42,000 silver each in Europe in December 2026), and a heart
+you got for faction points could be sold there instead. The game's decorative capes aren't listed: they never reach
+the market.
+
 **From raw resources** (in the item panel): buy the raw resources, refine them in their bonus city, then craft. It
 works backwards through the return rates at every step: the crafting returns set how many refined materials you need, and
 the refining returns set how much raw resource to buy for them, so you buy less than the recipes add up to. Choose whether
@@ -173,7 +182,7 @@ want to go through the red zones. They're saved for every page.
 - **Don't buy:** Caerleon is never where materials or mounts are bought: not on your trip, not as the cheapest city, not
   in *Buy everything in one city*. An item crafted in Caerleon gets its materials from the cheapest other city. With
   *Craft city only*, that's the one city that has them all for the least; *+1 city* adds another.
-- **Craft city:** items with the same bonus everywhere (faction capes, cooking, furniture, mounts) are crafted in the
+- **Craft city:** items with the same bonus everywhere (city and artifact capes, cooking, furniture, mounts) are crafted in the
   first other city with either box ticked, instead of in Caerleon.
 - **Your own pick:** clicking a Caerleon price in *Prices in every city* still buys or sells there.
 
@@ -310,8 +319,8 @@ journal profit or loss, no empty journals to buy, and the item panel says why.
 | Return per day | profit ÷ silver spent ÷ days to sell (at least 1) |
 
 Artifacts, hearts, Avalonian energy, capes, crests, rare potion ingredients and farm animals are never returned,
-as marked in the game data. Butchering returns extra meat instead of resources. Faction points needed for faction
-capes are counted as free.
+as marked in the game data. Butchering returns extra meat instead of resources. Faction hearts, needed for city and
+artifact capes and faction mounts, count at their market price like any other material.
 
 The city bonuses and recipes come straight from the game's data files
 ([ao-bin-dumps](https://github.com/ao-data/ao-bin-dumps)). The focus efficiency values per level aren't in those files;

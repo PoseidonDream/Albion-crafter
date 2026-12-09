@@ -780,3 +780,27 @@ test('a trip prices every material it can, using an estimate rather than leaving
   const r2 = C.routePlan(it, S({ estimate: true }), data, m, 2, T);
   assert.deepEqual([r2.missing, r2.plan[lea], r2.ests], [0, 'Martlock', 1]);
 });
+
+test('a city or artifact cape is a cape: its plain cape, crest and hearts are all bought at market prices', () => {
+  const cape = item('T6_CAPEITEM_FW_BRIDGEWATCH'); // T6 cape + T6 crest + 3 Beasthearts, nothing returned, no focus
+  assert.equal(cape.c, 'cape');
+  assert.equal(cape.pq, 1);
+  assert.ok(!data.groups.some(g => g.cats.some(c => c.key === 'factioncape')));
+  const m = { prices: {
+    T6_CAPE: { Lymhurst: { s: 20000, sd: at } },
+    T6_CAPEITEM_FW_BRIDGEWATCH_BP: { Lymhurst: { s: 5000, sd: at } },
+    T1_FACTION_STEPPE_TOKEN_1: { Lymhurst: { s: 30000, sd: at } },
+    T6_CAPEITEM_FW_BRIDGEWATCH: { Lymhurst: { s: 200000, sd: at } }
+  } };
+  const e = C.evaluate(cape, S({ craftCity: 'Lymhurst' }), m, data, T);
+  assert.deepEqual(e.missing, []);
+  assert.equal(e.fc, 0);
+  near(e.costN, 20000 + 5000 + 3 * 30000);
+  near(e.profitN, 200000 * (1 - 0.04 - 0.025) - e.costN);
+  const heart = e.rows.find(r => r.id === 'T1_FACTION_STEPPE_TOKEN_1');
+  assert.equal(heart.qty, 3);
+  near(heart.unit.u, 30000);
+  // without a heart price the cape can't be priced, instead of counting the hearts as free
+  const { T1_FACTION_STEPPE_TOKEN_1: _, ...noHeart } = m.prices;
+  assert.deepEqual(C.evaluate(cape, S({ craftCity: 'Lymhurst' }), { prices: noHeart }, data, T).missing, ['T1_FACTION_STEPPE_TOKEN_1']);
+});

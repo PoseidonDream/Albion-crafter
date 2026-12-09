@@ -52,7 +52,6 @@ export const CHECK_MIN = 3;  // ... when at least this many sold in that time
 export const returnRate = pb => (pb > -1 ? 1 - 1 / (1 + pb) : 0);
 export const tax = s => (s.premium ? 0.04 : 0.08);
 const lvl = v => Math.min(100, Math.max(0, Math.floor(+v || 0)));
-const FREE = /^T\d_FACTION_.+_TOKEN_\d$/; // faction points: earned, not traded
 
 /* ---------- cities and return rates ---------- */
 
@@ -164,7 +163,6 @@ function unitIn(m, id, city, s, now) {
 export function resourceUnit(m, id, buyCity, s, now = Date.now()) {
   const o = (s.overrides || {})[id];
   if (o > 0) return { u: +o, city: 'your price', how: 'manual' };
-  if (FREE.test(id)) return { u: 0, city: '—', how: 'free' };
   if (buyCity === 'cheapest') {
     let best = null;
     for (const c of MARKETS) {
@@ -326,7 +324,7 @@ export function routePlan(item, s, data, m, extra = 0, now = Date.now()) {
   const home = MARKETS.includes(craft) ? craft : (MARKETS.includes(s.buyCity) ? s.buyCity : 'Caerleon');
   const homeOk = !noBuy(s, home);
   const r = rates(item, craft, s, data);
-  const res = item.r.filter(([id]) => !((s.overrides || {})[id] > 0) && !FREE.test(id)).map(([id, qty, noReturn]) => {
+  const res = item.r.filter(([id]) => !((s.overrides || {})[id] > 0)).map(([id, qty, noReturn]) => {
     const prices = {}, est = {};
     for (const c of MARKETS) { const u = unitIn(m, id, c, s, now); if (u) { prices[c] = u.u; if (u.est) est[c] = true; } }
     return { id, w: qty * (noReturn || item.pr ? 1 : 1 - r.rN), prices, est };
