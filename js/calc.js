@@ -696,20 +696,26 @@ export function bestTrips(ids, s, m, data, opts = {}, now = Date.now()) {
 
 /* ---------- laborers ---------- */
 
+// True when `id`'s sales history was fetched (m.hAt) and shows none sold in `city` in the last 4 weeks: only a listing
+// says it's worth its price there (the price check needs sales to compare with).
+export const noSales = (m, id, city) => !!(m.hAt || {})[id] && !((((m.hist || {})[id] || {})[city] || {}).n > 0);
+
 // What a laborer brings back for one full journal, in silver: n items x happiness (0.5 to 1.5) x the
-// chance-weighted sale price of the loot in `sellCity`. Loot without a price is listed in `missing`.
+// chance-weighted sale price of the loot in `sellCity`. Loot without a price is listed in `missing`;
+// `unsold` is the share of the value from loot that has no sales where it's sold (noSales).
 export function laborerValue(journal, s, m, sellCity, happiness = 1.5, now = Date.now()) {
   const plain = { ...s, overrides: {} };
-  let per = 0, known = 0;
+  let per = 0, known = 0, unsold = 0;
   const missing = [];
   for (const [id, chance, amount] of journal.loot) {
     if (id === 'SILVER') { per += chance * amount; known += chance; continue; }
     const sale = salePrice(m, id, sellCity, plain, now);
     if (!sale) { if (chance >= 0.01) missing.push(id); continue; }
     per += chance * sale.net; known += chance;
+    if (noSales(m, id, sale.city)) unsold += chance * sale.net;
   }
   const items = journal.n * happiness;
-  return { items, perItem: per, value: items * per, covered: known, missing };
+  return { items, perItem: per, value: items * per, covered: known, missing, unsold: per > 0 ? unsold / per : 0 };
 }
 
 

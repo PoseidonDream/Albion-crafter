@@ -1,6 +1,6 @@
 // Laborers page: for each journal tier, what a laborer brings back for a full journal against
-// selling the full journal, with live prices.
-import * as C from './calc.js?v=22';
+// selling the full journal, and against buying a full one off the market, with live prices.
+import * as C from './calc.js?v=23';
 import * as M from './market.js?v=4'; // ?v: picks up the sales history with better qualities' prices
 import * as P from './profile.js';
 import * as I from './i18n.js';
@@ -73,7 +73,7 @@ async function fetchPrices(force) {
   $('refresh').disabled = true;
   try {
     const r = await M.update(server, MK, {
-      priceIds: ids, force, signal: ctl.signal,
+      priceIds: ids, histIds: ids, force, signal: ctl.signal, // history: listings far above recent sales count those sales
       onProgress: (done, total) => { if (total) { $('progress').hidden = false; $('progressBar').style.width = (100 * done / total) + '%'; } }
     });
     if (ctl.signal.aborted) return;
@@ -87,6 +87,11 @@ async function fetchPrices(force) {
   }
 }
 
+// a sale price the price check replaced, or a buy order that jumped lately (as on the trade page)
+const checks = x => (x.listed ? ` · <span title="Listed at ${fmt(x.listed)}, more than 1.5 times what ${x.hiq ? 'Excellent and Masterpiece' : 'it'} sold for there over the last ${x.aw ? '4 weeks' : '7 days'}, so this counts that average">listed ${fmt(x.listed)}</span>` : '')
+  + (x.jump ? ` · <span title="Pays ${fmt(x.p)} now, ${(x.p / x.jump.avg).toFixed(1)} times what it sold for there on average over the last ${x.jump.aw ? '4 weeks' : '7 days'}: the price jumped lately and may fall back before you sell">jumped, avg ${fmt(x.jump.avg)}</span>` : '');
+const UNSOLD = '<span class="neg" title="Most of this is loot that hasn’t sold where it sells in the last 4 weeks: only a listing says it’s worth this much, and it may not sell at that price">no sales in 4 weeks</span>';
+const UNSOLD_FULL = '<span class="neg" title="No full journal sold here in the last 4 weeks: only a listing says it’s worth this much, and it may not sell at that price">no sales in 4 weeks</span>';
 const opt = (v, t) => `<option value="${esc(v)}">${esc(t)}</option>`;
 function wire() {
   $('server').innerHTML = Object.entries(M.SERVERS).map(([k, v]) => opt(k, v.name)).join('');
@@ -131,6 +136,10 @@ function render() {
     const lab = C.laborerValue(j, s, MK, city, happy);
     const empty = C.resourceUnit(MK, id + '_EMPTY', buyCity, s);
     const full = C.salePrice(MK, id + '_FULL', city, s);
+    const fullBuy = C.resourceUnit(MK, id + '_FULL', buyCity, s); // a full journal off the market, for your laborer
+    const priced = ok(lab.value) && lab.covered > 0.5, gain = priced && fullBuy ? lab.value - fullBuy.u : null;
+    const shaky = priced && lab.unsold > 0.5; // mostly loot that hasn't sold lately: only listings say it's worth this
+    const fullShaky = !!full && C.noSales(MK, id + '_FULL', full.city);
     const best = ok(lab.value) && lab.covered > 0.5 ? (full && full.net > lab.value ? 'sell' : 'laborer') : full ? 'sell' : null;
     const top = j.loot.filter(x => x[0] !== 'SILVER').slice().sort((a, b) => b[1] - a[1]).slice(0, 3)
       .map(([lid, c]) => `${esc(nameOf(lid))} ${c >= 0.01 ? Math.round(c * 100) + '%' : '<1%'}`).join(', ');
@@ -139,21 +148,24 @@ function render() {
     const keep = Math.max(ok(lab.value) && lab.covered > 0.5 ? lab.value : -Infinity, full ? full.net : -Infinity);
     // as many empty journals as your silver buys, each making what it makes over its price
     const each = empty && Number.isFinite(keep) ? keep - empty.u : null, n = empty && budget > 0 ? Math.floor(budget / empty.u) : 0;
+    // grey, not green, when what it's built on has no sales behind it
+    const grey = (x, on = best === 'laborer' ? shaky : best === 'sell' && fullShaky) => (on && ok(x) ? 'muted' : cls(x));
     const forSilver = !(budget > 0) ? ''
       : !empty ? '<td class="muted">—<small class="muted">no empty journal price</small></td>'
       : !n ? `<td class="muted">—<small><span class="neg">one costs ${fmt(empty.u)}, more than your ${fmt(budget)} silver</span></small></td>`
-      : `<td class="${cls(ok(each) ? n * each : null)}"><b>${ok(each) ? fmtS(n * each) : '—'}</b><small class="muted">${fmt(n)} journal${n === 1 ? '' : 's'} · you spend ${fmt(n * empty.u)}</small></td>`;
+      : `<td class="${grey(ok(each) ? n * each : null)}"><b>${ok(each) ? fmtS(n * each) : '—'}</b><small class="muted">${fmt(n)} journal${n === 1 ? '' : 's'} · you spend ${fmt(n * empty.u)}</small></td>`;
     return `<tr>
       <td><b>${esc(PLAIN(nameOf(id + '_FULL')))}</b><small class="muted">${fmt1(lab.items)} items: ${what}</small></td>
-      <td>${empty ? fmt(empty.u) : '—'}<small class="muted">${empty ? esc(empty.city) : ''}</small></td>
-      <td>${full ? fmt(full.net) : '—'}<small class="muted">${full ? esc(full.city) + ', after tax' : ''}</small></td>
-      <td class="${lab.covered > 0.5 ? '' : 'muted'}">${lab.covered > 0.5 ? fmt(lab.value) : '—'}<small class="muted">${lab.covered > 0.5 ? (lab.covered < 0.99 ? Math.round(lab.covered * 100) + '% of the loot has prices' : 'after tax') : 'loot has no prices'}</small></td>
-      <td>${best ? `<b class="${best === 'laborer' ? 'pos' : ''}">${best === 'laborer' ? 'Give to laborer' : 'Sell it'}</b>` : '—'}${best === 'laborer' && full ? `<small class="muted">${fmtS(lab.value - full.net)} more</small>` : best === 'sell' && lab.covered > 0.5 ? `<small class="muted">${fmtS(full.net - lab.value)} more</small>` : ''}</td>
-      <td class="${cls(each)}">${ok(each) ? fmtS(each) : '—'}</td>${forSilver}
+      <td>${empty ? (empty.est ? '≈' : '') + fmt(empty.u) : '—'}<small class="muted">${empty ? esc(empty.city) : ''}</small></td>
+      <td>${full ? fmt(full.net) : '—'}<small class="muted">${full ? esc(full.city) + ', after tax' + checks(full) + (fullShaky ? ' · ' + UNSOLD_FULL : '') : ''}</small></td>
+      <td class="${lab.covered > 0.5 ? '' : 'muted'}">${lab.covered > 0.5 ? fmt(lab.value) : '—'}<small class="muted">${lab.covered > 0.5 ? (shaky ? UNSOLD : lab.covered < 0.99 ? Math.round(lab.covered * 100) + '% of the loot has prices' : 'after tax') : 'loot has no prices'}</small></td>
+      <td>${best ? `<b class="${best === 'laborer' && !shaky ? 'pos' : ''}">${best === 'laborer' ? 'Give to laborer' : 'Sell it'}</b>` : '—'}${best === 'laborer' && full ? `<small class="muted">${fmtS(lab.value - full.net)} more</small>` : best === 'sell' && lab.covered > 0.5 ? `<small class="muted">${fmtS(full.net - lab.value)} more</small>` : ''}</td>
+      <td class="${grey(each)}">${ok(each) ? fmtS(each) : '—'}</td>
+      <td class="${grey(gain, shaky)}">${ok(gain) ? `<b>${fmtS(gain)}</b>` : '—'}<small class="muted">${fullBuy ? `costs ${fullBuy.est ? '≈' : ''}${fmt(fullBuy.u)} in ${esc(fullBuy.city)}` : 'no full journal price'}</small></td>${forSilver}
     </tr>`;
   }).join('');
   if ($('silverNote')) $('silverNote').hidden = !(budget > 0);
-  $('journals').innerHTML = `<thead><tr><th>Journal</th><th>Empty costs</th><th>Full sells for</th><th>Laborer brings back</th><th>Best</th><th>Over the empty journal</th>${budget > 0 ? '<th>For your silver</th>' : ''}</tr></thead><tbody>${rows}</tbody>`;
+  $('journals').innerHTML = `<thead><tr><th>Journal</th><th>Empty costs</th><th>Full sells for</th><th>Laborer brings back</th><th>Best</th><th>Over the empty journal</th><th>Buy full for a laborer</th>${budget > 0 ? '<th>For your silver</th>' : ''}</tr></thead><tbody>${rows}</tbody>`;
 }
 
 boot();
