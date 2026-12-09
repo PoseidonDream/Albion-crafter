@@ -994,7 +994,7 @@ function renderBench() {
   const lv = S.levels[it.l] || {}, line = D.lines[it.l] || { name: it.l }, calKey = it.l + '|' + it.s;
   const group = L.groupOf(D, it.c);
   const specs = Object.keys(D.specs).filter(k => k.startsWith(it.l + '|')).map(k => ({ spec: k.split('|')[1], name: D.specs[k] }))
-    .sort((a, c) => (c.spec === it.s) - (a.spec === it.s) || a.name.localeCompare(c.name));
+    .sort((a, c) => (c.spec === it.s) - (a.spec === it.s) || a.name.localeCompare(c.name, I.lang));
 
   // Keep the cursor in the input being typed in across the re-render
   const act = document.activeElement;
