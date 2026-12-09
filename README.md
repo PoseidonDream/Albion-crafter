@@ -45,6 +45,10 @@ as many crafts as that silver buys (materials, station fees and empty journals i
 your silver earns on each. Each row shows how many crafts that is, its route (for example *Thetford → Martlock →
 Lymhurst*), whether it pays with or only with focus, and how many sell a day. Items where one craft costs more than your
 silver go to the end, priced for one craft. Leave the box empty to compare one craft of each. Each item is crafted in its bonus city unless you pick another under *More settings*.
+Items with the same bonus in every city (city and artifact capes, furniture, mounts) are crafted in whichever city
+makes that trip the most, and the item panel compares buying routes in that city. On real Europe data (December 2026,
+the 14 city and artifact capes, T4–T8 .0–.3, 1M silver, 7 days) that makes 208 of them profitable instead of 165,
+earning 72.3M instead of 47.0M, against always crafting in Caerleon.
 **Sell within (days)** caps each item at what its sell city sells in that many days at the last 7 days' pace, so the
 list ranks what you can actually sell in time instead of cheap items that would take weeks. Items with no sales there,
 or fewer than one craft's worth, go to the end. With the silver box empty, each item gets all that sells in those days.
@@ -98,7 +102,10 @@ under *More settings*).
 - **Make the materials yourself**: for each refined material (bars, planks, cloth, leather, blocks), what it costs to
   refine it yourself in its bonus city, with and without focus, against buying it, and the profit of the whole chain.
 - **Enchant it yourself**: for .1 to .3, crafting the plain item and upgrading it with runes, souls and relics (the
-  exact counts from the game files) against crafting it with enchanted materials, and which is cheaper.
+  exact counts from the game files) against crafting it with enchanted materials, and which is cheaper. Both are
+  bought the way the trip buys, in as many cities as *Cities to buy in* allows, and crafted where the trip crafts.
+  (It used to buy only in the craft city, which left no cost for 168 of 870 enchanted gear and cape items the trip
+  could price.)
 - **Buy everything in one city**: what all the materials cost if you buy them in a single market, for every city,
   with the profit that gives and which cities are missing a material. Click a city to plan the trip with it. It uses
   the trip's order: a city where nobody is selling a material right now prices it at its recent average, marked ≈ and
@@ -182,8 +189,8 @@ want to go through the red zones. They're saved for every page.
 - **Don't buy:** Caerleon is never where materials or mounts are bought: not on your trip, not as the cheapest city, not
   in *Buy everything in one city*. An item crafted in Caerleon gets its materials from the cheapest other city. With
   *Craft city only*, that's the one city that has them all for the least; *+1 city* adds another.
-- **Craft city:** items with the same bonus everywhere (city and artifact capes, cooking, furniture, mounts) are crafted in the
-  first other city with either box ticked, instead of in Caerleon.
+- **Craft city:** items with the same bonus everywhere (city and artifact capes, furniture, mounts) are crafted in the
+  best other city with either box ticked, not in Caerleon.
 - **Your own pick:** clicking a Caerleon price in *Prices in every city* still buys or sells there.
 
 **Avoid Brecilien** (on every page, next to the Caerleon boxes) leaves Brecilien out entirely: it's never picked as the

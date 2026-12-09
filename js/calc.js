@@ -76,6 +76,19 @@ export function craftCityFor(item, s, data) {
   return best || 'Caerleon';
 }
 
+// With 'auto', an item whose bonus is the same in every city you'd craft in (city and artifact capes, furniture,
+// mounts) has no bonus city to go to: these are the cities to try, so the page can craft it where it makes the most.
+// Cities you don't buy or sell in are left out when any other is left. null when the item has a bonus city.
+export function tieCities(item, s, data) {
+  if (s.craftCity !== 'auto') return null;
+  const open = MARKETS.filter(c => !avoided(s, c));
+  if (open.length < 2) return null;
+  const v = cityBonus(item, open[0], data);
+  if (open.some(c => Math.abs(cityBonus(item, c, data) - v) > 1e-9)) return null;
+  const both = open.filter(c => !noBuy(s, c) && !noSell(s, c));
+  return both.length ? both : open;
+}
+
 export function productionBonus(item, city, s, data) {
   const base = city === 'custom' ? (+s.customBonus || 0) / 100 : cityBonus(item, city, data);
   return base + (+s.daily || 0) / 100;
@@ -553,25 +566,39 @@ export function salesCap(e, s, days, useFocus) {
 /* ---------- enchanting it yourself ---------- */
 
 // Crafting the plain item and enchanting it up with runes, souls and relics, against crafting the
-// enchanted item directly. `byId` maps ids to items. Costs are per item.
-export function enchantPath(item, byId, s, m, data, now = Date.now()) {
+// enchanted item directly. `byId` maps ids to items. Costs are per item. Both are bought like a trip: on the
+// best route through up to `extra` cities besides where you craft (see routePlan), the plain item's materials
+// and the runes, souls and relics together.
+export function enchantPath(item, byId, s, m, data, now = Date.now(), extra = 0) {
   if (!item.e) return null;
   const baseId = item.id.replace(/@\d$/, '');
   const plain = byId.get(baseId);
   if (!plain) return null;
-  const e0 = evaluate(plain, s, m, data, now), eX = evaluate(item, s, m, data, now);
-  const steps = [];
+  const ups = [];
   for (let k = 1; k <= item.e; k++) {
     const v = byId.get(`${baseId}@${k}`);
     if (!v || !v.up) return null;
-    const [id, count] = v.up;
-    const unit = resourceUnit(m, id, eX.buyCity, s, now);
-    steps.push({ k, id, count, unit, cost: unit ? unit.u * count : null });
+    ups.push([k, ...v.up]);
   }
-  const plainCost = e0.missing.length ? null : e0.costN / e0.outN;
+  // The path as one recipe: the plain item's materials plus the upgrades, which are never returned
+  const amount = plain.a || 1;
+  const path = { ...plain, r: [...plain.r, ...ups.map(([, id, count]) => [id, count * amount, 1])] };
+  const eP = onRoute(path, s, m, data, extra, now), eX = onRoute(item, s, m, data, extra, now);
+  const upIds = new Set(ups.map(([, id]) => id));
+  const steps = ups.map(([k, id, count]) => {
+    const row = eP.rows.find(r => r.id === id), unit = row ? row.unit : null;
+    return { k, id, count, unit, cost: unit ? unit.u * count : null };
+  });
+  const own = eP.rows.filter(r => !upIds.has(r.id));
+  const plainCost = own.some(r => !r.unit) ? null : own.reduce((a, r) => a + r.useN * r.unit.u, 0) / eP.outN;
   const upCost = steps.some(x => x.cost == null) ? null : steps.reduce((a, x) => a + x.cost, 0);
   return { plain, plainCost, steps, upCost, total: plainCost != null && upCost != null ? plainCost + upCost : null,
     direct: eX.missing.length ? null : eX.costN / eX.outN };
+}
+// One craft priced on the best buying route (routePlan with `extra` more cities).
+function onRoute(item, s, m, data, extra, now) {
+  const route = routePlan(item, s, data, m, extra, now);
+  return evaluate(item, { ...s, buyPlan: { ...(route ? route.plan : {}), ...(s.buyPlan || {}) } }, m, data, now);
 }
 
 /* ---------- trading between cities ---------- */

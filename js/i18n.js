@@ -73,7 +73,7 @@ const TR = {
   'Refine them from raw resources in their bonus city instead of buying them.': 'Satın almak yerine onları bonus şehirlerinde ham kaynaktan arıt.',
   'Buying the refined materials is cheaper than refining them at these prices.': 'Bu fiyatlarla arıtılmış malzemeyi almak arıtmaktan daha ucuz.',
   'Enchant it yourself': 'Kendin efsunla', 'Craft directly': 'Doğrudan üret', 'Craft .0 + enchant': '.0 üret + efsunla', 'Cheaper': 'Daha ucuz', 'Sells for, after tax': 'Vergi sonrası satış', 'Enchant .0': '.0 efsunla',
-  'Craft the plain .0 item and use runes (.1), souls (.2) and relics (.3), instead of crafting with enchanted materials. Per item.': 'Efsunlu malzemeyle üretmek yerine düz .0 eşyayı üret ve rün (.1), ruh (.2) ve kalıntı (.3) kullan. Eşya başına.',
+  'Craft the plain .0 item and use runes (.1), souls (.2) and relics (.3), instead of crafting with enchanted materials. Per item, buying in as many cities as your trip.': 'Efsunlu malzemeyle üretmek yerine düz .0 eşyayı üret ve rün (.1), ruh (.2) ve kalıntı (.3) kullan. Eşya başına, yolculuğundaki kadar şehirden alarak.',
   'Quality': 'Kalite', 'Chance': 'Şans', 'Normal': 'Normal', 'Good': 'İyi', 'Outstanding': 'Seçkin', 'Excellent': 'Mükemmel', 'Masterpiece': 'Şaheser',
   'Crafted items sometimes come out better than Normal and sell for more.': 'Üretilen eşyalar bazen Normalden iyi çıkar ve daha pahalıya satılır.',
   'Loading prices for each quality…': 'Her kalite için fiyatlar yükleniyor…', 'Price trend': 'Fiyat eğilimi', 'Loading 30 days of sales…': '30 günlük satışlar yükleniyor…',
