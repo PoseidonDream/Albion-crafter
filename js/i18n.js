@@ -138,13 +138,13 @@ const TR = {
   'Cloth Cowls': 'Kumaş Kukuletalar', 'Cloth Robes': 'Kumaş Cüppeler', 'Cloth Sandals': 'Kumaş Sandaletler', 'Off-hands': 'Yan El', 'Shields': 'Kalkanlar',
   'Tomes, Orbs & Totems': 'Kitaplar, Küreler ve Totemler', 'Torches & Horns': 'Meşaleler ve Borular', 'Bags & Capes': 'Çantalar ve Pelerinler', 'Bags': 'Çantalar', 'Capes': 'Pelerinler',
   'It keeps the quality of the item it’s made from, so it never comes out better than that.': 'Yapıldığı eşyanın kalitesini korur; bu yüzden ondan daha iyi çıkmaz.',
-  'Gathering': 'Toplama', 'Tools': 'Aletler', 'Harvester Gear': 'Hasatçı Teçhizatı', 'Skinner Gear': 'Derici Teçhizatı',
-  'Miner Gear': 'Madenci Teçhizatı', 'Quarrier Gear': 'Taşçı Teçhizatı', 'Lumberjack Gear': 'Oduncu Teçhizatı', 'Fisherman Gear': 'Balıkçı Teçhizatı', 'Potions & Food': 'İksirler ve Yemekler',
+  'Gathering': 'Toplama', 'Tools': 'Aletler', 'Harvester Gear': 'Hasatçı Teçhizatı', 'Skinner Gear': 'Deri Yüzücü Teçhizatı',
+  'Miner Gear': 'Madenci Teçhizatı', 'Quarrier Gear': 'Taş Ocağı İşçisi Teçhizatı', 'Lumberjack Gear': 'Oduncu Teçhizatı', 'Fisherman Gear': 'Balıkçı Teçhizatı', 'Potions & Food': 'İksirler ve Yemekler',
   'Potions': 'İksirler', 'Food': 'Yemekler', 'Cooking Ingredients': 'Yemek Malzemeleri', 'Butchering': 'Kasaplık', 'Metal Bars': 'Metal Külçeler', 'Stone Blocks': 'Taş Bloklar',
-  'Mounts & Furniture': 'Binekler ve Mobilyalar', 'Mounts': 'Binekler', 'Furniture': 'Mobilyalar', 'Cooking': 'Aşçılık', 'Siege Equipment': 'Kuşatma Teçhizatı', 'Tracking Toolkit': 'İz Sürme Takımı',
-  'Ore Smelter (metal bars)': 'Cevher Eritici (metal külçeler)', 'Wood Planer (planks)': 'Kalasçı (kalaslar)', 'Fiber Weaver (cloth)': 'Lif Dokumacısı (kumaş)', 'Hide Tanner (leather)': 'Deri Tabakçısı (deri)',
+  'Mounts & Furniture': 'Binekler ve Mobilyalar', 'Mounts': 'Binekler', 'Furniture': 'Mobilyalar', 'Cooking': 'Aşçılık', 'Siege Equipment': 'Kuşatma Teçhizatı', 'Tracking Toolkit': 'İz Sürme Alet Seti',
+  'Ore Smelter (metal bars)': 'Cevher Eritici (metal külçeler)', 'Wood Planer (planks)': 'Odun Doğrayıcı (kalaslar)', 'Fiber Weaver (cloth)': 'Lif Dokumacı (kumaş)', 'Hide Tanner (leather)': 'Kürkçü (deri)',
   'Stone Cutter (stone blocks)': 'Taş Kesici (taş bloklar)', 'Mount Trainer (mounts)': 'Binek Eğitmeni (binekler)', 'Harvester (sickle and gear)': 'Hasatçı (orak ve teçhizat)',
-  'Skinner (skinning knife and gear)': 'Derici (yüzme bıçağı ve teçhizat)', 'Miner (pickaxe and gear)': 'Madenci (kazma ve teçhizat)', 'Quarrier (stone hammer and gear)': 'Taşçı (taş çekici ve teçhizat)',
+  'Skinner (skinning knife and gear)': 'Deri Yüzücü (yüzme bıçağı ve teçhizat)', 'Miner (pickaxe and gear)': 'Madenci (kazma ve teçhizat)', 'Quarrier (stone hammer and gear)': 'Taş Ocağı İşçisi (taş çekici ve teçhizat)',
   'Lumberjack (axe and gear)': 'Oduncu (balta ve teçhizat)', 'Fisherman (fishing rod and gear)': 'Balıkçı (olta ve teçhizat)',
   // longer sentences in the item panel
   'Profit per craft without focus on this trip. Click one to switch.': 'Bu yolculukta odaksız üretim başına kâr. Geçmek için birine tıkla.',
@@ -418,9 +418,19 @@ function translateTree(root) {
 }
 
 // Item names in Turkish: call after loading data/items.json
+// Turkish item names, and specialization names keyed "line|spec" as in D.specs (D.specsEn keeps the English ones)
 export async function localizeData(D) {
   if (lang !== 'tr' || !D) return;
-  try { const r = await fetch('data/names-tr.json'); if (r.ok) Object.assign(D.names, await r.json()); } catch { /* English names stay */ }
+  try {
+    const r = await fetch('data/names-tr.json');
+    if (!r.ok) return;
+    const names = await r.json();
+    if (D.specs) D.specsEn = { ...D.specs };
+    for (const [k, v] of Object.entries(names)) {
+      if (!k.includes('|')) D.names[k] = v;
+      else if (D.specs && k in D.specs) D.specs[k] = v;
+    }
+  } catch { /* English names stay */ }
 }
 
 function mount() {

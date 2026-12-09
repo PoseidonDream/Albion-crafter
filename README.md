@@ -140,7 +140,11 @@ where the tap came from, so on a phone the item opened about 5,000 px below, out
   save in focus, and the extra crafts and silver a day that gives with 10,000 focus a day.
 
 **Türkçe / English**: the TR button at the top right switches the site to Turkish, item names included (the game's own
-Turkish names); EN switches back.
+Turkish names); EN switches back. Specializations on *Your levels* and in an item's level boxes use the names the
+Turkish game gives its Destiny Board nodes (Broadsword is *Geniş Kılıcı*, a Lumberjack's Cap *Oduncu Kepi*, Stew
+*Yahniler*), taken from the game's localization file, so you can find each one on the board. Before, all 303 stayed
+in English. The masteries the site had named its own way now match the game too (*Kürkçü*, *Odun Doğrayıcı*, *Lif
+Dokumacı*, *Deri Yüzücü*, *Taş Ocağı İşçisi*, *İz Sürme Alet Seti*).
 
 **Light / dark**: the site is dark by default; the ☀ Light / ☾ Dark button at the top right switches it. The choice is
 saved in your browser and every page and open tab follows it.
@@ -224,8 +228,8 @@ It keeps your last results.
 grouped like the game (Weapons, Armor, Off-hands, Bags & Capes, Gathering, Potions & Food, Refining, Mounts & Furniture).
 Under each box it shows how much less focus that item costs with your levels. Quick fill sets one mastery, a whole
 group or everything at once, and the search box finds a mastery or specialization by name the same way as on the
-crafting page (every word in any order, Turkish letters folded). In Turkish, where the specializations keep their
-English names, it also knows their items' Turkish names: *geniş kılıç* lights up Broadsword. The first time someone opens the
+crafting page (every word in any order, Turkish letters folded). In Turkish it finds a specialization by its Turkish
+or English name: *geniş kılıç* and *broadsword* both light up Geniş Kılıcı. The first time someone opens the
 site, it starts here with a short welcome; after that it opens on the crafting page.
 
 The masteries and specializations follow the game's Destiny Board, checked against the game's own text file:
@@ -392,8 +396,8 @@ trade.html, js/trade.js        trade between cities
 laborers.html, js/laborers.js  laborers and journals
 js/profile-page.js    your levels page
 data/items.json       recipes, names, weights, mounts, enchant upgrades, journal loot and city bonuses, generated
-data/names-tr.json    Turkish item names, generated
-tools/build-data.mjs  rebuilds data/items.json from the game's data files
+data/names-tr.json    Turkish item and specialization names, generated
+tools/build-data.mjs  rebuilds data/items.json and data/names-tr.json from the game's data files
 tools/test-calc.mjs   tests for the math
 ```
 

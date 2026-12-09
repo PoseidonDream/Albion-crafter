@@ -2,8 +2,8 @@
 // Builds data/items.json from the game's own item dumps (github.com/ao-data/ao-bin-dumps).
 //
 //   node tools/build-data.mjs              download the latest dumps and rebuild
-//   node tools/build-data.mjs --from DIR   use items.json, formatted_items.json,
-//                                          craftingmodifiers.json and spells.json already saved in DIR
+//   node tools/build-data.mjs --from DIR   use items.json, formatted_items.json, craftingmodifiers.json,
+//                                          spells.json and localization.json already saved in DIR
 //
 // The output lists every item that can be crafted or refined at a station: all tiers and
 // enchantment levels, their resources, focus cost, how many come out per craft, which
@@ -17,14 +17,14 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DUMPS = 'https://raw.githubusercontent.com/ao-data/ao-bin-dumps/master/';
-const SOURCES = { items: 'items.json', names: 'formatted/items.json', mods: 'craftingmodifiers.json', spells: 'spells.json' };
+const SOURCES = { items: 'items.json', names: 'formatted/items.json', mods: 'craftingmodifiers.json', spells: 'spells.json', loc: 'localization.json' };
 
 async function load() {
   const i = process.argv.indexOf('--from');
   if (i > 0) {
     const dir = process.argv[i + 1];
     const read = async f => JSON.parse(await readFile(join(dir, f), 'utf8'));
-    return { items: await read('items.json'), names: await read('formatted_items.json'), mods: await read('craftingmodifiers.json'), spells: await read('spells.json') };
+    return { items: await read('items.json'), names: await read('formatted_items.json'), mods: await read('craftingmodifiers.json'), spells: await read('spells.json'), loc: await read('localization.json') };
   }
   const out = {};
   for (const [k, f] of Object.entries(SOURCES)) {
@@ -141,7 +141,7 @@ function pickRecipe(list) {
 }
 
 async function main() {
-  const { items, names, mods, spells } = await load();
+  const { items, names, mods, spells, loc } = await load();
   const all = {};
   for (const [kind, list] of Object.entries(items.items)) {
     if (!Array.isArray(list)) continue;
@@ -178,7 +178,7 @@ async function main() {
 
   const out = [];
   const used = new Set();
-  const specNames = {};
+  const specNames = {}, specItem = {};
   for (const { kind, it } of Object.values(all)) {
     if (!it.craftingrequirements) continue;
     const cls = classify(kind, it);
@@ -218,7 +218,7 @@ async function main() {
       out.push(rec);
       used.add(id);
       const key = line + '|' + cls.spec;
-      if (cls.spec && !specNames[key]) specNames[key] = specName(cls, en[id] || id);
+      if (cls.spec && !specNames[key]) { specNames[key] = specName(cls, en[id] || id); specItem[key] = id; }
     }
   }
   out.sort((a, b) => (a.c < b.c ? -1 : a.c > b.c ? 1 : a.s < b.s ? -1 : a.s > b.s ? 1 : a.t - b.t || a.e - b.e));
@@ -279,6 +279,9 @@ async function main() {
     const base = trName(x) && x.UniqueName.replace(/@\d+$/, '');
     if (base && base in nameMap && !(base in tr)) tr[base] = trName(x);
   }
+  // and the specializations' Turkish names, keyed "line|spec" like data.specs
+  const trOf = id => tr[id] || tr[id.replace(/@\d+$/, '')];
+  Object.assign(tr, specNamesTr(specNames, specItem, loc, trOf));
   await writeFile(join(ROOT, 'data', 'names-tr.json'), JSON.stringify(tr));
   const per = {};
   for (const x of out) per[x.c] = (per[x.c] || 0) + 1;
@@ -324,6 +327,41 @@ function specName(cls, itemName) {
   if (cls.cat === 'butcher') return 'Butcher';
   if (cls.cat === 'potion') return itemName.replace(/^(Minor|Major) /, '');
   return itemName.replace(TIER_WORDS, '');
+}
+
+// Turkish specialization names as the game's Destiny Board shows its crafting nodes, from the game's localization
+// file: the node with the same English name (Broadsword: "Geniş Kılıcı"), or, where the site names a node its own
+// way, that node by its key (Cap under Lumberjack: "Oduncu Kepi"). Failing both, the Turkish name of the item the
+// English name came from, without its tier word.
+const TIER_WORDS_TR = /^(Tecrübesiz|Acemi|Kalfa|Ehil|Uzman|Büyük Usta|Usta|Yüce) /;
+function specNamesTr(specs, specItem, loc, trOf) {
+  const text = {}; // localization key -> { en, tr }
+  for (const tu of arr(loc.tmx.body.tu)) {
+    const seg = {};
+    for (const v of arr(tu.tuv)) seg[v['@xml:lang']] = v.seg;
+    if (typeof seg['EN-US'] === 'string' && typeof seg['TR-TR'] === 'string') text[tu['@tuid']] = { en: seg['EN-US'], tr: seg['TR-TR'] };
+  }
+  const node = {}; // English node name -> Turkish
+  for (const [k, v] of Object.entries(text)) if (/^@(CRAFT|FARM)_[A-Z0-9_]+_NAME$/.test(k) && !(v.en in node)) node[v.en] = v.tr;
+  const toolOf = Object.fromEntries(Object.entries(TOOL_LINE).map(([tool, line]) => [line, tool]));
+  const t = k => (text[k] || {}).tr;
+  const byKey = (line, spec) => {
+    if (/^refine_/.test(line)) return t('@LABOURER_TIERNAME_TIER_' + spec.slice(1)) && `${t('@LABOURER_TIERNAME_TIER_' + spec.slice(1))} (${spec})`;
+    if (spec === 'ALCOHOL') return t('@DESTINYBOARD_TITLE_FARM_ALCOHOL') && `${t('@DESTINYBOARD_TITLE_FARM_ALCOHOL')} (${t('@FARM_ALCHEMIST_ALCOHOL_NAME').toLocaleLowerCase('tr')})`;
+    if (toolOf[line] && GEAR_SPECS[spec]) return t(`@CRAFT_TOOL_${toolOf[line]}_${spec}_NAME`);
+    if (line === 'food' && FOOD_SPECS[spec]) return t(`@FARM_COOK_${spec}_NAME`);
+    return t({ BUTCHER: '@DESTINYBOARD_TITLE_FARM_BUTCHER', INGREDIENTS: '@FARM_COOK_PRODUCTS_NAME', CAPE: '@MARKETPLACEGUI_ROLLOUT_SHOPSUBCATEGORY_CAPE',
+      BAG: '@MARKETPLACEGUI_ROLLOUT_SHOPSUBCATEGORY_BAG', BAG_INSIGHT: '@CRAFT_BAG_INSIGHT_NAME', MAIN_DAGGER_HELL: '@CRAFT_DAGGERS_HELL_NAME' }[spec]);
+  };
+  const out = {}, fromItem = [];
+  for (const [key, name] of Object.entries(specs)) {
+    const [line, spec] = key.split('|');
+    let v = byKey(line, spec) || node[name];
+    if (!v && trOf(specItem[key])) { v = trOf(specItem[key]).replace(TIER_WORDS_TR, ''); fromItem.push(`${name}: ${v}`); }
+    if (v) out[key] = v;
+  }
+  console.log(`${Object.keys(out).length} of ${Object.keys(specs).length} specializations in Turkish; from item names: ${fromItem.join(', ') || 'none'}`);
+  return out;
 }
 
 main().catch(e => { console.error(e); process.exit(1); });

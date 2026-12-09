@@ -35,23 +35,8 @@ const store = debounce(() => {
 const fold = s => String(s).toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').replace(/['’]/g, '');
 // Every word of the query, in any order
 const words = q => fold(q).split(/\s+/).filter(Boolean);
-// what the search matches: the name as shown (Turkish when the site is), in English, and any `more` names
-const find = (name, more = []) => fold([name, I.tr(name), ...more].join(' | '));
-// Turkish mode: each specialization's items by their Turkish names, without the tier word ("Ehil Geniş Kılıcı" → "Geniş
-// Kılıcı"), so "geniş kılıç" finds Broadsword, whose name is only in English here
-const TIER_TR = /^(Acemi|Kalfa|Ehil|Uzman|Büyük Usta|Usta|Yüce) /;
-function itemNamesBySpec() {
-  const out = new Map();
-  if (I.lang !== 'tr') return out;
-  for (const it of D.items) {
-    if (!it.s) continue;
-    const name = D.names[it.id.replace(/@\d$/, '')], key = it.l + '|' + it.s;
-    if (!name) continue;
-    if (!out.has(key)) out.set(key, new Set());
-    out.get(key).add(name.replace(TIER_TR, ''));
-  }
-  return out;
-}
+// what the search matches: the name as shown (Turkish when the site is) and in English
+const find = (name, en = name) => fold([name, I.tr(name), en].join(' | '));
 
 async function boot() {
   try {
@@ -62,8 +47,8 @@ async function boot() {
     $('groups').innerHTML = '<p class="empty">Couldn’t load the item data. Serve the folder over http.</p>';
     return;
   }
-  await I.localizeData(D);
-  const itemNames = itemNamesBySpec();
+  await I.localizeData(D); // Turkish: the game's Turkish specialization names
+  const en = D.specsEn || D.specs;
   for (const g of D.groups) {
     const lines = L.linesInGroup(D, g);
     // keep the menu order of the group's categories
@@ -71,8 +56,8 @@ async function boot() {
     lines.sort((a, b) => order.indexOf(firstCat(a)) - order.indexOf(firstCat(b)));
     groups.push({ key: g.key, name: g.name, find: find(g.name), lines: lines.map(line => ({
       line, name: (D.lines[line] || { name: line }).name, find: find((D.lines[line] || { name: line }).name), groupFind: find(g.name),
-      specs: L.specsOf(D, line).map(spec => ({ spec, name: D.specs[line + '|' + spec], find: find(D.specs[line + '|' + spec], itemNames.get(line + '|' + spec)) }))
-        .sort((a, b) => (/^T\d$/.test(a.spec) ? a.spec.localeCompare(b.spec) : a.name.localeCompare(b.name)))
+      specs: L.specsOf(D, line).map(spec => ({ spec, name: D.specs[line + '|' + spec], find: find(D.specs[line + '|' + spec], en[line + '|' + spec]) }))
+        .sort((a, b) => (/^T\d$/.test(a.spec) ? a.spec.localeCompare(b.spec) : a.name.localeCompare(b.name, I.lang)))
     })) });
   }
   load();
