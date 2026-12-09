@@ -630,6 +630,24 @@ test('laborers', () => {
   assert.equal(merc.value, data.journals.T4_JOURNAL_MERCENARY.loot[0][2] * data.journals.T4_JOURNAL_MERCENARY.n);
 });
 
+test('a laborer value resting on loot that has not sold in 4 weeks says so', () => {
+  const j = data.journals.T4_JOURNAL_ORE, [top] = j.loot.slice().sort((a, b) => b[1] - a[1]);
+  const m = { prices: Object.fromEntries(j.loot.map(([id]) => [id, { Martlock: { s: 100, sd: at, b: 0, bd: 0 } }])), hist: {}, hAt: {} };
+  const s = S({ sellBasis: 'listing', premium: true });
+  assert.equal(C.laborerValue(j, s, m, 'Martlock', 1.5, T).unsold, 0); // no history fetched: nothing known
+  for (const [id] of j.loot) m.hAt[id] = T;
+  near(C.laborerValue(j, s, m, 'Martlock', 1.5, T).unsold, 1); // fetched, and none sold anywhere
+  for (const [id] of j.loot) if (id !== top[0]) m.hist[id] = { Martlock: { avg: 100, n: 2 } };
+  near(C.laborerValue(j, s, m, 'Martlock', 1.5, T).unsold, top[1] / j.loot.reduce((a, x) => a + x[1], 0), 1e-9);
+  m.hist[top[0]] = { Lymhurst: { avg: 100, n: 5 } }; // sells elsewhere, but not where it's sold here
+  near(C.laborerValue(j, s, m, 'Martlock', 1.5, T).unsold, top[1] / j.loot.reduce((a, x) => a + x[1], 0), 1e-9);
+  m.hist[top[0]].Martlock = { avg: 100, n: 0.1 };
+  assert.equal(C.laborerValue(j, s, m, 'Martlock', 1.5, T).unsold, 0);
+  assert.equal(C.noSales(m, top[0], 'Martlock'), false);
+  assert.equal(C.noSales(m, top[0], 'Thetford'), true);
+  assert.equal(C.noSales(m, 'T4_JOURNAL_ORE_FULL', 'Martlock'), false); // its history wasn't fetched
+});
+
 test('sales history counts every quality and looks back 4 weeks when the last 7 days are empty', () => {
   const now = Date.parse('2026-12-06T12:00:00Z'), day = n => new Date(now - n * 864e5).toISOString().slice(0, 10) + 'T00:00:00';
   const row = (item_id, quality, data, location = 'Fort Sterling') => ({ item_id, location, quality, data: data.map(([d, item_count, avg_price]) => ({ timestamp: day(d), item_count, avg_price })) });

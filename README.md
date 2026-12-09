@@ -290,6 +290,20 @@ item already takes all your silver, the two are about the same.
 with selling it. A laborer brings back the journal's item count from the game files × their happiness (50% to 150%),
 each item drawn with its chance from the journal's loot list (mercenaries bring silver); the page values that loot at
 market prices after tax and shows which pays more, and what each choice makes over the empty journal's price.
+**Buy full for a laborer** is what a laborer brings back minus the cheapest full journal on the market, for
+when you'd rather buy full journals than fill them with fame. On Europe prices in December 2026 at 150% happiness, it
+came out ahead for 46 of the 62 journals with prices (an Elder Blacksmith's Journal: 162,000 in Lymhurst, about
+206,000 back).
+Like the other pages, it fetches each item's sales history and counts a listing far above what the item sold for
+lately as that average sale price (**Check listings against recent sales**; a full journal's price says *listed …*
+when this happens). Before, the page skipped this: on those Europe prices it changed 52 of 119 laborer values, some by
+half or more (an Elder Cropper's Journal brought back 1.17M on hopeful listings, 636,000 at recent sales), and which
+choice pays more for 3 journals.
+A listing with no sales behind it can't be checked, so when more than half a laborer's value is loot that hasn't sold
+where it sells in the last 4 weeks, or no full journal sold where the page sells it, that price says **no sales in 4
+weeks** and what's built on it shows grey instead of green. On those prices that was 12 laborer values, all trophy
+journals (an Elder Gamekeeper's Trophy Journal valued at 8.41M on one trophy listing), and 16 of 66 full journal
+prices.
 Type **Silver to spend** and a **For your silver** column shows how many empty journals that buys and what they make
 together (you still fill each with fame first); leave it empty to hide the column.
 
