@@ -2,7 +2,7 @@
 import * as C from './calc.js';
 import * as P from './profile.js';
 import * as L from './levels.js?v=2'; // ?v: load the new copy even if an old one is cached
-import './i18n.js';
+import * as I from './i18n.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -30,6 +30,29 @@ const store = debounce(() => {
   P.flashSaved(ok);
 }, 250);
 
+// Search text: lower case the Turkish way, with accents, apostrophes and Turkish letters folded (ı→i, ç→c, ş→s, ğ→g,
+// ö→o, ü→u), so "kilic", "KILIÇ" and "Kılıç" find the same items and "adepts" finds "Adept's".
+const fold = s => String(s).toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').replace(/['’]/g, '');
+// Every word of the query, in any order
+const words = q => fold(q).split(/\s+/).filter(Boolean);
+// what the search matches: the name as shown (Turkish when the site is), in English, and any `more` names
+const find = (name, more = []) => fold([name, I.tr(name), ...more].join(' | '));
+// Turkish mode: each specialization's items by their Turkish names, without the tier word ("Ehil Geniş Kılıcı" → "Geniş
+// Kılıcı"), so "geniş kılıç" finds Broadsword, whose name is only in English here
+const TIER_TR = /^(Acemi|Kalfa|Ehil|Uzman|Büyük Usta|Usta|Yüce) /;
+function itemNamesBySpec() {
+  const out = new Map();
+  if (I.lang !== 'tr') return out;
+  for (const it of D.items) {
+    if (!it.s) continue;
+    const name = D.names[it.id.replace(/@\d$/, '')], key = it.l + '|' + it.s;
+    if (!name) continue;
+    if (!out.has(key)) out.set(key, new Set());
+    out.get(key).add(name.replace(TIER_TR, ''));
+  }
+  return out;
+}
+
 async function boot() {
   try {
     const res = await fetch('data/items.json');
@@ -39,14 +62,16 @@ async function boot() {
     $('groups').innerHTML = '<p class="empty">Couldn’t load the item data. Serve the folder over http.</p>';
     return;
   }
+  await I.localizeData(D);
+  const itemNames = itemNamesBySpec();
   for (const g of D.groups) {
     const lines = L.linesInGroup(D, g);
     // keep the menu order of the group's categories
     const order = g.cats.map(c => c.key);
     lines.sort((a, b) => order.indexOf(firstCat(a)) - order.indexOf(firstCat(b)));
-    groups.push({ key: g.key, name: g.name, lines: lines.map(line => ({
-      line, name: (D.lines[line] || { name: line }).name,
-      specs: L.specsOf(D, line).map(spec => ({ spec, name: D.specs[line + '|' + spec] }))
+    groups.push({ key: g.key, name: g.name, find: find(g.name), lines: lines.map(line => ({
+      line, name: (D.lines[line] || { name: line }).name, find: find((D.lines[line] || { name: line }).name), groupFind: find(g.name),
+      specs: L.specsOf(D, line).map(spec => ({ spec, name: D.specs[line + '|' + spec], find: find(D.specs[line + '|' + spec], itemNames.get(line + '|' + spec)) }))
         .sort((a, b) => (/^T\d$/.test(a.spec) ? a.spec.localeCompare(b.spec) : a.name.localeCompare(b.name)))
     })) });
   }
@@ -197,14 +222,15 @@ const effectText = (line, spec) => { const r = reduction(line, spec); return r >
 function render() {
   if (!D) return;
   $('focus').value = S.focus; $('premium').checked = !!S.premium;
-  const q = $('q').value.trim().toLowerCase();
+  const q = words($('q').value), hit = s => q.every(w => s.includes(w));
   let total = 0, set = 0;
   const html = groups.map(g => {
-    const lines = g.lines.filter(l => !q || l.name.toLowerCase().includes(q) || l.specs.some(s => s.name.toLowerCase().includes(q)) || g.name.toLowerCase().includes(q));
+    // a line shows when every word is in its group, its name or one of its specializations
+    const lines = g.lines.filter(l => !q.length || hit(g.find + ' | ' + l.find + ' | ' + l.specs.map(s => s.find).join(' | ')));
     total += g.lines.length; set += g.lines.filter(l => isSet(l.line)).length;
     if (!lines.length) return '';
     const done = g.lines.filter(l => isSet(l.line)).length;
-    return `<details class="panel grp" data-group="${g.key}"${open.has(g.key) || q ? ' open' : ''}>
+    return `<details class="panel grp" data-group="${g.key}"${open.has(g.key) || q.length ? ' open' : ''}>
       <summary><span class="grp-name">${esc(g.name)}</span><span class="grp-count" data-count="${g.key}">${done} of ${g.lines.length} masteries set</span></summary>
       <div class="grp-body">
         <div class="specs fillrow" data-fillbox>
@@ -220,8 +246,12 @@ function render() {
   $('progress').textContent = `${set} of ${total} masteries have levels for ${P.loadChars().active || 'this browser'}. Everything saves as you type.`;
 }
 
+// `q`: the search words. A specialization lights up when it has every word the group's and the line's names don't
+// ("kilic genis": Broadsword under Swords), or, when those names have them all, every word ("sword": Broadsword).
 function lineCard(l, q) {
   const lv = S.levels[l.line] || {}, specs = lv.s || {};
+  const own = (s => { const rest = q.filter(w => !s.includes(w)); return rest.length ? rest : q; })(l.groupFind + ' | ' + l.find);
+  const lit = s => own.length > 0 && own.every(w => s.find.includes(w));
   const calibrated = Object.keys(S.fce).filter(k => k.startsWith(l.line + '|')).length;
   return `<div class="line-card" data-card="${l.line}">
     <div class="line-head">
@@ -235,7 +265,7 @@ function lineCard(l, q) {
     ${calibrated ? `<p class="note">${calibrated} item${calibrated > 1 ? 's use' : ' uses'} the focus cost you typed from the game. Changing a level here replaces it.</p>` : ''}
     <div class="spec-grid2">
       ${(D.lines[l.line] || {}).mastery === false ? '' : `<label class="spec-cell mastery"><span>Mastery</span><input type="number" min="0" max="100" inputmode="numeric" data-line="${l.line}" data-spec="m" value="${lv.m || ''}" placeholder="0"><small>all items</small></label>`}
-      ${l.specs.map(s => `<label class="spec-cell${q && s.name.toLowerCase().includes(q) ? ' hit' : ''}"><span>${esc(s.name)}</span><input type="number" min="0" max="100" inputmode="numeric" data-line="${l.line}" data-spec="${esc(s.spec)}" value="${specs[s.spec] || ''}" placeholder="0"><small data-eff="${esc(s.spec)}">${effectText(l.line, s.spec)}</small></label>`).join('')}
+      ${l.specs.map(s => `<label class="spec-cell${lit(s) ? ' hit' : ''}"><span>${esc(s.name)}</span><input type="number" min="0" max="100" inputmode="numeric" data-line="${l.line}" data-spec="${esc(s.spec)}" value="${specs[s.spec] || ''}" placeholder="0"><small data-eff="${esc(s.spec)}">${effectText(l.line, s.spec)}</small></label>`).join('')}
     </div>
   </div>`;
 }
