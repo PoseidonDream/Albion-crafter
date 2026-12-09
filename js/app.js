@@ -258,7 +258,7 @@ function wire() {
   num('tripMin', 'tripMin', 1); num('planSilver', 'planSilver'); num('planDays', 'planDays', 1);
   if ($('planTable')) $('planTable').addEventListener('click', e => {
     const r = e.target.closest('[data-sel]');
-    if (r) { select(r.dataset.sel); return; }
+    if (r) { select(r.dataset.sel); showBench(); return; }
     const ref = e.target.closest('[data-ref]');
     if (ref && !e.target.closest('a')) location.href = 'refining.html#item=' + encodeURIComponent(ref.dataset.ref);
   });
@@ -277,6 +277,11 @@ function wire() {
   if ($('priceCheck')) $('priceCheck').addEventListener('change', e => { S.priceCheck = e.target.checked; save(); recompute(); });
 
   document.addEventListener('click', e => {
+    if (e.target.closest('[data-tolist]')) { // back from the item panel to its row in the list (narrow screens)
+      const r = document.querySelector('#list .rank[aria-current="true"]');
+      (r || $('list')).scrollIntoView({ behavior: 'smooth', block: r ? 'center' : 'start' });
+      return;
+    }
     const star = e.target.closest('[data-fav]');
     if (star) { toggleFav(star.dataset.fav); return; }
     const seg = e.target.closest('.seg[data-key] button[data-v]');
@@ -295,8 +300,9 @@ function wire() {
     }
     const row = e.target.closest('[data-sel]');
     if (row) {
+      const fromList = !!row.closest('#list'); // ask before select(): it redraws the list, so the row leaves the page
       select(row.dataset.sel);
-      if (row.closest('#list') && matchMedia('(max-width: 1179px)').matches) $('bench').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (fromList) showBench();
     }
   });
 
@@ -630,6 +636,8 @@ function missingButton() {
 }
 
 /* ---------- workbench ---------- */
+// On narrow screens the item panel sits below the list (thousands of pixels on a phone): bring it into view
+function showBench() { if (matchMedia('(max-width: 1179px)').matches) $('bench').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 function select(id) {
   if (!byId.has(id)) return;
   autoSel = false;
@@ -987,6 +995,7 @@ function renderBench() {
   const levelsOpen = $('bench').querySelector('details.levels') ? $('bench').querySelector('details.levels').open : (lv.m || Object.keys(lv.s || {}).length || S.fce[calKey] != null);
 
   $('bench').innerHTML = `
+    <button type="button" class="linkbtn backlink narrow-only" data-tolist>↑ Back to the list</button>
     <div class="bench-head">
       <div style="display:flex;gap:12px;align-items:center;min-width:0">${icon(it.id, 'lg')}
         <div style="display:grid;gap:2px;min-width:0"><h2><button type="button" class="star-btn${isFav(it.id) ? ' on' : ''}" data-fav="${esc(it.id)}" aria-pressed="${isFav(it.id)}" title="${isFav(it.id) ? 'Remove from favorites' : 'Add to favorites'}">${isFav(it.id) ? '★' : '☆'}</button> ${esc(it.name)} ${tierTag(it)}</h2>

@@ -115,6 +115,7 @@ const TR = {
   'Each journal tier shows as many empty journals as this much silver buys. Leave it empty to hide that column.': 'Her günlük kademesi, bu kadar gümüşün yettiği kadar boş günlüğü gösterir. Bu sütunu gizlemek için boş bırak.',
   'For your silver: as many empty journals as your silver buys, times what each makes over its price. You still fill each one with fame (gathering or crafting) first, and each laborer works one journal at a time.': 'Gümüşüne göre: gümüşünün yettiği kadar boş günlük, çarpı her birinin fiyatının üstüne kazandırdığı. Her birini önce şöhretle (toplama ya da üretim) doldurman gerekir ve her işçi aynı anda tek günlükle çalışır.', 'Give to laborer': 'İşçiye ver', 'Sell it': 'Sat', 'Best city for each': 'Her biri için en iyi şehir',
   'no sales in 4 weeks': '4 haftadır satış yok',
+  '↑ Back to the list': '↑ Listeye dön', '↑ Back to the grid': '↑ Tabloya dön',
   'No full journal sold here in the last 4 weeks: only a listing says it’s worth this much, and it may not sell at that price':
     'Burada son 4 haftada hiç dolu günlük satılmadı: bu kadar ettiğini yalnızca bir ilan söylüyor ve o fiyata satılmayabilir',
   'Most of this is loot that hasn’t sold where it sells in the last 4 weeks: only a listing says it’s worth this much, and it may not sell at that price':

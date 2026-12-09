@@ -88,7 +88,10 @@ Sort the list by **Best return on silver** (profit for the silver you put in, pe
 that sells out in a day can beat 30% that takes a week) or by **Silver per hour** (set how long one trip takes you
 under *More settings*).
 
-**Right: the item you clicked.**
+**Right: the item you clicked.** On a phone or tablet (narrower than 1,180 px) the item sits below the list, so
+tapping an item in the list or in *Today's plan* scrolls down to it, and **↑ Back to the list** at its top returns
+to the row you tapped. (The scroll was meant to happen before but never did: the list redrew before the page checked
+where the tap came from, so on a phone the item opened about 5,000 px below, out of sight.)
 
 - **Every tier and enchantment** of that item with its profit per craft, so you can see which version pays best.
 - **Your trip** as numbered stops: what to buy (or which buy orders to place) in each city, where to craft, where to sell,
@@ -246,6 +249,8 @@ Opening it asks first, then fills those masteries in for that character in your 
   **+10% / +20% day** (only on a daily bonus day, so stockpile it), **Focus** (only with focus) or **Skip**.
   **For your silver** shows, for each tier, the profit from as many refines as your **Silver to spend** buys.
 - **Best use of your focus** ranks every refine across all five resources by silver per focus point.
+- Picking a cell in the grid, or a row in *Best use of your focus*, scrolls to its details below when they're out
+  of sight (always on a phone), and **↑ Back to the grid** returns to the cell.
 - For the selected tier: every city's price for the raw resource, the previous tier's refined resource and the product,
   profit with and without focus and on bonus days, and a batch plan that says which buy orders to place in which city.
   The batch is as many refines as your **Silver to spend** (at the top) buys, materials and station fees included;
@@ -303,7 +308,7 @@ A listing with no sales behind it can't be checked, so when more than half a lab
 where it sells in the last 4 weeks, or no full journal sold where the page sells it, that price says **no sales in 4
 weeks** and what's built on it shows grey instead of green. On those prices that was 12 laborer values, all trophy
 journals (an Elder Gamekeeper's Trophy Journal valued at 8.41M on one trophy listing), and 16 of 66 full journal
-prices.
+prices. With **Sell now** nothing is flagged: selling to a buy order sells at once.
 Type **Silver to spend** and a **For your silver** column shows how many empty journals that buys and what they make
 together (you still fill each with fame first); leave it empty to hide the column.
 
