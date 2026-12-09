@@ -804,3 +804,34 @@ test('a city or artifact cape is a cape: its plain cape, crest and hearts are al
   const { T1_FACTION_STEPPE_TOKEN_1: _, ...noHeart } = m.prices;
   assert.deepEqual(C.evaluate(cape, S({ craftCity: 'Lymhurst' }), { prices: noHeart }, data, T).missing, ['T1_FACTION_STEPPE_TOKEN_1']);
 });
+
+test('enchanting it yourself is bought on a route, like the trip', () => {
+  // Claymore .1: the plain Claymore needs bars and leather, .1 directly needs .1 bars and .1 leather, plus 384 runes.
+  // Lymhurst (where it's crafted) sells only the plain materials; Martlock sells the runes and the .1 materials.
+  const price = p => ({ s: p, sd: at, b: 0, bd: 0 });
+  const m = { prices: {
+    T4_METALBAR: { Lymhurst: price(200) }, T4_LEATHER: { Lymhurst: price(150) },
+    T4_RUNE: { Martlock: price(30) }, 'T4_METALBAR_LEVEL1@1': { Martlock: price(400) }, 'T4_LEATHER_LEVEL1@1': { Martlock: price(300) }
+  }, hist: {} };
+  const byId = new Map(data.items.map(i => [i.id, i]));
+  const v = item('T4_2H_CLAYMORE@1'), s = S({ buyCity: 'craft', buyMode: 'instant', craftCity: 'Lymhurst' });
+  const home = C.enchantPath(v, byId, s, m, data, T);              // craft city only: no runes, no .1 materials there
+  assert.equal(home.total, null); assert.equal(home.direct, null);
+  const far = C.enchantPath(v, byId, s, m, data, T, 1);            // one more city: Martlock
+  assert.equal(far.steps[0].unit.city, 'Martlock');
+  near(far.upCost, 384 * 30);
+  near(far.plainCost, C.evaluate(item('T4_2H_CLAYMORE'), s, m, data, T).costN, 0.01);
+  near(far.total, far.plainCost + far.upCost, 0.01);
+  const r = C.routePlan(v, s, data, m, 1, T);
+  near(far.direct, C.evaluate(v, { ...s, buyPlan: r.plan }, m, data, T).costN, 0.01);
+});
+
+test('items with the same bonus everywhere can be crafted in any city', () => {
+  const city = item('T4_CAPEITEM_FW_BRIDGEWATCH'), plain = item('T4_CAPE'), sword = item('T4_MAIN_SWORD');
+  assert.deepEqual(C.tieCities(city, S(), data), C.MARKETS);
+  assert.deepEqual(C.tieCities(city, S({ skipBuy: C.CAERLEON }), data), C.MARKETS.filter(c => c !== 'Caerleon'));
+  assert.equal(C.tieCities(city, S({ craftCity: 'Lymhurst' }), data), null);   // you picked the city
+  assert.equal(C.tieCities(plain, S(), data), null);                            // capes: +15% in Brecilien
+  assert.deepEqual(C.tieCities(plain, S({ avoid: C.BRECILIEN }), data), C.MARKETS.filter(c => c !== 'Brecilien'));
+  assert.equal(C.tieCities(sword, S(), data), null);
+});

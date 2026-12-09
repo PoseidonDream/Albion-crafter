@@ -1,9 +1,9 @@
 // Crafting page: rank crafts for the trip you're willing to make (left), work out one item in detail (right).
-import * as C from './calc.js?v=21'; // ?v: a cached older copy can't be mixed in
+import * as C from './calc.js?v=22'; // ?v: a cached older copy can't be mixed in
 import * as M from './market.js?v=4'; // ?v: picks up the sales history with better qualities' prices
 import * as P from './profile.js';
 import * as L from './levels.js';
-import * as H from './haul.js?v=21';
+import * as H from './haul.js?v=22';
 import * as I from './i18n.js';
 
 /* ---------- helpers ---------- */
@@ -109,9 +109,22 @@ function refineS() {
 const planOpen = () => !!($('planBox') && $('planBox').open);
 let planFetched = false; // refining prices have been asked for since the plan was opened
 
-// One item on a trip: buy each resource in the cheapest allowed city, then price it.
-function trip(it, extra = +S.extra, picks = null, sellPin = null) {
+// One item on a trip: buy each resource in the cheapest allowed city, then price it. An item with the same bonus
+// everywhere is crafted where the trip makes the most (or in `city`, to compare trips in one place).
+function trip(it, extra = +S.extra, picks = null, sellPin = null, city = null) {
   const s = calcS(sellPin ? { sellCity: sellPin } : {});
+  const cities = city ? [city] : C.tieCities(it, s, D);
+  if (!cities) return tripIn(it, s, extra, picks);
+  let best = null;
+  for (const c of cities) {
+    const e = tripIn(it, { ...s, craftCity: c }, extra, picks);
+    if (!best || betterTrip(e, best)) best = e;
+  }
+  return best;
+}
+// Priced beats missing prices; then the most profit for the trip (estimates count, as in the list)
+const betterTrip = (a, b) => (a.priced !== b.priced ? a.priced : ok(a.b.profit) && (!ok(b.b.profit) || a.b.profit > b.b.profit));
+function tripIn(it, s, extra, picks) {
   const route = C.routePlan(it, s, D, MK, extra);
   const plan = { ...(route ? route.plan : {}), ...(picks || {}) };
   const ss = { ...s, buyPlan: plan };
@@ -733,15 +746,16 @@ function rawSection(it, e, b) {
   </section>`;
 }
 
-// Craft the plain item and enchant it up, against crafting each enchantment directly.
-function enchantSection(it) {
+// Craft the plain item and enchant it up, against crafting each enchantment directly. Bought like the trip:
+// through as many cities as it shops in, crafted where it crafts.
+function enchantSection(it, e) {
   const baseId = it.id.replace(/@\d$/, ''), first = byId.get(baseId + '@1');
   if (!first || !first.up) return '';
-  const sp = calcS(), rows = [];
+  const sp = calcS({ craftCity: e.craftCity }), rows = [];
   for (let k = 1; k <= 4; k++) {
     const v = byId.get(`${baseId}@${k}`);
     if (!v || !v.up) break;
-    const ep = C.enchantPath(v, byId, sp, MK, D), ev = C.evaluate(v, sp, MK, D);
+    const ep = C.enchantPath(v, byId, sp, MK, D, Date.now(), +S.extra), ev = C.evaluate(v, sp, MK, D);
     const net = ev.sale ? ev.sale.net : null;
     const bestCost = [ep && ep.total, ep && ep.direct].filter(ok).reduce((a, x) => Math.min(a, x), Infinity);
     const cheaper = ep && ok(ep.total) && ok(ep.direct) ? (ep.total < ep.direct ? 'Enchant' : 'Craft') : ok(ep && ep.total) ? 'Enchant' : ok(ep && ep.direct) ? 'Craft' : null;
@@ -752,7 +766,7 @@ function enchantSection(it) {
       <td>${ok(net) ? fmt(net) : '—'}</td><td class="${cls(ok(net) && Number.isFinite(bestCost) ? net - bestCost : null)}">${ok(net) && Number.isFinite(bestCost) ? fmtS(net - bestCost) : '—'}</td></tr>`);
   }
   return `<section class="sec">
-    <div class="sec-head"><h3>Enchant it yourself</h3><span class="note">Craft the plain .0 item and use runes (.1), souls (.2) and relics (.3), instead of crafting with enchanted materials. Per item.</span></div>
+    <div class="sec-head"><h3>Enchant it yourself</h3><span class="note">Craft the plain .0 item and use runes (.1), souls (.2) and relics (.3), instead of crafting with enchanted materials. Per item, buying in as many cities as your trip.</span></div>
     <div class="scroll"><table class="chain"><thead><tr><th>Enchantment</th><th>Craft directly</th><th>Craft .0 + enchant</th><th>Cheaper</th><th>Sells for, after tax</th><th>Profit</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
   </section>`;
 }
@@ -886,10 +900,11 @@ function renderBench() {
   const spend = spendOf(e, b);
   const get = b.revenue + (jOn ? jCount * j.full.net : 0);
   const anyPick = Object.keys(bench.picks).length > 0 || !!bench.sellPin;
-  const local = trip(it, 0, null, bench.sellPin);
+  const here = S.craftCity === 'auto' ? e.craftCity : null; // compare buying routes in the city this trip crafts in
+  const local = trip(it, 0, null, bench.sellPin, here);
   const gain = b.profit - local.b.profit;
   const cmp = [[0, S.noCaerleonBuy && C.CAERLEON.includes(home) ? 'Buy everything in one city' : `Buy everything in ${home}`], [1, 'Shop in 1 more city'], [2, 'Shop in 2 more cities'], [6, 'Shop in any city']].map(([k, label]) => {
-    const ev = k === +S.extra && !anyPick ? e : trip(it, k, null, bench.sellPin);
+    const ev = k === +S.extra && !anyPick ? e : trip(it, k, null, bench.sellPin, here);
     return `<button type="button" class="cmp-row${k === +S.extra ? ' cur' : ''}" data-extra="${k}" style="width:100%;border:none;border-top:1px solid var(--line2);background:transparent;text-align:left;cursor:pointer;min-height:40px">
       <span>${label}</span><span class="muted">${esc(routeText(ev))}</span><span class="${cls(ev.priced ? ev.b.profit : null)}" style="text-align:right">${ev.priced ? fmtS(ev.b.profit) : '<span class="muted">prices missing</span>'}</span></button>`;
   }).join('');
@@ -1011,7 +1026,7 @@ function renderBench() {
 
     ${chainSection(it, e, b)}
     ${rawSection(it, e, b)}
-    ${enchantSection(it)}
+    ${enchantSection(it, e)}
 
     <section class="sec">
       <div class="sec-head"><h3>Buy everything in one city</h3><span class="note">All materials for ${fmt(N)} crafts from one market, then carry them to ${esc(craftAt)}. Click a city to plan with it.</span></div>
