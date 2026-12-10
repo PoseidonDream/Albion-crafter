@@ -58,12 +58,18 @@
           "arch": [
             "universal"
           ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
         }
       ],
       "icon": "build/icon.png",
       "category": "public.app-category.games",
       "identity": "-",
-      "artifactName": "AlbionCrafter-macos.dmg"
+      "artifactName": "AlbionCrafter-macos.${ext}"
     },
     "linux": {
       "target": [
@@ -79,10 +85,18 @@
       "artifactName": "AlbionCrafter-linux.AppImage",
       "executableName": "albion-crafter"
     },
-    "publish": null
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/PoseidonDream/Albion-crafter/releases/download/app"
+      }
+    ]
   },
   "repository": {
     "type": "git",
     "url": "https://github.com/PoseidonDream/Albion-crafter.git"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

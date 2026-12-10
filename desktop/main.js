@@ -3,8 +3,9 @@
 // are its own, and every page opens without a connection. Online, it still fetches market prices from the
 // Albion Online Data Project and item pictures from Albion's own site, like the website does.
 // Links to anywhere else open in your browser.
+// It updates itself: new versions come from the GitHub release the download page links to ("app").
 'use strict';
-const { app, BrowserWindow, protocol, shell, session, Menu } = require('electron');
+const { app, BrowserWindow, protocol, shell, session, Menu, dialog } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 
@@ -89,8 +90,52 @@ app.whenReady().then(() => {
     { label: 'View', submenu: [{ role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }, { type: 'separator' }, { role: 'toggleDevTools' }] }
   ]));
   createWindow();
+  startUpdates();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
 });
+
+/* ---------- updating itself ----------
+   electron-updater reads latest.yml / latest-linux.yml / latest-mac.yml from the "app" release (the address is
+   in package.json, build.publish) and compares its version with this one. Windows and Linux download the new
+   version in the background and install it when you restart (or the next time you quit). A Mac only installs
+   updates signed by Apple, which this app isn't, so there it says a new version is out and opens the download
+   page. Checked a few seconds after start and every 4 hours; offline, nothing happens. */
+const DOWNLOAD_PAGE = 'https://poseidondream.github.io/Albion-crafter/app.html';
+const CHECK_EVERY = 4 * 60 * 60 * 1000;
+function startUpdates() {
+  if (!app.isPackaged) return; // npm start: nothing to update
+  let autoUpdater;
+  try { ({ autoUpdater } = require('electron-updater')); } catch { return; }
+  const mac = process.platform === 'darwin';
+  autoUpdater.autoDownload = !mac;
+  autoUpdater.autoInstallOnAppQuit = !mac;
+  autoUpdater.logger = null;
+  let told = '';
+  autoUpdater.on('error', () => { /* offline, or the release is being replaced: try again next time */ });
+  autoUpdater.on('update-available', async info => {
+    if (!mac || told === info.version) return;
+    told = info.version;
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'info', buttons: ['Download', 'Later'], defaultId: 0, cancelId: 1, title: 'Albion Crafter',
+      message: `Albion Crafter ${info.version} is out.`,
+      detail: 'On a Mac, download it from the download page and drag it to Applications again. Your records stay.'
+    });
+    if (response === 0) shell.openExternal(DOWNLOAD_PAGE);
+  });
+  autoUpdater.on('update-downloaded', async info => {
+    if (told === info.version) return;
+    told = info.version;
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'info', buttons: ['Restart now', 'Later'], defaultId: 0, cancelId: 1, title: 'Albion Crafter',
+      message: `Albion Crafter ${info.version} is ready.`,
+      detail: 'Restart to use it, or it installs the next time you close the app. Your records stay.'
+    });
+    if (response === 0) setImmediate(() => autoUpdater.quitAndInstall());
+  });
+  const check = () => autoUpdater.checkForUpdates().catch(() => {});
+  setTimeout(check, 5000);
+  setInterval(check, CHECK_EVERY);
+}
 
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

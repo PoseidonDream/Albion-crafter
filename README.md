@@ -429,8 +429,10 @@ prices from the Albion Online Data Project, and its Tracker reads Albion Crafter
 | Mac (Apple silicon or Intel) | `AlbionCrafter-macos.dmg` | drag to Applications; *System Settings* → *Privacy & Security* → *Open Anyway* |
 | Linux (64-bit) | `AlbionCrafter-linux.AppImage` | make it executable, then open it |
 
-The programs aren't signed by Microsoft or Apple, so the computer asks once whether to trust them. The app doesn't update
-itself: download it again for a newer version (installing over it keeps your records). To move Tracker records between the
+The programs aren't signed by Microsoft or Apple, so the computer asks once whether to trust them. **The app updates
+itself**: it checks the `app` release when it starts and every 4 hours. On Windows and Linux the new version downloads in
+the background and installs when you restart (or the next time you close it); a Mac only installs updates signed by
+Apple, so there the app says a new version is out and opens the download page. Records stay either way. To move Tracker records between the
 site and the app, **Download backup** in one and **Restore from a file** in the other.
 
 **On a phone** there's no separate app: put the site on the home screen (Android: *Add to home screen*; iPhone and iPad:
