@@ -535,3 +535,10 @@ details.cmp{padding:0 12px}
 .get-link{margin:6px 0 0;font-size:14px}
 .get-note{margin:8px 0 0;color:var(--muted);font-size:13px}
 .way code{font-family:var(--mono);font-size:12.5px;background:var(--row);border:1px solid var(--line);border-radius:4px;padding:0 4px;overflow-wrap:anywhere}
+/* "Get the app" bar on the crafting page (js/getapp.js) */
+.getapp{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;margin-bottom:14px}
+.getapp[hidden]{display:none}
+.getapp img{border-radius:8px;flex:none}
+.getapp .getapp-text{flex:1 1 260px;font-size:14px;color:var(--muted)}
+.getapp .getapp-text b{color:var(--text);margin-right:6px}
+.getapp .x{margin-left:auto}
