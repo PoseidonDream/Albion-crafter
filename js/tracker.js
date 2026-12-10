@@ -4,7 +4,7 @@
 // the backup file is the way to keep it or move it to another device.
 import * as L from './ledger.js?v=2';
 import * as P from './profile.js?v=2';
-import * as I from './i18n.js';
+import './i18n.js'; // the header's language button; the Tracker itself is English only
 import { esc, ok, fmt, fmtS, fmt1, cls, debounce, readJSON, writeJSON } from './util.js';
 
 const $ = id => document.getElementById(id);
@@ -31,7 +31,7 @@ const ui = (() => {
 const saveUi = () => writeJSON(UI_KEY, ui);
 const premium = readJSON('aoc.settings.v1').premium !== false; // tax for new sales: the Premium setting on the other pages
 let view = 'runs', sel = null, shown = PAGE, undo = null, pendingImport = null, askedPersist = false;
-let names = null;            // base item id -> name (data/items.json, in the page's language)
+let names = null;            // base item id -> name (data/items.json, English)
 const byName = new Map();    // lower-case name -> base item id
 
 /* ---------- helpers ---------- */
@@ -46,7 +46,7 @@ const iconUrl = id => `https://render.albiononline.com/v1/item/${encodeURICompon
 const icon = (id, size = '') => (id ? `<img class="ic ${size}" src="${iconUrl(id)}" alt="" loading="lazy" decoding="async">` : `<span class="ic ic-none ${size}" aria-hidden="true"></span>`);
 document.addEventListener('error', e => { if (e.target instanceof HTMLImageElement && e.target.classList.contains('ic')) e.target.style.visibility = 'hidden'; }, true);
 const tierOf = id => { const t = /^T(\d)/.exec(id || ''), x = /@(\d)$/.exec(id || ''); return t ? `<span class="tier">${t[1]}.${x ? x[1] : 0}</span>` : ''; };
-const LOCALE = I.lang === 'tr' ? 'tr-TR' : 'en-GB';
+const LOCALE = 'en-GB';
 const dateText = at => new Date(at).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
 const dayText = key => new Date(L.fromDay(key)).toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const amount = n => (Number.isInteger(n) ? fmt(n) : n.toLocaleString('en-US', { maximumFractionDigits: 2 }));
@@ -282,7 +282,7 @@ function prefill(form, kind, keep) {
   } else if (kind === 'station' && p && L.CITIES.includes(p.craftCity)) el.city.value = p.craftCity;
   else if (kind === 'sellJournal' || kind === 'buyJournal') {
     const j = last('buyJournal') || last('sellJournal');
-    if (j) { el.label.value = labelOf(j).replace(/\s*\((Empty|Full|Boş|Dolu)\)$/, '') + (kind === 'sellJournal' ? (I.lang === 'tr' ? ' (Dolu)' : ' (Full)') : (I.lang === 'tr' ? ' (Boş)' : ' (Empty)')); el.qty.value = amount(j.qty); }
+    if (j) { el.label.value = labelOf(j).replace(/\s*\((Empty|Full|Boş|Dolu)\)$/, '') + (kind === 'sellJournal' ? ' (Full)' : ' (Empty)'); el.qty.value = amount(j.qty); }
   }
 }
 
@@ -372,7 +372,7 @@ function removeEntry(id) {
 /* ---------- run actions ---------- */
 function newRun() {
   if (db.runs.length >= L.MAX_RUNS) { toast(`The tracker holds up to ${fmt(L.MAX_RUNS)} runs. Delete old ones to start more.`); return; }
-  const r = L.cleanRun({ id: L.newId(), name: `${I.lang === 'tr' ? 'Parti' : 'Run'} ${dateText(Date.now())}`, created: Date.now() });
+  const r = L.cleanRun({ id: L.newId(), name: `Run ${dateText(Date.now())}`, created: Date.now() });
   db.runs.push(r); sel = r.id; view = 'runs';
   if (ui.list === 'done') { ui.list = 'all'; saveUi(); }
   commit(); setHash(); render();
@@ -382,7 +382,7 @@ function deleteRun() {
   const r = runById(sel);
   if (!r) return;
   const es = entriesOf(r.id);
-  if (es.length && !confirm(I.tr(`Delete “${r.name}” and its ${plural(es.length, 'entry', 'entries')}?`))) return;
+  if (es.length && !confirm(`Delete “${r.name}” and its ${plural(es.length, 'entry', 'entries')}?`)) return;
   const before = { runs: db.runs.slice(), entries: db.entries.slice() };
   db.runs = db.runs.filter(x => x.id !== r.id);
   db.entries = db.entries.filter(e => e.run !== r.id);
@@ -490,7 +490,7 @@ function onImport(how) {
   const box = $('importBox'), inc = pendingImport;
   if (how === 'cancel' || !inc) { box.hidden = true; pendingImport = null; return; }
   if (how === 'replace') {
-    if ((db.runs.length || db.entries.length) && !confirm(I.tr(`Replace your ${plural(db.runs.length, 'run', 'runs')} and ${plural(db.entries.length, 'entry', 'entries')} here with the backup?`))) return;
+    if ((db.runs.length || db.entries.length) && !confirm(`Replace your ${plural(db.runs.length, 'run', 'runs')} and ${plural(db.entries.length, 'entry', 'entries')} here with the backup?`)) return;
     db = { runs: inc.runs, entries: inc.entries, backup: db.backup };
     toast(`Restored ${plural(inc.runs.length, 'run', 'runs')} and ${plural(inc.entries.length, 'entry', 'entries')}.`);
   } else {
@@ -637,10 +637,9 @@ async function loadNames() {
     const r = await fetch('data/items.json');
     if (!r.ok) return;
     const D = await r.json();
-    await I.localizeData(D);
-    names = D.names || {};
+    names = D.names || {}; // English names: the Tracker is English only
     for (const [id, n] of Object.entries(names)) { const k = String(n).toLowerCase(); if (!byName.has(k)) byName.set(k, id); }
-    $('itemNames').innerHTML = [...new Set(Object.values(names))].sort((a, b) => a.localeCompare(b, I.lang)).map(n => `<option value="${esc(n)}"></option>`).join('');
+    $('itemNames').innerHTML = [...new Set(Object.values(names))].sort((a, b) => a.localeCompare(b, 'en')).map(n => `<option value="${esc(n)}"></option>`).join('');
     if (!typing()) render();
     renderLink();
   } catch { /* names stay as typed */ }

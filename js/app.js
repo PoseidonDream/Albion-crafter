@@ -37,6 +37,7 @@ const DEFAULTS = {
 const FOCUS_PER_DAY = 10000; // Premium focus a day
 const PAGE = 60;
 let D = null, S = null, MK = null, loading = null;
+let EN = {}; // English item names: the Tracker is English only
 let ranked = [], shown = PAGE;
 const byId = new Map(), byBase = new Map(), catName = {};
 let bench = { id: null, picks: {}, sellPin: null, haulKg: null, trendCity: null };
@@ -189,7 +190,8 @@ async function boot() {
     setStatus('Couldn’t load data/items.json. Serve the folder over http.', 'err');
     return;
   }
-  const en = I.lang === 'tr' ? { ...D.names } : null; // English names stay searchable in Turkish
+  EN = { ...D.names };
+  const en = I.lang === 'tr' ? EN : null; // English names stay searchable in Turkish
   await I.localizeData(D);
   for (const it of D.items) {
     const key = it.id.replace(/@\d$/, '');
@@ -1011,7 +1013,7 @@ function renderBench() {
     </section>
 
     <section class="sec">
-      <div class="sec-head"><h3>Your trip: ${fmt(N)} craft${N === 1 ? '' : 's'}</h3><span class="ctl" style="flex-wrap:wrap"><span class="note">${esc(routeText(e))}</span><button type="button" class="btn" data-track title="Start a run on the Tracker with these buys filled in, to record what it really costs and sells for">Track this craft</button></span></div>
+      <div class="sec-head"><h3>Your trip: ${fmt(N)} craft${N === 1 ? '' : 's'}</h3><span class="ctl" style="flex-wrap:wrap"><span class="note">${esc(routeText(e))}</span><button type="button" class="btn" data-track lang="en" data-no-tr title="Start a run on the Tracker with these buys filled in, to record what it really costs and sells for">Track this craft</button></span></div>
       ${e.over ? `<p class="callout">One craft costs ${fmt(e.over)}, more than the ${fmt(S.budget)} silver you set, so this shows one craft.</p>` : ''}
       ${e.stuck ? `<p class="callout">${e.stuck === 'nodata' ? `No sales data for ${esc(it.name)} in ${esc(sellCity)}, so none counts as selling within ${dd(S.sellDays)}.` : `Only about ${fmt1(e.perDay * S.sellDays)} ${esc(it.name)} sell in ${dd(S.sellDays)} in ${esc(sellCity)}, less than one craft makes.`} This shows one craft.</p>` : ''}
       ${e.limit === 'sales' ? `<p class="note">All that sells in ${dd(S.sellDays)} in ${esc(sellCity)} (${fmt1(e.perDay)} a day)${+S.budget > 0 ? `; your ${fmt(S.budget)} silver would buy more` : ''}.</p>` : ''}
@@ -1141,10 +1143,12 @@ function onBenchClick(ev) {
 }
 
 // Start a run on the Tracker with this trip's buys, station fee, journals and focus filled in, and its
-// estimate to compare against. Order prices go in without the 2.5% fee: the Tracker adds it.
+// estimate to compare against. Order prices go in without the 2.5% fee: the Tracker adds it. Names go in
+// English, as the Tracker is English only.
 function trackCraft() {
   const it = byId.get(S.sel);
   if (!it) return;
+  const nm = id => EN[id.replace(/@\d$/, '')] || id;
   const e = trip(it, +S.extra, bench.picks, bench.sellPin), b = e.b;
   const j = e.journal, jOn = !!(S.journals && j && j.value > 0), jCount = jOn ? Math.floor(b.journalCount + 1e-9) : 0;
   const before = u => (u.how === 'order' ? u.u / (1 + C.SETUP_FEE) : u.u);
@@ -1156,16 +1160,16 @@ function trackCraft() {
   });
   const sale = e.sale, home = e.craftCity === 'custom' ? 'Hideout' : e.craftCity;
   const { run, entries } = T.runFromTrip({
-    name: `${it.name} ${it.t}.${it.e} × ${fmt(b.N)}`, item: it.id, prem: S.premium, rows, station: b.extra, focus: b.focusUsed,
+    name: `${nm(it.id)} ${it.t}.${it.e} × ${fmt(b.N)}`, item: it.id, prem: S.premium, rows, station: b.extra, focus: b.focusUsed,
     journals: jCount > 0 ? { item: j.id + '_EMPTY', label: nm(j.id + '_EMPTY'), n: jCount, price: Math.round(before(j.empty)), city: city(j.empty.city) || city(home), how: j.empty.how } : null,
     plan: { crafts: b.N, items: b.items, mat: b.mat, station: b.extra, jBuy: jCount * (jOn ? j.empty.u : 0), jSell: jCount * (jOn ? j.full.net : 0),
       revenue: sale ? b.revenue : 0, left: b.leftValue, profit: e.priced ? b.profit : 0, focus: b.focusUsed, price: sale ? sale.p : 0,
       sellCity: sale ? city(sale.city) : '', sellHow: sale ? (sale.basis === 'buyorder' ? 'now' : 'order') : '', craftCity: home, est: !!e.priced }
   });
   const db = T.load();
-  if (db.runs.length >= T.MAX_RUNS || db.entries.length + entries.length > T.MAX_ENTRIES) { alert(I.tr('The Tracker is full. Delete old runs there first.')); return; }
+  if (db.runs.length >= T.MAX_RUNS || db.entries.length + entries.length > T.MAX_ENTRIES) { alert('The Tracker is full. Delete old runs there first.'); return; }
   db.runs.push(run); db.entries.push(...entries);
-  if (!T.save(db)) { alert(I.tr('Couldn’t save: browser storage is off or full.')); return; }
+  if (!T.save(db)) { alert('Couldn’t save: browser storage is off or full.'); return; }
   location.href = 'tracker.html#run=' + run.id;
 }
 
