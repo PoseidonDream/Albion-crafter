@@ -421,7 +421,13 @@ it never sends anything to the game or changes it, and uploads nothing. The Trac
 **[Download the app](https://poseidondream.github.io/Albion-crafter/app.html)**, or press **Download app** at the top of
 any page. The app is a program of its own for **Windows, Mac and Linux**, apart from the site: it has its own copy of
 every page, keeps its own Tracker records and settings, and opens without a connection. Online it still gets live
-prices from the Albion Online Data Project, and its Tracker reads Albion Crafter Link (1.1 or newer) like the site's.
+prices from the Albion Online Data Project. **Albion Crafter Link is built in**: on Windows the app starts it in the background
+by itself (with [Npcap](https://npcap.com) installed), and on a Mac or Linux it asks for your password at start or from
+*App → Read trades from the game*. The Tracker in the app connects to it by itself, and it stops when the app closes.
+
+**Moving your levels and records**: on *Your levels*, **Save to a file** saves your levels, characters, every page's
+settings and your Tracker records; **Load a file** on the same page in the app (or on the site, or another browser) reads
+them back. Tracker records are added to what's there.
 
 | Computer | File | First start |
 |---|---|---|

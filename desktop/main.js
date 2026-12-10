@@ -8,6 +8,8 @@
 const { app, BrowserWindow, protocol, shell, session, Menu, dialog } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs/promises');
+const fsSync = require('node:fs');
+const { spawn, execFile } = require('node:child_process');
 
 const HOST = 'albion-crafter';
 const ORIGIN = `app://${HOST}`;
@@ -84,13 +86,19 @@ app.whenReady().then(() => {
   ses.setPermissionRequestHandler((wc, permission, cb) => cb(allowed(permission)));
   ses.setPermissionCheckHandler((wc, permission) => allowed(permission));
 
-  if (process.platform !== 'darwin') Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'App', submenu: [{ role: 'reload' }, { role: 'togglefullscreen' }, { type: 'separator' }, { role: 'quit' }] },
+  if (process.platform === 'darwin') Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { role: 'appMenu' },
+    { label: 'App', submenu: [{ label: 'Read trades from the game…', click: () => startLink(true) }, { type: 'separator' }, { role: 'reload' }] },
+    { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }
+  ]));
+  else Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { label: 'App', submenu: [{ label: 'Read trades from the game', click: () => startLink(true) }, { type: 'separator' }, { role: 'reload' }, { role: 'togglefullscreen' }, { type: 'separator' }, { role: 'quit' }] },
     { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
     { label: 'View', submenu: [{ role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }, { type: 'separator' }, { role: 'toggleDevTools' }] }
   ]));
   createWindow();
   startUpdates();
+  win.webContents.once('did-finish-load', () => setTimeout(linkAtStart, 1500));
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
 });
 
@@ -137,7 +145,81 @@ function startUpdates() {
   setInterval(check, CHECK_EVERY);
 }
 
+/* ---------- Albion Crafter Link, built in ----------
+   The app carries its own copy of the Link (resources/link) and runs it in the background, so the Tracker
+   fills itself in from the game with no second program or terminal window. The Link stops when the app
+   closes (-exit-with). If a Link is already running (the standalone one), that one is used.
+   Windows: starts by itself (reading the game's traffic needs Npcap, as for the standalone Link).
+   macOS and Linux: reading traffic needs administrator rights, so the app asks for your password: at start
+   if you said so, or from the menu (App → Read trades from the game). */
+const LINK_URL = 'http://127.0.0.1:47811/status';
+const PREFS = () => path.join(app.getPath('userData'), 'prefs.json');
+const readPrefs = () => { try { return JSON.parse(fsSync.readFileSync(PREFS(), 'utf8')) || {}; } catch { return {}; } };
+const writePrefs = p => { try { fsSync.writeFileSync(PREFS(), JSON.stringify(p)); } catch { /* not saved */ } };
+let linkProc = null, linkStarting = false;
+
+async function linkRunning() {
+  try {
+    const r = await fetch(LINK_URL, { signal: AbortSignal.timeout(1500) });
+    const j = r.ok ? await r.json() : null;
+    return !!(j && j.app === 'albion-crafter-link');
+  } catch { return false; }
+}
+function linkBinary() {
+  const p = path.join(process.resourcesPath, 'link', process.platform === 'win32' ? 'AlbionCrafterLink.exe' : 'albion-crafter-link');
+  return app.isPackaged && fsSync.existsSync(p) ? p : null;
+}
+const sh = a => `'${String(a).replace(/'/g, `'\\''`)}'`;            // one shell word
+const appleString = t => `"${t.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`; // an AppleScript string
+
+async function startLink(fromMenu) {
+  if (linkStarting || linkProc) return;
+  if (await linkRunning()) { if (fromMenu) dialog.showMessageBox(win, { type: 'info', message: 'Albion Crafter Link is already running.', detail: 'The Tracker reads your trades from it.' }); return; }
+  const bin = linkBinary();
+  if (!bin) return;
+  linkStarting = true;
+  const data = path.join(app.getPath('userData'), 'link');
+  const args = ['-data', data, '-exit-with', String(process.pid)];
+  try {
+    if (process.platform === 'win32') {
+      linkProc = spawn(bin, args, { windowsHide: true, stdio: 'ignore' });
+      linkProc.on('exit', () => { linkProc = null; });
+    } else if (process.platform === 'darwin') {
+      // Runs as root in the background; it stops by itself when this app closes
+      const cmd = `xattr -d com.apple.quarantine ${sh(bin)} 2>/dev/null; ${[bin, ...args].map(sh).join(' ')} > /dev/null 2>&1 &`;
+      await new Promise(res => execFile('osascript', ['-e', `do shell script ${appleString(cmd)} with administrator privileges`], () => res()));
+    } else {
+      // An AppImage's files can't be read by root, so the Link is copied out first; pkexec asks for the password
+      const dir = path.join(app.getPath('userData'), 'link-bin'), copy = path.join(dir, 'albion-crafter-link');
+      fsSync.mkdirSync(dir, { recursive: true });
+      fsSync.copyFileSync(bin, copy);
+      fsSync.chmodSync(copy, 0o755);
+      linkProc = spawn('pkexec', [copy, ...args], { stdio: 'ignore' });
+      linkProc.on('exit', () => { linkProc = null; });
+      linkProc.on('error', () => { linkProc = null; });
+    }
+  } catch { linkProc = null; }
+  linkStarting = false;
+}
+
+async function linkAtStart() {
+  if (!linkBinary()) return;
+  if (process.platform === 'win32') { startLink(false); return; }
+  const prefs = readPrefs();
+  if (prefs.link === 'always') { startLink(false); return; }
+  if (prefs.link === 'never' || await linkRunning()) return;
+  const { response, checkboxChecked } = await dialog.showMessageBox(win, {
+    type: 'question', buttons: ['Start', 'Not now'], defaultId: 0, cancelId: 1, title: 'Albion Crafter',
+    message: 'Fill the Tracker from the game?',
+    detail: 'The app can read the materials you buy and what your crafts sell for while you play. Reading the game\'s traffic needs your password. You can start it any time from the App menu.',
+    checkboxLabel: 'Remember my answer', checkboxChecked: false
+  });
+  if (checkboxChecked) writePrefs({ ...prefs, link: response === 0 ? 'always' : 'never' });
+  if (response === 0) startLink(false);
+}
+
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+app.on('will-quit', () => { if (linkProc) { try { linkProc.kill(); } catch { /* already gone */ } } });
 // Nothing loads into the app's window but its own pages
 app.on('web-contents-created', (e, wc) => { wc.on('will-attach-webview', ev => ev.preventDefault()); });

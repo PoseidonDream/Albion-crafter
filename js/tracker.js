@@ -508,6 +508,8 @@ function onImport(how) {
 // Connect, and remembers the last trade it took so each one is added once, across tabs too.
 const LINK = 'http://127.0.0.1:47811', LINK_KEY = 'aoc.link.v1', SEEN_MAX = 3000, RECENT_MAX = 5;
 const RUNID = /^[a-z0-9]{6,24}$/;
+// In the desktop app the Link is built in and started by the app, so the Tracker reads it unless told not to
+const DESKTOP = document.documentElement.classList.contains('desktop-app');
 function linkSaved() {
   const v = readJSON(LINK_KEY);
   const recent = (Array.isArray(v.recent) ? v.recent : []).map(r => {
@@ -515,7 +517,7 @@ function linkSaved() {
     return ev && { ...ev, run: r && typeof r.run === 'string' && RUNID.test(r.run) ? r.run : null, kind: r && Object.hasOwn(L.KINDS, r.kind) ? r.kind : '' };
   }).filter(Boolean).slice(0, RECENT_MAX);
   return {
-    on: v.on === true, store: typeof v.store === 'string' && /^[0-9a-f]{16}$/.test(v.store) ? v.store : '',
+    on: v.on === true || (v.on === undefined && DESKTOP), store: typeof v.store === 'string' && /^[0-9a-f]{16}$/.test(v.store) ? v.store : '',
     after: Number.isSafeInteger(v.after) && v.after >= 0 ? v.after : 0,
     seen: (Array.isArray(v.seen) ? v.seen : []).filter(u => typeof u === 'string' && u.length <= 80).slice(-SEEN_MAX), recent
   };
@@ -601,15 +603,17 @@ function renderLink() {
   const recent = link.recent.length ? `<h3>Last from the game</h3><ul class="gl-recent">${link.recent.map(recentRow).join('')}</ul>` : '';
   if (!link.on) {
     box.innerHTML = `<div class="card-head"><h2>From the game</h2><span class="note">No typing in your buys and sales</span></div>
-      <p class="gl-text">Albion Crafter Link is a small program for your computer. While you play it reads the materials you buy (buy now, and buy orders that fill) and what your crafts sell for (sell orders that fill, and sell now), and puts each one in the run it belongs to.</p>
-      <div class="ctl" style="flex-wrap:wrap"><button type="button" class="btn fill" data-link="on">Connect to the Link</button><a class="btn quiet" href="app.html#link">Get the Link</a></div>${recent}`;
+      <p class="gl-text">${DESKTOP ? 'Albion Crafter Link is built into this app.' : 'Albion Crafter Link is a small program for your computer.'} While you play it reads the materials you buy (buy now, and buy orders that fill) and what your crafts sell for (sell orders that fill, and sell now), and puts each one in the run it belongs to.</p>
+      <div class="ctl" style="flex-wrap:wrap"><button type="button" class="btn fill" data-link="on">Connect to the Link</button>${DESKTOP ? '' : '<a class="btn quiet" href="app.html#link">Get the Link</a>'}</div>${recent}`;
     return;
   }
   let dot = 'off', head, tips = [];
   if (linkUp === null) head = 'Looking for the Link…';
   else if (!linkUp) {
     head = 'Can’t reach the Link.';
-    tips.push('Start Albion Crafter Link on this computer: it shows a window while it runs. If your browser asks whether this site may reach apps on your device, allow it.');
+    tips.push(DESKTOP
+      ? (/Windows/.test(navigator.userAgent) ? 'The app starts the Link by itself. If this stays, install Npcap (npcap.com, default options) and restart the app.' : 'On a Mac or Linux, reading the game needs your password: App menu → Read trades from the game.')
+      : 'Start Albion Crafter Link on this computer: it shows a window while it runs. If your browser asks whether this site may reach apps on your device, allow it.');
   } else {
     const s = linkUp, seenGame = Number.isFinite(s.lastGame) && s.lastGame > 0 && Number.isFinite(s.now) && s.now - s.lastGame < 120000;
     const who = [typeof s.city === 'string' && s.city ? ` in ${s.city}` : '', typeof s.char === 'string' && s.char ? ` as ${s.char}` : ''].join('');
@@ -623,7 +627,7 @@ function renderLink() {
   }
   box.innerHTML = `<div class="card-head"><h2><span class="gl-dot ${dot}" aria-hidden="true"></span>From the game</h2><button type="button" class="btn quiet" data-link="off">Stop</button></div>
     <p class="gl-text" role="status">${esc(head)}</p>${tips.map(t => `<p class="note">${esc(t)}</p>`).join('')}
-    ${linkUp === false ? '<div class="ctl" style="flex-wrap:wrap"><button type="button" class="btn" data-link="retry">Try again</button><a class="btn quiet" href="app.html#link">Get the Link</a></div>' : ''}${recent}`;
+    ${linkUp === false ? '<div class="ctl" style="flex-wrap:wrap"><button type="button" class="btn" data-link="retry">Try again</button>' + (DESKTOP ? '' : '<a class="btn quiet" href="app.html#link">Get the Link</a>') + '</div>' : ''}${recent}`;
 }
 function onLinkButton(what) {
   if (what === 'on') { link = { ...linkSaved(), on: true }; saveLink(); linkUp = null; renderLink(); linkPoll(); }

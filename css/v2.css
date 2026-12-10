@@ -542,3 +542,10 @@ details.cmp{padding:0 12px}
 .getapp .getapp-text{flex:1 1 260px;font-size:14px;color:var(--muted)}
 .getapp .getapp-text b{color:var(--text);margin-right:6px}
 .getapp .x{margin-left:auto}
+/* Move to the app (js/transfer.js) on Your levels */
+.transfer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 16px;margin-bottom:14px}
+.transfer .transfer-text{flex:1 1 360px}
+.transfer h2{font-size:15px;margin:0 0 2px}
+.transfer .note{margin:0}
+.transfer [data-msg]{flex-basis:100%}
+.transfer [data-msg]:empty{display:none}

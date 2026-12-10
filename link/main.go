@@ -73,7 +73,11 @@ func main() {
 	demo := flag.Bool("demo", false, "send made-up trades instead of reading the game, to try the Tracker")
 	noUpdate := flag.Bool("no-update", false, "don't fetch the newest list of the game's operations at start")
 	allow := flag.String("allow-origin", "", "more sites allowed to read the Link, comma separated (for developing)")
+	parent := flag.Int("exit-with", 0, "stop when the process with this id ends (the desktop app passes its own)")
 	flag.Parse()
+	if *parent > 0 {
+		exitWith(*parent)
+	}
 	log.SetFlags(log.Ltime)
 
 	fmt.Printf("Albion Crafter Link %s\n", version)

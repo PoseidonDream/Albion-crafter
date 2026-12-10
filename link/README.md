@@ -54,7 +54,8 @@ GOOS=windows GOARCH=amd64 go build -o AlbionCrafterLink.exe .
 ```
 
 Linux and macOS builds need libpcap (`apt install libpcap-dev`); the Windows build needs nothing extra.
-`go build -tags nopcap` builds one without capture, for trying the Tracker with `-demo` (made-up trades through the
+The desktop app (`desktop/`) carries its own build of the Link and starts it with `-data <app folder> -exit-with <app pid>`,
+so it stops when the app closes. `go build -tags nopcap` builds one without capture, for trying the Tracker with `-demo` (made-up trades through the
 same reading code, filed under a run called "Link demo"). `-allow-origin http://example.test` lets another site read
 the feed while developing.
 

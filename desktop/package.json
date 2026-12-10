@@ -69,7 +69,8 @@
       "icon": "build/icon.png",
       "category": "public.app-category.games",
       "identity": "-",
-      "artifactName": "AlbionCrafter-macos.${ext}"
+      "artifactName": "AlbionCrafter-macos.${ext}",
+      "x64ArchFiles": "Contents/Resources/link/albion-crafter-link"
     },
     "linux": {
       "target": [
@@ -89,6 +90,15 @@
       {
         "provider": "generic",
         "url": "https://github.com/PoseidonDream/Albion-crafter/releases/download/app"
+      }
+    ],
+    "extraResources": [
+      {
+        "from": "link-bin",
+        "to": "link",
+        "filter": [
+          "**/*"
+        ]
       }
     ]
   },

@@ -8,9 +8,9 @@ name: Build the Albion Crafter app
 on:
   push:
     branches: [main]
-    paths: ['version.json', 'desktop/**', '.github/workflows/app.yml']
+    paths: ['version.json', 'desktop/**', 'link/**', '.github/workflows/app.yml']
   pull_request:
-    paths: ['version.json', 'desktop/**', '.github/workflows/app.yml']
+    paths: ['version.json', 'desktop/**', 'link/**', '.github/workflows/app.yml']
   workflow_dispatch:
 
 # Nothing by default; only the release job may write, and only releases.
@@ -36,7 +36,7 @@ jobs:
             files: |
               desktop/dist/AlbionCrafter-macos.*
               desktop/dist/latest-mac.yml
-          - os: ubuntu-latest
+          - os: ubuntu-24.04 # not the newest: the Link inside then runs on more systems (older C library)
             flag: --linux
             files: |
               desktop/dist/AlbionCrafter-linux.AppImage*
@@ -54,6 +54,36 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: link/go.mod
+          cache-dependency-path: link/go.sum
+      - name: Install libpcap (Linux)
+        if: runner.os == 'Linux'
+        working-directory: .
+        run: |
+          sudo apt-get update
+          if ! sudo apt-get install -y libpcap-dev; then
+            . /etc/os-release
+            echo "deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://archive.ubuntu.com/ubuntu $VERSION_CODENAME main universe" | sudo tee /etc/apt/sources.list.d/ubuntu-archive.list
+            sudo apt-get update
+            sudo apt-get install -y libpcap-dev
+          fi
+      - name: Build the Link that goes inside the app
+        working-directory: link
+        run: |
+          V=$(cat VERSION)
+          OUT=../desktop/link-bin
+          mkdir -p $OUT
+          case "${{ runner.os }}" in
+            Windows) CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$V" -o $OUT/AlbionCrafterLink.exe . ;;
+            macOS)
+              CGO_ENABLED=1 GOARCH=arm64 go build -trimpath -ldflags "-s -w -X main.version=$V" -o /tmp/arm64 .
+              CGO_ENABLED=1 GOARCH=amd64 CGO_CFLAGS="-arch x86_64" CGO_LDFLAGS="-arch x86_64" go build -trimpath -ldflags "-s -w -X main.version=$V" -o /tmp/amd64 .
+              lipo -create -output $OUT/albion-crafter-link /tmp/arm64 /tmp/amd64 ;;
+            Linux) CGO_ENABLED=1 go build -trimpath -ldflags "-s -w -X main.version=$V" -o $OUT/albion-crafter-link . ;;
+          esac
+          ls -la $OUT
       - run: npm install --no-audit --no-fund
       - name: Build
         env:
