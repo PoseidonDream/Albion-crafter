@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark light">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://render.albiononline.com; connect-src 'self' https://europe.albion-online-data.com https://west.albion-online-data.com https://east.albion-online-data.com http://127.0.0.1:47811; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="site-version" content="36">
+<meta name="site-version" content="37">
 <script src="js/boot.js?v=2"></script>
 <title>Tracker · Albion Crafter</title>
 <meta name="description" content="Track what your Albion Online crafting really costs and makes: materials, station fees, market tax, transport, journals and focus, run by run and day by day.">
@@ -29,7 +29,7 @@
         <a href="refining.html">Refining</a>
         <a href="trade.html">Trade</a>
         <a href="laborers.html">Laborers</a>
-        <a href="tracker.html" aria-current="page">Tracker</a>
+        <a href="tracker.html" aria-current="page" data-no-tr>Tracker</a>
         <a href="profile.html">Your levels</a>
       </nav>
     </div>
@@ -40,7 +40,7 @@
   </div>
 </header>
 
-<div class="wrap">
+<div class="wrap" lang="en" data-no-tr>
   <section class="panel controls" aria-label="Tracker">
     <div class="field">
       <span class="lbl">Show</span>
@@ -59,7 +59,7 @@
     </div>
     <p class="note" id="backupNote" style="flex-basis:100%"></p>
   </section>
-  <section class="panel card gamelink" id="gameLink" aria-label="From the game" data-no-tr></section>
+  <section class="panel card gamelink" id="gameLink" aria-label="From the game"></section>
   <p class="callout warn" id="backupWarn" hidden>Your records are kept only in this browser. Clearing site data, a private window or another device starts empty, so download a backup now and then.</p>
   <div class="callout" id="importBox" role="region" aria-label="Restore from a file" hidden></div>
 
@@ -98,9 +98,9 @@
 </div>
 
 <datalist id="itemNames"></datalist>
-<div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toastText"></span><button type="button" class="linkbtn" id="toastUndo">Undo</button></div>
+<div class="toast" id="toast" role="status" aria-live="polite" lang="en" data-no-tr hidden><span id="toastText"></span><button type="button" class="linkbtn" id="toastUndo">Undo</button></div>
 
-<script type="module" src="js/tracker.js?v=1"></script>
+<script type="module" src="js/tracker.js?v=2"></script>
 <script type="module" src="js/calcpad.js?v=2"></script>
 <script type="module" src="js/theme.js"></script>
 </body>
