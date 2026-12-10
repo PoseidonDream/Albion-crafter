@@ -1,15 +1,16 @@
 name: Build the Albion Crafter app
 
-# Builds the desktop app (desktop/) for Windows, macOS and Linux from the site's pages and publishes it to the
+# Builds the desktop app (desktop/) for Windows and Linux (no macOS build) from the site's pages and publishes it to the
 # release tagged "app", so the download page (app.html) can link to the same file names every time.
+# The latest*.yml files and .blockmap files go there too: the installed app reads them to update itself.
 # Runs when the site's version (version.json) or the app changes on main, or by hand.
 # On a pull request it only builds (the builds can be downloaded from the run's page); nothing is published.
 on:
   push:
     branches: [main]
-    paths: ['version.json', 'desktop/**', '.github/workflows/app.yml']
+    paths: ['version.json', 'desktop/**', 'link/**', '.github/workflows/app.yml']
   pull_request:
-    paths: ['version.json', 'desktop/**', '.github/workflows/app.yml']
+    paths: ['version.json', 'desktop/**', 'link/**', '.github/workflows/app.yml']
   workflow_dispatch:
 
 # Nothing by default; only the release job may write, and only releases.
@@ -27,13 +28,14 @@ jobs:
         include:
           - os: windows-latest
             flag: --win
-            file: desktop/dist/AlbionCrafter-windows-setup.exe
-          - os: macos-latest
-            flag: --mac
-            file: desktop/dist/AlbionCrafter-macos.dmg
-          - os: ubuntu-latest
+            files: |
+              desktop/dist/AlbionCrafter-windows-setup.exe*
+              desktop/dist/latest.yml
+          - os: ubuntu-24.04 # not the newest: the Link inside then runs on more systems (older C library)
             flag: --linux
-            file: desktop/dist/AlbionCrafter-linux.AppImage
+            files: |
+              desktop/dist/AlbionCrafter-linux.AppImage*
+              desktop/dist/latest-linux.yml
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     permissions:
@@ -47,10 +49,36 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: link/go.mod
+          cache-dependency-path: link/go.sum
+      - name: Install libpcap (Linux)
+        if: runner.os == 'Linux'
+        working-directory: .
+        run: |
+          sudo apt-get update
+          if ! sudo apt-get install -y libpcap-dev; then
+            . /etc/os-release
+            echo "deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://archive.ubuntu.com/ubuntu $VERSION_CODENAME main universe" | sudo tee /etc/apt/sources.list.d/ubuntu-archive.list
+            sudo apt-get update
+            sudo apt-get install -y libpcap-dev
+          fi
+      - name: Build the Link that goes inside the app
+        working-directory: link
+        run: |
+          V=$(cat VERSION)
+          OUT=../desktop/link-bin
+          mkdir -p $OUT
+          case "${{ runner.os }}" in
+            Windows) CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$V" -o $OUT/AlbionCrafterLink.exe . ;;
+            Linux) CGO_ENABLED=1 go build -trimpath -ldflags "-s -w -X main.version=$V" -o $OUT/albion-crafter-link . ;;
+          esac
+          ls -la $OUT
       - run: npm install --no-audit --no-fund
       - name: Build
         env:
-          # No signing certificate: build unsigned (macOS gets an ad-hoc signature so it runs on Apple silicon)
+          # No signing certificate: build unsigned
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: |
           V=$(node -p "require('../version.json').v")
@@ -59,7 +87,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: app-${{ matrix.os }}
-          path: ${{ matrix.file }}
+          path: ${{ matrix.files }}
           if-no-files-found: error
 
   release:
@@ -81,13 +109,15 @@ jobs:
         run: |
           V=$(node -p "require('./version.json').v")
           cd dist
+          ls -la
+          for f in latest.yml latest-linux.yml AlbionCrafter-windows-setup.exe AlbionCrafter-linux.AppImage; do test -s "$f" || { echo "missing $f"; exit 1; }; done
           sha256sum AlbionCrafter-* > SHA256SUMS-app.txt
           cat SHA256SUMS-app.txt
           NOTES="Albion Crafter app 1.0.$V, built from the site's pages (site version $V). Download it from https://poseidondream.github.io/Albion-crafter/app.html"
           # --latest=false: "latest" stays the Link's release, which its download links use
           if gh release view app >/dev/null 2>&1; then
-            gh release upload app AlbionCrafter-* SHA256SUMS-app.txt --clobber
+            gh release upload app AlbionCrafter-* latest*.yml SHA256SUMS-app.txt --clobber
             gh release edit app --title "Albion Crafter app 1.0.$V" --notes "$NOTES" --latest=false
           else
-            gh release create app AlbionCrafter-* SHA256SUMS-app.txt --target "$GITHUB_SHA" --title "Albion Crafter app 1.0.$V" --notes "$NOTES" --latest=false
+            gh release create app AlbionCrafter-* latest*.yml SHA256SUMS-app.txt --target "$GITHUB_SHA" --title "Albion Crafter app 1.0.$V" --notes "$NOTES" --latest=false
           fi
