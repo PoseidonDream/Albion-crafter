@@ -1,12 +1,12 @@
 // "Get the app" on the site's pages: the header's Download app button downloads the desktop app for this
-// computer straight away (Windows, Mac or Linux), and the crafting page shows a bar with the same download.
+// computer straight away (Windows or Linux), and the crafting page shows a bar with the same download.
 // Phones, unknown systems and the app itself are left alone: the button opens app.html as before.
 const REL = 'https://github.com/PoseidonDream/Albion-crafter/releases/download/app/';
-const FILES = { windows: ['AlbionCrafter-windows-setup.exe', 'Windows'], mac: ['AlbionCrafter-macos.dmg', 'Mac'], linux: ['AlbionCrafter-linux.AppImage', 'Linux'] };
+const FILES = { windows: ['AlbionCrafter-windows-setup.exe', 'Windows'], linux: ['AlbionCrafter-linux.AppImage', 'Linux'] };
 const HIDE_KEY = 'aoc.getapp.hidden';
 const ua = navigator.userAgent;
 const phone = /iPhone|iPad|iPod|Android/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-const os = phone ? '' : /Windows/.test(ua) ? 'windows' : /Macintosh|Mac OS X/.test(ua) ? 'mac' : /Linux|X11/.test(ua) && !/CrOS/.test(ua) ? 'linux' : '';
+const os = phone ? '' : /Windows/.test(ua) ? 'windows' : /Linux|X11/.test(ua) && !/CrOS/.test(ua) ? 'linux' : '';
 const inApp = document.documentElement.classList.contains('in-app');
 
 if (os && !inApp) {

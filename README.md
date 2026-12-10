@@ -6,7 +6,7 @@
 · [Laborers](https://poseidondream.github.io/Albion-crafter/laborers.html)
 · [Tracker](https://poseidondream.github.io/Albion-crafter/tracker.html)
 
-**⬇ [Download the app](https://poseidondream.github.io/Albion-crafter/app.html)** for Windows, Mac and Linux: a program
+**⬇ [Download the app](https://poseidondream.github.io/Albion-crafter/app.html)** for Windows and Linux: a program
 of its own, apart from the site, with its own records, and it works without a connection. On a phone, add the site to
 your home screen.
 
@@ -43,7 +43,7 @@ total profit read 49M instead of 67M.
 
 **Track what really happened.** The [Tracker](#tracker-what-a-craft-really-made) records what you actually paid and
 sold for (materials, station fees, transport, journals, taxes) and compares it with the estimate. The site also
-has a [desktop app of its own](#use-it-as-an-app) for Windows, Mac and Linux that works without a connection.
+has a [desktop app of its own](#use-it-as-an-app) for Windows and Linux that works without a connection.
 
 **Filling the gaps.** The data only exists where a player running the
 [Albion Data Client](https://github.com/ao-data/albiondata-client) has looked at the market. If an item you care about
@@ -419,10 +419,10 @@ it never sends anything to the game or changes it, and uploads nothing. The Trac
 ## Use it as an app
 
 **[Download the app](https://poseidondream.github.io/Albion-crafter/app.html)**, or press **Download app** at the top of
-any page. The app is a program of its own for **Windows, Mac and Linux**, apart from the site: it has its own copy of
+any page. The app is a program of its own for **Windows and Linux** (no Mac version), apart from the site: it has its own copy of
 every page, keeps its own Tracker records and settings, and opens without a connection. Online it still gets live
 prices from the Albion Online Data Project. **Albion Crafter Link is built in**: on Windows the app starts it in the background
-by itself (with [Npcap](https://npcap.com) installed), and on a Mac or Linux it asks for your password at start or from
+by itself (with [Npcap](https://npcap.com) installed), and on Linux it asks for your password at start or from
 *App → Read trades from the game*. The Tracker in the app connects to it by itself, and it stops when the app closes.
 
 **Moving your levels and records**: on *Your levels*, **Save to a file** saves your levels, characters, every page's
@@ -432,13 +432,11 @@ them back. Tracker records are added to what's there.
 | Computer | File | First start |
 |---|---|---|
 | Windows 10 or 11 | `AlbionCrafter-windows-setup.exe` | *More info* → *Run anyway*, then *Install* |
-| Mac (Apple silicon or Intel) | `AlbionCrafter-macos.dmg` | drag to Applications; *System Settings* → *Privacy & Security* → *Open Anyway* |
 | Linux (64-bit) | `AlbionCrafter-linux.AppImage` | make it executable, then open it |
 
-The programs aren't signed by Microsoft or Apple, so the computer asks once whether to trust them. **The app updates
-itself**: it checks the `app` release when it starts and every 4 hours. On Windows and Linux the new version downloads in
-the background and installs when you restart (or the next time you close it); a Mac only installs updates signed by
-Apple, so there the app says a new version is out and opens the download page. Records stay either way. To move Tracker records between the
+The programs aren't signed by Microsoft, so the computer asks once whether to trust them. **The app updates
+itself**: it checks the `app` release when it starts and every 4 hours. The new version downloads in the background and installs
+when you restart (or the next time you close it). Records stay. To move Tracker records between the
 site and the app, **Download backup** in one and **Restore from a file** in the other.
 
 **On a phone** there's no separate app: put the site on the home screen (Android: *Add to home screen*; iPhone and iPad:

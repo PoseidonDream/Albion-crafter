@@ -1,6 +1,6 @@
 name: Build the Albion Crafter app
 
-# Builds the desktop app (desktop/) for Windows, macOS and Linux from the site's pages and publishes it to the
+# Builds the desktop app (desktop/) for Windows and Linux (no macOS build) from the site's pages and publishes it to the
 # release tagged "app", so the download page (app.html) can link to the same file names every time.
 # The latest*.yml files and .blockmap files go there too: the installed app reads them to update itself.
 # Runs when the site's version (version.json) or the app changes on main, or by hand.
@@ -31,11 +31,6 @@ jobs:
             files: |
               desktop/dist/AlbionCrafter-windows-setup.exe*
               desktop/dist/latest.yml
-          - os: macos-latest
-            flag: --mac
-            files: |
-              desktop/dist/AlbionCrafter-macos.*
-              desktop/dist/latest-mac.yml
           - os: ubuntu-24.04 # not the newest: the Link inside then runs on more systems (older C library)
             flag: --linux
             files: |
@@ -77,17 +72,13 @@ jobs:
           mkdir -p $OUT
           case "${{ runner.os }}" in
             Windows) CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$V" -o $OUT/AlbionCrafterLink.exe . ;;
-            macOS)
-              CGO_ENABLED=1 GOARCH=arm64 go build -trimpath -ldflags "-s -w -X main.version=$V" -o /tmp/arm64 .
-              CGO_ENABLED=1 GOARCH=amd64 CGO_CFLAGS="-arch x86_64" CGO_LDFLAGS="-arch x86_64" go build -trimpath -ldflags "-s -w -X main.version=$V" -o /tmp/amd64 .
-              lipo -create -output $OUT/albion-crafter-link /tmp/arm64 /tmp/amd64 ;;
             Linux) CGO_ENABLED=1 go build -trimpath -ldflags "-s -w -X main.version=$V" -o $OUT/albion-crafter-link . ;;
           esac
           ls -la $OUT
       - run: npm install --no-audit --no-fund
       - name: Build
         env:
-          # No signing certificate: build unsigned (macOS gets an ad-hoc signature so it runs on Apple silicon)
+          # No signing certificate: build unsigned
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: |
           V=$(node -p "require('../version.json').v")
@@ -119,7 +110,7 @@ jobs:
           V=$(node -p "require('./version.json').v")
           cd dist
           ls -la
-          for f in latest.yml latest-mac.yml latest-linux.yml AlbionCrafter-windows-setup.exe AlbionCrafter-macos.dmg AlbionCrafter-macos.zip AlbionCrafter-linux.AppImage; do test -s "$f" || { echo "missing $f"; exit 1; }; done
+          for f in latest.yml latest-linux.yml AlbionCrafter-windows-setup.exe AlbionCrafter-linux.AppImage; do test -s "$f" || { echo "missing $f"; exit 1; }; done
           sha256sum AlbionCrafter-* > SHA256SUMS-app.txt
           cat SHA256SUMS-app.txt
           NOTES="Albion Crafter app 1.0.$V, built from the site's pages (site version $V). Download it from https://poseidondream.github.io/Albion-crafter/app.html"

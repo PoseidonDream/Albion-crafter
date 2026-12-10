@@ -1,6 +1,6 @@
 name: Build Albion Crafter Link
 
-# Builds the Link (link/) for Windows, macOS and Linux and publishes it as a GitHub release named after
+# Builds the Link (link/) for Windows and Linux and publishes it as a GitHub release named after
 # link/VERSION, so the download page can link to it. Runs when the Link changes on main, or by hand.
 # On a pull request it only tests and builds; nothing is published.
 on:
@@ -90,37 +90,8 @@ jobs:
             dist/AlbionCrafterLink-windows.zip
             dist/AlbionCrafterLink-linux.tar.gz
 
-  macos:
-    needs: test
-    runs-on: macos-latest
-    timeout-minutes: 30 # 15 ran out on a busy day (two Go builds and lipo)
-    permissions:
-      contents: read
-    defaults:
-      run:
-        working-directory: link
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: link/go.mod
-          cache-dependency-path: link/go.sum
-      - name: Build (Apple silicon and Intel in one file)
-        run: |
-          V=$(cat VERSION)
-          mkdir -p ../dist/mac
-          CGO_ENABLED=1 GOARCH=arm64 go build -trimpath -ldflags "-s -w -X main.version=$V" -o ../dist/arm64 .
-          CGO_ENABLED=1 GOARCH=amd64 CGO_CFLAGS="-arch x86_64" CGO_LDFLAGS="-arch x86_64" go build -trimpath -ldflags "-s -w -X main.version=$V" -o ../dist/amd64 .
-          lipo -create -output ../dist/mac/albion-crafter-link ../dist/arm64 ../dist/amd64
-          cp HOW-TO-USE.txt LICENSE-albiondata-client ../dist/mac/
-          cd ../dist/mac && zip -9 ../AlbionCrafterLink-macos.zip *
-      - uses: actions/upload-artifact@v4
-        with:
-          name: macos
-          path: dist/AlbionCrafterLink-macos.zip
-
   release:
-    needs: [windows-linux, macos]
+    needs: [windows-linux]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
