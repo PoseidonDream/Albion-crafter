@@ -1,1 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#13202b"/><path d="M9 23l9-9m-4-4l8 8m-12 5l-2 2m14-14l3-3" stroke="#7cc4e4" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a2c3b"/><stop offset="1" stop-color="#0b141c"/></linearGradient>
+<linearGradient id="anvil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9dcf2"/><stop offset="1" stop-color="#5fa9cc"/></linearGradient>
+<linearGradient id="coin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#d99a1e"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<circle cx="256" cy="186" r="96" fill="url(#coin)"/>
+<circle cx="256" cy="186" r="74" fill="none" stroke="#a8700f" stroke-width="12" opacity=".55"/>
+<path d="M256 136c6 34 16 44 50 50c-34 6-44 16-50 50c-6-34-16-44-50-50c34-6 44-16 50-50z" fill="#8a5a0a"/>
+<path d="M96 296h300c0 0 34 0 34 26 0 18-40 22-78 34l-16 6v34h34v30H142v-30h34v-34c-30-8-60-30-80-66z" fill="url(#anvil)"/>
+</svg>

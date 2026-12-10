@@ -1,0 +1,88 @@
+{
+  "name": "albion-crafter-app",
+  "productName": "Albion Crafter",
+  "version": "1.0.0",
+  "description": "Albion Crafter as its own desktop app: crafting, refining, trade and laborer profits and the Tracker",
+  "main": "main.js",
+  "private": true,
+  "license": "UNLICENSED",
+  "author": "Albion Crafter",
+  "homepage": "https://poseidondream.github.io/Albion-crafter/app.html",
+  "scripts": {
+    "prepare-site": "node prepare-site.mjs",
+    "start": "node prepare-site.mjs && electron .",
+    "dist": "node prepare-site.mjs && electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "io.github.poseidondream.albioncrafter",
+    "productName": "Albion Crafter",
+    "copyright": "Free and fan-made. Not affiliated with Sandbox Interactive.",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "site/**/*",
+      "build/icon.png"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Albion Crafter",
+      "artifactName": "AlbionCrafter-windows-setup.exe"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.games",
+      "identity": "-",
+      "artifactName": "AlbionCrafter-macos.dmg"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "Game",
+      "artifactName": "AlbionCrafter-linux.AppImage",
+      "executableName": "albion-crafter"
+    },
+    "publish": null
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/PoseidonDream/Albion-crafter.git"
+  }
+}

@@ -1,0 +1,93 @@
+name: Build the Albion Crafter app
+
+# Builds the desktop app (desktop/) for Windows, macOS and Linux from the site's pages and publishes it to the
+# release tagged "app", so the download page (app.html) can link to the same file names every time.
+# Runs when the site's version (version.json) or the app changes on main, or by hand.
+# On a pull request it only builds (the builds can be downloaded from the run's page); nothing is published.
+on:
+  push:
+    branches: [main]
+    paths: ['version.json', 'desktop/**', '.github/workflows/app.yml']
+  pull_request:
+    paths: ['version.json', 'desktop/**', '.github/workflows/app.yml']
+  workflow_dispatch:
+
+# Nothing by default; only the release job may write, and only releases.
+permissions: {}
+
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('app-pr-{0}', github.event.number) || 'app-release' }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            flag: --win
+            file: desktop/dist/AlbionCrafter-windows-setup.exe
+          - os: macos-latest
+            flag: --mac
+            file: desktop/dist/AlbionCrafter-macos.dmg
+          - os: ubuntu-latest
+            flag: --linux
+            file: desktop/dist/AlbionCrafter-linux.AppImage
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Build
+        env:
+          # No signing certificate: build unsigned (macOS gets an ad-hoc signature so it runs on Apple silicon)
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          V=$(node -p "require('../version.json').v")
+          node prepare-site.mjs
+          npx electron-builder ${{ matrix.flag }} --publish never -c.extraMetadata.version=1.0.$V
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ matrix.os }}
+          path: ${{ matrix.file }}
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # to publish the release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(node -p "require('./version.json').v")
+          cd dist
+          sha256sum AlbionCrafter-* > SHA256SUMS-app.txt
+          cat SHA256SUMS-app.txt
+          NOTES="Albion Crafter app 1.0.$V, built from the site's pages (site version $V). Download it from https://poseidondream.github.io/Albion-crafter/app.html"
+          # --latest=false: "latest" stays the Link's release, which its download links use
+          if gh release view app >/dev/null 2>&1; then
+            gh release upload app AlbionCrafter-* SHA256SUMS-app.txt --clobber
+            gh release edit app --title "Albion Crafter app 1.0.$V" --notes "$NOTES" --latest=false
+          else
+            gh release create app AlbionCrafter-* SHA256SUMS-app.txt --target "$GITHUB_SHA" --title "Albion Crafter app 1.0.$V" --notes "$NOTES" --latest=false
+          fi

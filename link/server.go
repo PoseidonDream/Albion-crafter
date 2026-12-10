@@ -18,6 +18,7 @@ import (
 const (
 	DefaultPort = 47811
 	SiteOrigin  = "https://poseidondream.github.io"
+	AppOrigin   = "app://albion-crafter" // the desktop app (desktop/), which shows its own copy of the pages
 )
 
 type Server struct {
@@ -33,7 +34,7 @@ type Server struct {
 }
 
 func (s *Server) originOK(o string) bool {
-	if o == SiteOrigin || s.Origins[o] {
+	if o == SiteOrigin || o == AppOrigin || s.Origins[o] {
 		return true
 	}
 	u, err := url.Parse(o)

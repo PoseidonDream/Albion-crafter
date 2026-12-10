@@ -2,7 +2,7 @@
 // fees, transport, journals, focus, what it sold for, against the calculator's estimate) and a ledger of
 // every entry with totals per day, item, category or run. Saved in this browser only (js/ledger.js);
 // the backup file is the way to keep it or move it to another device.
-import * as L from './ledger.js?v=1';
+import * as L from './ledger.js?v=2';
 import * as P from './profile.js?v=2';
 import './i18n.js'; // the header's language button; the Tracker itself is English only
 import { esc, ok, fmt, fmtS, fmt1, cls, debounce, readJSON, writeJSON } from './util.js';
@@ -14,7 +14,7 @@ const GROUPS = [['day', 'Day'], ['item', 'Item'], ['cat', 'Category'], ['run', '
 const FILTER_CATS = [...Object.entries(L.CATS).filter(([k]) => k !== 'fees'), ['focus', 'Focus']];
 const PAGE = 100, BACKUP_DAYS = 7, MAX_GROUPS = 200;
 const BUY_HOW = [['now', 'Buy now'], ['order', 'Buy order'], ['', 'Not on the market']];
-const SELL_HOW = [['order', 'Sell order'], ['now', 'Sell now'], ['', 'Not on the market']];
+const SELL_HOW = [['order', 'Sell order, sold'], ['listed', 'Sell order, still listed'], ['now', 'Sell now'], ['', 'Not on the market']];
 const WHAT = { transport: 'Mount, travel, hauling…', lost: 'What you lost', station: 'Station fee', repair: 'Repairs', otherOut: 'What it was', otherIn: 'What it was', focus: 'Focus' };
 
 let db = L.load();
@@ -148,7 +148,7 @@ function renderRun() {
     </section>
     <section class="sec">
       <div class="sec-head"><h3>Add an entry</h3></div>
-      <div class="quick">${['buyMat', 'sellCraft', 'station', 'transport', 'lost', 'buyJournal', 'sellJournal', 'focus', 'repair', 'otherOut'].map(k => `<button type="button" class="btn quiet" data-quick="${k}">+ ${esc(L.KINDS[k].name)}</button>`).join('')}</div>
+      <div class="quick">${['buyMat', 'sellCraft', 'station', 'transport', 'lost', 'buyJournal', 'sellJournal', 'focus', 'repair', 'otherOut'].map(k => `<button type="button" class="btn quiet" data-quick="${k}">+ ${esc(L.KINDS[k].name)}</button>`).join('')}<button type="button" class="btn quiet" data-quick="sellCraft" data-qhow="listed">+ Put on a sell order</button></div>
       ${addForm('runAdd', false)}
     </section>
     <section class="sec">
@@ -174,10 +174,14 @@ function renderRunSum() {
   const es = entriesOf(r.id), t = L.totals(es), p = r.plan, est = !!(p && p.est), sold = L.soldCount(es), proj = L.projected(p, es);
   const extra = [];
   if (est) extra.push(['Estimate', fmtS(p.profit), cls(p.profit), 'from the crafting page']);
-  if (p && p.items) extra.push(['Sold', `${fmt(sold)} / ${fmt(p.items)}`, sold >= p.items ? 'pos' : '', proj ? `${fmt(proj.left)} left` : '']);
+  if (p && p.items) extra.push(['Sold', `${fmt(sold)} / ${fmt(p.items)}`, sold >= p.items ? 'pos' : '', proj && proj.left ? `${fmt(proj.left)} not listed yet` : '']);
+  if (t.listed > 0) extra.push(['On sell orders', fmt(t.listed), '', `${fmt(t.listedQty)} listed, after tax`]);
   let sum;
   if (!es.length) sum = 'Nothing recorded yet. Add what you buy, pay and sell below.';
-  else if (proj && !r.done) sum = `Profit so far <b class="${cls(t.net)}">${fmtS(t.net)}</b>. If the other ${fmt(proj.left)} sell at ${fmt(p.price)}, about <b class="${cls(proj.net)}">${fmtS(proj.net)}</b>${est ? ` (the estimate was ${fmtS(p.profit)})` : ''}.`;
+  else if (proj && !r.done) {
+    const parts = [proj.listedNet > 0 ? `the ${fmt(t.listedQty)} on sell orders sell at their prices` : '', proj.left > 0 ? `the other ${fmt(proj.left)} sell at ${fmt(p.price)}` : ''].filter(Boolean);
+    sum = `Profit so far <b class="${cls(t.net)}">${fmtS(t.net)}</b>. If ${parts.join(' and ')}, about <b class="${cls(proj.net)}">${fmtS(proj.net)}</b>${est ? ` (the estimate was ${fmtS(p.profit)})` : ''}.`;
+  }
   else if (est) { const d = t.net - p.profit; sum = `${r.done ? 'Real profit' : 'Profit so far'} <b class="${cls(t.net)}">${fmtS(t.net)}</b>, ${Math.abs(d) < 0.5 ? 'the same as the estimate' : `<b class="${cls(d)}">${fmt(Math.abs(d))} ${d > 0 ? 'more' : 'less'}</b> than the estimate of ${fmtS(p.profit)}`}.`; }
   else sum = `${r.done ? 'Profit' : 'Profit so far'} <b class="${cls(t.net)}">${fmtS(t.net)}</b>.`;
   let cmp = '';
@@ -198,6 +202,8 @@ function renderRunSum() {
 function netCell(e) {
   const k = L.KINDS[e.kind], m = L.money(e), fees = m.setup + m.tax;
   if (k.dir === 'none') return `<b>${fmt(e.qty)}</b><small>focus</small>`;
+  if (m.listed) return `<b class="${cls(m.net)}">${fmtS(m.net)}</b><small>setup fee · about ${fmt(m.waiting)} when it sells</small>
+    <span class="sold-ctl" data-soldbox="${e.id}"><button type="button" class="linkbtn" data-sold="${e.id}">Sold</button>${e.qty > 1 ? ` · <button type="button" class="linkbtn" data-somesold="${e.id}">Some sold</button>` : ''}</span>`;
   const note = [fees ? `${fmt(fees)} tax and fees` : '', e.game ? 'from the game' : e.plan ? 'from the plan' : ''].filter(Boolean).join(' · ');
   return `<b class="${cls(m.net)}">${fmtS(m.net)}</b><small>${note}</small>`;
 }
@@ -205,7 +211,7 @@ const ENT_HEAD = (withRun) => `<div class="ent ent-h${withRun ? ' wr' : ''}" ari
 function entryRow(e, withRun) {
   const k = L.KINDS[e.kind], m = L.money(e), r = withRun ? runById(e.run) : null;
   const f = (cl, label, html) => `<label class="f ${cl}"><span>${label}</span>${html}</label>`;
-  return `<div class="ent${withRun ? ' wr' : ''}${e.plan ? ' planned' : ''}" data-e="${e.id}">
+  return `<div class="ent${withRun ? ' wr' : ''}${e.plan ? ' planned' : ''}${m.listed ? ' listed' : ''}" data-e="${e.id}">
     ${f('f-date', 'Date', `<input type="date" data-f="at" value="${L.dayKey(e.at)}">`)}
     ${f('f-kind', 'What', `<select data-f="kind">${kindOptions(e.kind)}</select>`)}
     ${f('f-label', k.item ? 'Item' : 'Note', `<input type="text" data-f="label" maxlength="80" value="${esc(labelOf(e))}"${k.item ? ' list="itemNames"' : ''} placeholder="${esc(WHAT[e.kind] || 'Item name')}" data-no-tr>`)}
@@ -267,7 +273,7 @@ function prefill(form, kind, keep) {
   if (kind === 'sellCraft') {
     el.label.value = nameOf(run.item) || '';
     if (p) {
-      const left = Math.max(0, p.items - L.soldCount(es));
+      const left = Math.max(0, p.items - L.soldCount(es) - L.listedCount(es));
       el.qty.value = left ? amount(left) : '';
       el.price.value = p.price ? amount(Math.round(p.price)) : '';
       if (p.sellCity) el.city.value = p.sellCity;
@@ -301,6 +307,28 @@ function submitAdd(form) {
   else renderLedger(true);
   (k.item ? el.label : k.dir === 'none' ? el.qty : el.price).focus();
   toast(`Added: ${L.KINDS[kind].name}${label ? ' · ' + label : ''}`, () => { db.entries = db.entries.filter(x => x.id !== e.id); commit(); render(); });
+}
+
+/* ---------- sell orders that sell ---------- */
+// "Sold": all of a listed sale sold; "Some sold": type how many, the rest stays listed
+function markSold(id, qty) {
+  const e = db.entries.find(x => x.id === id);
+  const out = e && L.sellListed(db.entries, id, qty);
+  if (!out) return;
+  const before = db.entries;
+  db.entries = out;
+  commit(true);
+  render();
+  const n = qty > 0 ? Math.min(qty, e.qty) : e.qty;
+  toast(`Sold: ${amount(n)} × ${labelOf(e) || 'item'}`, () => { db.entries = before; commit(); render(); });
+}
+function askSome(id) {
+  const box = document.querySelector(`[data-soldbox="${id}"]`), e = db.entries.find(x => x.id === id);
+  if (!box || !e) return;
+  box.innerHTML = `<input type="text" inputmode="decimal" aria-label="How many sold" placeholder="how many" size="6"> <button type="button" class="linkbtn" data-soldok>OK</button>`;
+  const inp = box.querySelector('input');
+  inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); box.querySelector('[data-soldok]').click(); } });
+  inp.focus();
 }
 
 /* ---------- editing entries ---------- */
@@ -635,8 +663,14 @@ function wire() {
     if (imp) { onImport(imp.dataset.imp); return; }
     const lst = t.closest('[data-list]');
     if (lst) { ui.list = lst.dataset.list; saveUi(); renderRunList(); return; }
+    const sd = t.closest('[data-sold]');
+    if (sd) { markSold(sd.dataset.sold, 0); return; }
+    const ss = t.closest('[data-somesold]');
+    if (ss) { askSome(ss.dataset.somesold); return; }
+    const sk = t.closest('[data-soldok]');
+    if (sk) { const box = sk.closest('[data-soldbox]'), n = L.parseAmount(box.querySelector('input').value); if (n > 0) markSold(box.dataset.soldbox, n); else box.querySelector('input').focus(); return; }
     const q = t.closest('[data-quick]');
-    if (q) { const f = $('runAdd'); prefill(f, q.dataset.quick); const el = f.elements; (L.KINDS[q.dataset.quick].item && !el.label.value ? el.label : !el.qty.value ? el.qty : el.price).focus(); return; }
+    if (q) { const f = $('runAdd'); prefill(f, q.dataset.quick); const el = f.elements; if (q.dataset.qhow) el.how.value = q.dataset.qhow; (L.KINDS[q.dataset.quick].item && !el.label.value ? el.label : !el.qty.value ? el.qty : el.price).focus(); return; }
     const dn = t.closest('[data-done]');
     if (dn) { const r = runById(sel); if (r) { r.done = dn.dataset.done === '1'; commit(); renderRun(); renderRunList(); } return; }
     if (t.closest('[data-delrun]')) { deleteRun(); return; }

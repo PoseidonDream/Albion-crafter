@@ -3,8 +3,8 @@
 //  - applies the saved light/dark theme, so the other theme never flashes
 //  - when a newer version of the site is published (version.json), loads it instead of a copy the
 //    browser kept. The page's own version is in <meta name="site-version">; bump both together.
-//  - the installable app: registers the service worker (sw.js) that lets pages open without a connection,
-//    and makes the header's "Download app" button install the site when the browser offers to.
+//  - registers the service worker (sw.js) that lets pages open without a connection, and keeps the browser's
+//    offer to add the site to a phone's home screen for app.html
 (function () {
   try { if (localStorage.getItem('aoc.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) { /* storage blocked */ }
   var meta = document.querySelector('meta[name="site-version"]'), mine = meta && meta.content, hash = location.hash;
@@ -16,9 +16,11 @@
       navigator.serviceWorker.register('sw.js?v=' + (/^\d{1,6}$/.test(mine || '') ? mine : '0')).catch(function () { /* stays a plain website */ });
     });
   }
-  // The app. Inside the installed app the "Download app" button is hidden (.in-app). Elsewhere, when the browser
-  // offers to install the site (Chrome, Edge), the button installs it at once; otherwise it opens app.html,
-  // which shows how. js/download.js uses window.aocInstall too.
+  // The app. Inside the desktop app, or the site added to a phone's home screen, the "Download app" button is
+  // hidden (.in-app). Elsewhere it opens app.html, which offers the desktop app. When a phone's browser offers
+  // to add the site to the home screen, js/download.js uses that offer (window.aocInstall).
+  // The desktop app (desktop/) shows its own copy of the pages at app://albion-crafter/
+  if (location.protocol === 'app:') document.documentElement.classList.add('in-app', 'desktop-app');
   try { if (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) document.documentElement.classList.add('in-app'); } catch (e) { /* old browser */ }
   var offer = null;
   window.aocInstall = {
@@ -37,12 +39,6 @@
     offer = null;
     try { localStorage.setItem('aoc.appInstalled', String(Date.now())); } catch (e) { /* storage blocked */ }
     changed();
-  });
-  document.addEventListener('click', function (e) {
-    var a = e.target && e.target.closest && e.target.closest('a[data-install]');
-    if (!a || !offer || location.pathname.slice(-8) === 'app.html') return; // no offer: the link opens app.html
-    e.preventDefault();
-    window.aocInstall.prompt();
   });
 
   if (!mine || !window.fetch) return;

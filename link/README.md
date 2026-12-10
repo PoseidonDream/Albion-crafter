@@ -31,7 +31,7 @@ updates, so the order list and the mail list are recognised by what they hold, n
 - `GET /status`: `{ app, version, store, last, demo, interfaces, captureError, ops, lastGame, char, city, marketSeen, encrypted }`
 - `GET /events?after=N&limit=200`: `{ store, last, events: [{ n, uid, at, type: buy|sell, how: now|order, item, quality, qty, price, city, loc, char, note, demo }] }`
 
-Only `https://poseidondream.github.io` (and `localhost` / `127.0.0.1` origins, for developing) may read it; any
+Only `https://poseidondream.github.io`, the desktop app (`app://albion-crafter`) and `localhost` / `127.0.0.1` origins (for developing) may read it; any
 other `Origin` and any `Host` but `127.0.0.1:47811` / `localhost:47811` get 403, so another site can't read it
 even by pointing a name of its own at this computer. What it saw is kept in `events.jsonl` in its folder
 (`-data`, by default `%APPDATA%\AlbionCrafterLink`, `~/Library/Application Support/AlbionCrafterLink` or
