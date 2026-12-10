@@ -33,14 +33,24 @@ jobs:
         with:
           go-version-file: link/go.mod
           cache-dependency-path: link/go.sum
-      - run: sudo apt-get update && sudo apt-get install -y libpcap-dev
+      - name: Install libpcap
+        run: |
+          sudo apt-get update
+          if ! sudo apt-get install -y libpcap-dev zip; then
+            # Some runner images come without the Ubuntu archive in their package sources
+            . /etc/os-release
+            echo "deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://archive.ubuntu.com/ubuntu $VERSION_CODENAME main universe" | sudo tee /etc/apt/sources.list.d/ubuntu-archive.list
+            sudo apt-get update
+            sudo apt-get install -y libpcap-dev zip
+          fi
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
       - run: go test ./...
 
   windows-linux:
     needs: test
-    runs-on: ubuntu-latest
+    # Not the newest Ubuntu: the Linux build then runs on more systems (older C library)
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -53,7 +63,16 @@ jobs:
         with:
           go-version-file: link/go.mod
           cache-dependency-path: link/go.sum
-      - run: sudo apt-get update && sudo apt-get install -y libpcap-dev zip
+      - name: Install libpcap
+        run: |
+          sudo apt-get update
+          if ! sudo apt-get install -y libpcap-dev zip; then
+            # Some runner images come without the Ubuntu archive in their package sources
+            . /etc/os-release
+            echo "deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://archive.ubuntu.com/ubuntu $VERSION_CODENAME main universe" | sudo tee /etc/apt/sources.list.d/ubuntu-archive.list
+            sudo apt-get update
+            sudo apt-get install -y libpcap-dev zip
+          fi
       - name: Build
         run: |
           V=$(cat VERSION)
