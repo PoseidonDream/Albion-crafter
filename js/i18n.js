@@ -215,47 +215,12 @@ const TR = {
   'sold': 'satış', 'and': 've', 'what you make': 'ürettiğin', 'What to rank': 'Neyi sırala', 'Refining levels': 'Arıtma seviyeleri',
   'Silver per 100 nutrition, shown on the station': '100 besin başına gümüş, istasyonda gösterildiği gibi',
   'without focus, or': 'odaksız, ya da', 'without focus. Whole chain:': 'odaksız. Tüm zincir:',
-  // tracker
-  'Tracker': 'Takip', 'Tracker · Albion Crafter': 'Takip · Albion Crafter', 'Your records are saved in this browser': 'Kayıtların bu tarayıcıda saklanır',
-  'Runs': 'Partiler', 'Run': 'Parti', 'Ledger': 'Defter', 'New run': 'Yeni parti', 'No run': 'Parti yok', 'All runs': 'Tüm partiler', 'Which runs': 'Hangi partiler',
-  'Open': 'Açık', 'Done': 'Bitti', 'Delete run': 'Partiyi sil', 'Run name': 'Parti adı', 'Run status': 'Parti durumu', 'Selected run': 'Seçili parti',
-  'Backup file': 'Yedek dosyası', 'Download backup': 'Yedeği indir', 'Restore from a file': 'Dosyadan geri yükle', 'Undo': 'Geri al', 'Close': 'Kapat', 'Cancel': 'Vazgeç',
-  'Your records are kept only in this browser. Clearing site data, a private window or another device starts empty, so download a backup now and then.': 'Kayıtların sadece bu tarayıcıda tutulur. Site verilerini silmek, gizli pencere ya da başka bir cihaz boş başlar; bu yüzden ara sıra yedek indir.',
-  'Saved in this browser only: nothing is sent anywhere. Download a backup to keep it safe or move it to another device.': 'Sadece bu tarayıcıda saklanır: hiçbir yere gönderilmez. Güvende tutmak ya da başka cihaza taşımak için yedek indir.',
-  'No backup yet. Saved in this browser only.': 'Henüz yedek yok. Sadece bu tarayıcıda saklanır.',
-  'Track this craft': 'Bu üretimi takip et', 'Start a run on the Tracker with these buys filled in, to record what it really costs and sells for': 'Takip sayfasında bu alımlarla dolu bir parti başlat; gerçek maliyeti ve satış fiyatını kaydet',
-  'The Tracker is full. Delete old runs there first.': 'Takip dolu. Önce oradan eski partileri sil.', 'Couldn’t save: browser storage is off or full.': 'Kaydedilemedi: tarayıcı depolaması kapalı ya da dolu.',
-  'No runs yet. On the Crafting page, open an item and press Track this craft: a run starts with its buys filled in. Or start an empty one with New run.': 'Henüz parti yok. Üretim sayfasında bir eşya aç ve Bu üretimi takip et’e bas: alımları doldurulmuş bir parti başlar. Ya da Yeni parti ile boş bir tane başlat.',
-  'Go to the Crafting page': 'Üretim sayfasına git', 'No finished runs.': 'Bitmiş parti yok.', 'No open runs.': 'Açık parti yok.', 'Pick a run on the left.': 'Soldan bir parti seç.',
-  'A run is one batch: what you buy, station fees, transport, journals, focus and what it sells for. The tracker works out the market tax and order fees and shows what you really made.': 'Parti tek bir üretim grubudur: aldıkların, istasyon ücretleri, taşıma, günlükler, odak ve satış fiyatı. Takip pazar vergisini ve emir ücretlerini hesaplar, gerçekte ne kazandığını gösterir.',
-  '↑ Back to the runs': '↑ Partilere dön', 'Entries': 'Kayıtlar', 'Change anything to what really happened. Market tax and order fees are worked out for you.': 'Her şeyi gerçekte olduğu gibi değiştir. Pazar vergisi ve emir ücretleri senin için hesaplanır.',
-  'Add an entry': 'Kayıt ekle', 'What you’re crafting': 'Ne üretiyorsun', "What you're crafting": 'Ne üretiyorsun', 'Item name': 'Eşya adı', 'Notes': 'Notlar',
-  'Spent': 'Harcanan', 'Sales': 'Satışlar', 'Market tax and fees': 'Pazar vergisi ve ücretler', 'Estimate': 'Tahmin', 'from the crafting page': 'üretim sayfasından', 'Sold': 'Satılan',
-  'Nothing recorded yet. Add what you buy, pay and sell below.': 'Henüz kayıt yok. Aldıklarını, ödediklerini ve sattıklarını aşağıya ekle.',
-  'Profit so far': 'Şimdiye kadarki kâr', 'Real profit': 'Gerçek kâr', ', the same as the estimate.': ', tahminle aynı.',
-  'Estimate against what happened': 'Tahmin ve gerçekleşen', 'Line': 'Kalem', 'Real': 'Gerçek', 'Better (+) or worse (−)': 'İyi (+) ya da kötü (−)',
-  'Materials': 'Malzemeler', 'Crafted items': 'Üretilen eşyalar', 'Station fees': 'İstasyon ücretleri', 'Transport': 'Taşıma', 'Repairs': 'Tamir', 'Other': 'Diğer',
-  'Empty journals': 'Boş günlükler', 'Transport and losses': 'Taşıma ve kayıplar', 'Repairs and other costs': 'Tamir ve diğer giderler', 'Sales after tax': 'Vergi sonrası satışlar',
-  'Full journals after tax': 'Vergi sonrası dolu günlükler', 'Leftovers and other income': 'Artanlar ve diğer gelir', 'not in it': 'dahil değil', "The calculator doesn't count this": 'Hesaplayıcı bunu saymaz',
-  'Bought materials': 'Malzeme alındı', 'Bought empty journals': 'Boş günlük alındı', 'Lost on the road': 'Yolda kaybedilen', 'Other cost': 'Diğer gider',
-  'Sold what you crafted': 'Üretilen satıldı', 'Sold full journals': 'Dolu günlük satıldı', 'Sold leftover materials': 'Artan malzeme satıldı', 'Other income': 'Diğer gelir',
-  'Not on the market': 'Pazarda değil', 'No city': 'Şehir yok', 'Hideout': 'Sığınak', 'Mount, travel, hauling…': 'Binek, yol, taşıma ücreti…', 'What you lost': 'Ne kaybettin', 'What it was': 'Neydi',
-  'Date': 'Tarih', 'What': 'Ne', 'Item or note': 'Eşya veya not', 'Qty': 'Adet', 'Price each': 'Birim fiyat', 'City': 'Şehir', 'How': 'Nasıl', 'Silver': 'Gümüş', 'Note': 'Not', 'Quantity': 'Miktar',
-  'focus': 'odak', 'from the plan': 'plandan', 'Remove this entry': 'Bu kaydı sil', 'No entries yet.': 'Henüz kayıt yok.', 'Focus points': 'Odak puanı', '12,000 or 1.2k': '12,000 veya 1.2k', 'Add': 'Ekle',
-  'Lines marked “from the plan” were filled in from the crafting page. Change them to what you really paid.': '“plandan” işaretli satırlar üretim sayfasından dolduruldu. Gerçekte ödediğinle değiştir.',
-  'Type the focus points used.': 'Kullanılan odak puanını yaz.', 'Type a quantity.': 'Bir miktar yaz.', 'Type a price, like 12,000 or 1.2k.': 'Bir fiyat yaz, örneğin 12,000 veya 1.2k.',
-  'That isn’t a quantity.': 'Bu bir miktar değil.', 'That isn’t a price: type it like 12,000 or 1.2k.': 'Bu bir fiyat değil: 12,000 veya 1.2k gibi yaz.',
-  'No item with that name. Pick one from the list.': 'Bu adda eşya yok. Listeden birini seç.',
-  'Backup downloaded. Keep the file somewhere safe; Restore from a file reads it back.': 'Yedek indirildi. Dosyayı güvenli bir yerde sakla; Dosyadan geri yükle onu geri okur.',
-  'That file is too big to be a tracker backup.': 'Bu dosya takip yedeği olamayacak kadar büyük.', 'That isn’t a tracker backup. Pick a file made with Download backup.': 'Bu bir takip yedeği değil. Yedeği indir ile yapılmış bir dosya seç.',
-  'Add them to the ones here': 'Buradakilere ekle', 'Replace everything here': 'Buradakilerin hepsini değiştir',
-  'Ledger filters': 'Defter filtreleri', 'Period': 'Dönem', 'Totals per': 'Toplamlar', 'Find': 'Bul', 'item, note or run': 'eşya, not veya parti', 'Download as a spreadsheet': 'Tablo olarak indir',
-  'Totals': 'Toplamlar', 'For anything outside a run too: a mount, a repair, silver you were paid.': 'Parti dışındaki her şey için de: binek, tamir, sana ödenen gümüş.', 'Every entry': 'Tüm kayıtlar',
-  'All time': 'Tüm zamanlar', 'Today': 'Bugün', 'Last 7 days': 'Son 7 gün', 'Last 30 days': 'Son 30 gün', 'This month': 'Bu ay', 'Day': 'Gün', 'Everything': 'Her şey',
-  'Paid': 'Ödenen', 'Got': 'Alınan', 'Net': 'Net', 'Total': 'Toplam', 'Tax and fees': 'Vergi ve ücretler',
-  'Paid includes the market tax and order fees, listed on their own. Click a category to list only its entries.': 'Ödenen, ayrıca listelenen pazar vergisini ve emir ücretlerini de içerir. Sadece o kategorinin kayıtlarını görmek için bir kategoriye tıkla.',
-  'Click an item to list only its entries.': 'Sadece o eşyanın kayıtlarını görmek için bir eşyaya tıkla.', 'Click a run to list only its entries.': 'Sadece o partinin kayıtlarını görmek için bir partiye tıkla.',
-  'Nothing recorded for this.': 'Bunun için kayıt yok.', 'No entries match.': 'Eşleşen kayıt yok.', 'Nothing recorded yet. Start a run, or add an entry above.': 'Henüz kayıt yok. Bir parti başlat ya da yukarıdan kayıt ekle.'
+  // short words used on several pages
+  'Open': 'Açık', 'Done': 'Bitti', 'Undo': 'Geri al', 'Close': 'Kapat', 'Cancel': 'Vazgeç', 'Entries': 'Kayıtlar', 'Sales': 'Satışlar',
+  'Sold': 'Satılan', 'Line': 'Kalem', 'Real': 'Gerçek', 'Materials': 'Malzemeler', 'Crafted items': 'Üretilen eşyalar', 'Transport': 'Taşıma',
+  'Other': 'Diğer', 'Hideout': 'Sığınak', 'Date': 'Tarih', 'What': 'Ne', 'Price each': 'Birim fiyat', 'City': 'Şehir', 'How': 'Nasıl',
+  'Silver': 'Gümüş', 'Note': 'Not', 'focus': 'odak', 'Add': 'Ekle', 'Find': 'Bul', 'Totals': 'Toplamlar', 'Today': 'Bugün',
+  'Last 7 days': 'Son 7 gün', 'Day': 'Gün', 'Everything': 'Her şey', 'Total': 'Toplam'
 };
 
 const AGO = { m: 'dk', h: 'sa', d: 'gün' };
@@ -276,31 +241,11 @@ const estTr = t => t
   .replace(/ ?Type your own price in the table below to replace it\.$/, ' Yerine kendi fiyatını aşağıdaki tabloya yazabilirsin.');
 
 const PATTERNS = [
-  // tracker
+  // used by several pages
   [/^\+ (.+)$/, (m, a) => (TR[a] ? '+ ' + TR[a] : m)],
-  [/^Last backup (today|yesterday|(\d+) days ago)\. Saved in this browser only\.$/, (m, w, n) => `Son yedek: ${w === 'today' ? 'bugün' : w === 'yesterday' ? 'dün' : n + ' gün önce'}. Sadece bu tarayıcıda saklanır.`],
-  [/^Started (.+?)(?: · plan: ([\d,]+) crafts?(?: in (.+?))?, sell ([\d,]+)(?: in (.+?))?(?: at ([\d,]+))?)?$/,
-    (m, d, c, cc, n, sc, p) => `Başlangıç: ${d}` + (c ? ` · plan: ${c} üretim${cc ? ` (${TR[cc] || cc})` : ''}, ${n} satış${sc ? ` (${TR[sc] || sc})` : ''}${p ? ' @ ' + p : ''}` : '')],
-  [/^(.+?) · ([\d,]+) entr(?:y|ies)(?: · ([\d,]+) \/ ([\d,]+) sold)?$/, (m, d, n, a, b) => `${d} · ${n} kayıt${a ? ` · ${a} / ${b} satıldı` : ''}`],
-  [/^\. If the other ([\d,]+) sell at ([\d,]+), about$/, '. Kalan $1 tanesi $2 fiyattan satılırsa yaklaşık'],
-  [/^\(the estimate was ([+−]?[\d,]+)\)\.$/, '(tahmin $1 idi).'],
-  [/^than the estimate of ([+−]?[\d,]+)\.$/, '(tahmin: $1).'],
   [/^([\d,]+) (more|less)$/, (m, n, w) => `${n} ${w === 'more' ? 'fazla' : 'az'}`],
-  [/^(Added|Removed): ([^·]+?)(?: · (.+))?$/, (m, w, k, l) => `${w === 'Added' ? 'Eklendi' : 'Silindi'}: ${TR[k] || k}${l ? ' · ' + l : ''}`],
-  [/^Deleted: (.+)$/, 'Silindi: $1'],
-  [/^Delete “(.+)” and its ([\d,]+) entr(?:y|ies)\?$/, '“$1” ve $2 kaydı silinsin mi?'],
-  [/^Replace your ([\d,]+) runs? and ([\d,]+) entr(?:y|ies) here with the backup\?$/, 'Buradaki $1 parti ve $2 kayıt yedekle değiştirilsin mi?'],
-  [/^This backup has ([\d,]+) runs? and ([\d,]+) entr(?:y|ies)(?:, saved (.+))?\.$/, (m, r, e, d) => `Bu yedekte ${r} parti ve ${e} kayıt var${d ? ` (${d} tarihli)` : ''}.`],
-  [/^(Restored|Added) ([\d,]+) runs? and ([\d,]+) entr(?:y|ies)(: you already had everything in it)?\.$/, (m, w, r, e, x) => `${r} parti ve ${e} kayıt ${w === 'Restored' ? 'geri yüklendi' : 'eklendi'}${x ? ': hepsi zaten vardı' : ''}.`],
-  [/^The tracker holds up to ([\d,]+) entries\. Download a backup and delete old runs to add more\.$/, 'Takip en fazla $1 kayıt tutar. Daha fazla eklemek için yedek indir ve eski partileri sil.'],
-  [/^The tracker holds up to ([\d,]+) runs\. Delete old ones to start more\.$/, 'Takip en fazla $1 parti tutar. Yenilerini başlatmak için eskileri sil.'],
-  [/^([\d,]+) entr(?:y|ies), newest first$/, '$1 kayıt, en yeniler önce'],
-  [/^Showing the first ([\d,]+) of ([\d,]+)\. Pick a shorter period to see the rest\.$/, '$2 grubun ilk $1 tanesi gösteriliyor. Gerisi için daha kısa bir dönem seç.'],
   [/^([\d,]+) focus(?:, (-?[\d.,]+) silver per focus)?$/, (m, n, x) => `${n} odak${x ? `, odak başına ${x} gümüş` : ''}`],
-  [/^The estimate counts the materials left over after the batch \(about ([\d,]+)\) as profit\. Record them under Sold leftover materials if you sell them\.$/, 'Tahmin, partiden sonra artan malzemeleri (yaklaşık $1) kâr sayar. Satarsan Artan malzeme satıldı olarak kaydet.'],
-  [/^The estimate used ([\d,]+) focus\.$/, 'Tahmin $1 odak kullandı.'],
   [/^([\d,]+) left$/, '$1 kaldı'],
-  [/^([\d,]+) tax and fees$/, '$1 vergi ve ücret'],
   [/^(Buy now|Buy order|Sell order|Sell now|Sold for) in (.+?): (.+)$/, (m, k, c, v) => `${PRICE_KIND[k]} (${TR[c] || c}): ${v}`],
   [/^(Buy now|Buy order|Sell order|Sell now|Sold for) ✓$/, (m, k) => `${PRICE_KIND[k]} ✓`],
   [/^([\d,]+) items · ([\d,]+) crafts each · ([\d,]+) without prices$/, '$1 eşya · her biri $2 üretim · $3 fiyatsız'],
@@ -509,12 +454,15 @@ export function tr(text) {
 
 const ATTRS = ['placeholder', 'title', 'aria-label', 'label'];
 function translateText(node) {
+  const el = node.parentElement;
+  if (!el || el.closest('script,style,[data-no-tr]')) return; // English-only parts stay English, also when they change
   const raw = node.nodeValue, t = raw.trim();
   if (!t || !/[A-Za-z]/.test(t)) return;
   const out = tr(t);
   if (out !== t) node.nodeValue = raw.match(/^\s*/)[0] + out + raw.match(/\s*$/)[0];
 }
 function translateAttrs(el) {
+  if (el.closest && el.closest('[data-no-tr]')) return; // English-only parts keep their titles and labels
   for (const a of ATTRS) {
     const v = el.getAttribute && el.getAttribute(a);
     if (v && /[A-Za-z]/.test(v)) { const out = tr(v.trim()); if (out !== v.trim()) el.setAttribute(a, out); }
@@ -526,7 +474,7 @@ function translateTree(root) {
   translateAttrs(root);
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-    if (n.nodeType === 3) { if (!n.parentElement.closest('script,style,[data-no-tr]')) translateText(n); }
+    if (n.nodeType === 3) translateText(n);
     else translateAttrs(n);
   }
 }

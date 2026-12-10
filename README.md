@@ -164,6 +164,8 @@ rows' labels and help, each price's age and skipped-city note, the sales chart, 
 level boxes, the chain and quality notes, and the *Your levels* counters, plus the labels screen readers announce.
 Half-translated mixes are gone as well (*Highest alış emri: post yours…* is now *En yüksek alış emri: kendininkini bu
 fiyattan ver ve bekle*).
+The Tracker, the app download page and Albion Crafter Link stay in English in Turkish too: the Tracker page, its menu
+link and *Track this craft* on the crafting page, whose runs get the English item names.
 
 **Light / dark**: the site is dark by default; the ☀ Light / ☾ Dark button at the top right switches it. The choice is
 saved in your browser and every page and open tab follows it.
