@@ -4,6 +4,7 @@
 · [Refining planner](https://poseidondream.github.io/Albion-crafter/refining.html)
 · [Trade between cities](https://poseidondream.github.io/Albion-crafter/trade.html)
 · [Laborers](https://poseidondream.github.io/Albion-crafter/laborers.html)
+· [Tracker](https://poseidondream.github.io/Albion-crafter/tracker.html)
 
 A crafting profit calculator for Albion Online that covers everything you can craft or refine:
 weapons, armor, off-hands, bags, capes, tools, gatherer gear, potions, food, cooking ingredients,
@@ -30,6 +31,10 @@ a single old sale isn't stretched into a daily pace. On the December 2026 data, 
 ended 2 or more days back, and counting the missing days as zero had put their pace at a median of half the real one
 (a fifth for 1 in 10). With *Sell within 7 days*, that capped 140 of 645 crafts by sales instead of 86, and the list's
 total profit read 49M instead of 67M.
+
+**Track what really happened.** The [Tracker](#tracker-what-a-craft-really-made) records what you actually paid and
+sold for (materials, station fees, transport, journals, taxes) and compares it with the estimate. The site also
+[installs as an app](#use-it-as-an-app) and opens without a connection.
 
 **Filling the gaps.** The data only exists where a player running the
 [Albion Data Client](https://github.com/ao-data/albiondata-client) has looked at the market. If an item you care about
@@ -249,6 +254,9 @@ Everything you enter (levels, focus, settings, your own prices) is saved in your
 still there next time you open the site. A small **✓ Saved** appears at the top when it's stored. Nothing is sent
 to a server and there's no login.
 
+Tracker records are saved the same way, in this browser only: download a backup file now and then (see
+[Tracker](#tracker-what-a-craft-really-made)).
+
 Pick or add your character at the top (next to the server) and your levels and focus are kept per character, so
 alts with different specs each keep their own.
 
@@ -339,6 +347,47 @@ When a full journal sells for less after tax than an empty one costs (common for
 in Lymhurst in December 2026, about 30% of the journals priced), filling them loses silver, so they're left out: no
 journal profit or loss, no empty journals to buy, and the item panel says why.
 
+## Tracker: what a craft really made
+
+The calculator says what a craft *should* make. The **Tracker** page records what it really cost and earned, so you see
+your real profit and how far it was from the estimate.
+
+- **Runs.** A run is one batch you craft. Press **Track this craft** in *Your trip* on the crafting page and a run
+  starts with the trip's buys filled in (marked *from the plan*), plus the planned sell price, station fee, journals,
+  focus and estimated profit. Change each line to what you really paid, and add the rest as it happens with the quick
+  buttons (*+ Sold what you crafted*, *+ Transport*, …). **New run** starts an empty one.
+- **Every kind of cost and income.** Bought materials, empty journals, station fees, transport (mount, travel, hauling),
+  things lost on the road, repairs, other costs and focus used; sales of what you crafted, full journals, leftover
+  materials and other income.
+- **Market tax and fees are worked out for you.** Pick how each market line went: a sale pays the 4% tax (8% without
+  Premium), and a *sell order* also pays the 2.5% setup fee; a *buy order* pays 2.5% on top of the price; *buy now*
+  pays nothing extra. Transport, repairs and the like have no fees.
+- **Real against the estimate.** A run started from the crafting page lists materials, station fees, journals, sales
+  after tax and the rest next to the plan, with what's better or worse. While some items are still unsold it says what
+  the run comes to if they sell at the planned price, and with focus recorded it shows silver per focus.
+- **Ledger.** Every entry across all runs, plus ones outside a run (a new mount, a repair), with totals per day, item,
+  category or run, for today, the last 7 or 30 days, this month or all time. Filter by category, run or text, and
+  download it as a spreadsheet (CSV).
+- **Edit anything in place.** Every line can be changed where it is; a deleted entry or run can be brought back for a
+  few seconds with *Undo*.
+
+**Your records stay on your device.** They're saved in this browser as you type and never sent anywhere. Clearing site
+data, a private window or another device starts empty, so **Download backup** saves everything to a file, and
+**Restore from a file** reads it back (added to what's there, or replacing it) on this or another device. The page
+reminds you when there's no backup from the last 7 days, and asks the browser to keep the records when it clears space.
+
+## Use it as an app
+
+The site installs as an app on a computer or phone and opens without a connection:
+
+- **Computer or Android**: press **Install app** at the top (Chrome or Edge), or *Install* in the browser's menu.
+  It opens in its own window, with shortcuts to the Tracker, Refining and Trade.
+- **iPhone or iPad**: in Safari, *Share*, then *Add to Home Screen*.
+- **Offline**: every page opens once you've opened the site online. The Tracker works fully offline; the other pages
+  use the prices saved the last time they loaded.
+
+The installed app and the browser share the same records and settings.
+
 ## How it's worked out
 
 | | |
@@ -386,7 +435,7 @@ Then open http://localhost:8080.
 index.html            crafting page
 refining.html         refining page
 profile.html          your levels: every mastery and specialization
-css/v2.css            styles for both pages
+css/v2.css            styles for every page
 js/calc.js            all the crafting math (return rates, focus, taxes, journals, routes), no browser code
 js/market.js          Albion Online Data Project client, cache, paste fallback
 js/app.js             crafting page interface
@@ -402,11 +451,17 @@ js/i18n.js            English / Turkish
 trade.html, js/trade.js        trade between cities
 laborers.html, js/laborers.js  laborers and journals
 js/profile-page.js    your levels page
+tracker.html, js/tracker.js    tracker: runs, ledger, backup file
+js/ledger.js          tracker records: taxes and fees, totals, checking saved and restored data, backup file, CSV
+sw.js                 service worker: keeps the site's files so it opens offline
+manifest.webmanifest  app name, icons and shortcuts for installing
+icons/                app icons
 data/items.json       recipes, names, weights, mounts, enchant upgrades, journal loot and city bonuses, generated
 data/names-tr.json    Turkish item and specialization names, generated
 tools/build-data.mjs  rebuilds data/items.json and data/names-tr.json from the game's data files
 tools/test-calc.mjs   tests for the math
 tools/test-security.mjs  tests for how outside data is handled (API, pasted data, saved settings, the calculator)
+tools/test-tracker.mjs   tests for the tracker's sums, fees, storage, backup files and CSV
 ```
 
 ### After a game patch
@@ -447,6 +502,12 @@ The site is static and has no accounts or server of its own. What it protects ag
   is given up after 45 seconds and retried. Requests send no cookies.
 - **Saved settings are checked** when read: anything that isn't the expected shape is ignored, and a saved character
   brings back only its own settings. Character names like *constructor* are just names.
+- **Tracker records and backup files are checked**: a restored file must be this site's backup, under 10 MB; every
+  run and entry is rebuilt from known fields only (kinds, cities and ids from fixed lists, amounts below a trillion),
+  with limits of 2,000 runs and 50,000 entries. Names and notes are shown as text. In the CSV download, text that
+  starts like a spreadsheet formula (`=`, `+`, `-`, `@`) is kept as plain text.
+- **The service worker** only keeps and serves the site's own files; prices, fonts and icons from other sites go
+  straight to the network, and it sends nothing anywhere.
 - **The calculator** refuses sums over 200 characters or nested more than 50 deep instead of working them out.
 - **The data workflow** runs with no permissions by default, write access only for its one job, a 15-minute limit and
   one run at a time.
@@ -459,6 +520,11 @@ way. To check a change, `npm test` runs `tools/test-security.mjs` with the rest.
 Browsers keep a copy of each page for a while, so every page asks for `version.json` when it opens. If the version
 there differs from the one written in the page (`<meta name="site-version">` at the top of each HTML file, read by
 `js/boot.js`), the page loads itself again from a fresh address (`?v=N`), so nobody stays on an old copy after an
-update. When you change the site, raise the number in `version.json` and in all five pages together, and bump the `?v=`
-of any script you changed. Inline scripts and `on…=` attributes won't run (see Security): put code in a file under `js/`.
+update. When you change the site, raise the number in `version.json` and in all six pages together, and bump the `?v=`
+of any script you changed (and of the files that import it).
+
+The service worker (`sw.js`) is registered as `sw.js?v=<site version>`, so a new version installs it again: it fetches
+every page and the files they load fresh, then replaces the old copies. Online it always asks the network first, so
+nobody waits for a new version; the kept copies are only used offline or when the network takes more than a few
+seconds. If you add a page, add it to `PAGES` in `sw.js`. Inline scripts and `on…=` attributes won't run (see Security): put code in a file under `js/`.
 

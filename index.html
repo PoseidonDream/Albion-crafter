@@ -6,15 +6,18 @@
 <meta name="color-scheme" content="dark light">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://render.albiononline.com; connect-src 'self' https://europe.albion-online-data.com https://west.albion-online-data.com https://east.albion-online-data.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="site-version" content="35">
-<script src="js/boot.js?v=1"></script>
+<meta name="site-version" content="36">
+<script src="js/boot.js?v=2"></script>
 <title>Albion Crafter</title>
 <meta name="description" content="Albion Online crafting profit for every item, with and without focus, with the cheapest cities to buy resources in, journal profit and live market prices.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2313202b'/%3E%3Cpath d='M9 23l9-9m-4-4l8 8m-12 5l-2 2m14-14l3-3' stroke='%237cc4e4' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#081017">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/v2.css?v=13">
+<link rel="stylesheet" href="css/v2.css?v=14">
 </head>
 <body>
 <header class="bar">
@@ -26,6 +29,7 @@
         <a href="refining.html">Refining</a>
         <a href="trade.html">Trade</a>
         <a href="laborers.html">Laborers</a>
+        <a href="tracker.html">Tracker</a>
         <a href="profile.html">Your levels</a>
       </nav>
     </div>
@@ -193,7 +197,7 @@
   <p class="note">Recipes, focus costs, city bonuses and journals come from the game files (<span id="dataInfo"></span>). Return rate = 1 − 1 ÷ (1 + production bonus): city 18%, city specialty +15%, focus +59%, daily bonus +10/20%. Focus cost = base × 0.5^(efficiency ÷ 10,000). Tax 4% with Premium (8% without), plus 2.5% for placing an order. Prices from the <a href="https://www.albion-online-data.com/" target="_blank" rel="noopener">Albion Online Data Project</a>, normal quality. Transport and risk aren't counted.</p>
 </div>
 
-<script type="module" src="js/app.js?v=29"></script>
+<script type="module" src="js/app.js?v=30"></script>
 <script type="module" src="js/calcpad.js?v=2"></script>
 <script type="module" src="js/theme.js"></script>
 </body>
