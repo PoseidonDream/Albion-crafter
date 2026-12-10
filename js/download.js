@@ -1,39 +1,47 @@
 // The app download page (app.html). English only.
-// "Download the app" uses the browser's own install offer, which boot.js keeps (window.aocInstall): Chrome and
-// Edge on a computer or Android give one. Other browsers can't be asked from a page, so the steps for the
-// device in hand are shown first, with the others below.
+// The computer app (desktop/) is a program of its own, downloaded from the buttons at the top: the one for
+// this computer is filled in and its steps come first. On a phone, the site goes on the home screen instead:
+// "Add to home screen" uses the browser's own offer, which boot.js keeps (window.aocInstall), where there is one.
 import './i18n.js';
 
 const $ = id => document.getElementById(id);
 const ua = navigator.userAgent;
 const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1); // iPadOS says "Macintosh"
 const android = /Android/.test(ua);
-const firefox = /Firefox\//.test(ua) && !/Seamonkey/.test(ua);
-const chromium = /Chrome\/|CriOS\/|Edg\//.test(ua);
-const safari = !chromium && !firefox && /Safari\//.test(ua);
-const way = ios ? 'ios' : android ? 'android' : firefox ? 'firefox' : safari ? 'mac-safari' : 'desktop';
-const inApp = document.documentElement.classList.contains('in-app');
-const installedHere = () => { try { return !!localStorage.getItem('aoc.appInstalled'); } catch { return false; } }; // set by boot.js
+const phone = ios || android;
+const os = phone ? '' : /Windows/.test(ua) ? 'windows' : /Macintosh|Mac OS X/.test(ua) ? 'mac' : /Linux|X11|CrOS/.test(ua) ? 'linux' : '';
+const html = document.documentElement;
+const desktopApp = html.classList.contains('desktop-app'), homeScreen = html.classList.contains('in-app') && !desktopApp;
+const NAMES = { windows: 'Windows', mac: 'macOS', linux: 'Linux' };
 
-// This device's steps first, marked
-const box = $('ways'), mine = box.querySelector(`[data-way="${way}"]`);
-if (mine) { mine.classList.add('mine'); mine.querySelector('h3').insertAdjacentHTML('beforeend', ' <span class="this-dev">This device</span>'); box.prepend(mine); }
-if (ios || android) $('qr').hidden = true; // already on a phone
+function mark(box, way) {
+  const mine = box && box.querySelector(`[data-way="${way}"]`);
+  if (!mine) return;
+  mine.classList.add('mine');
+  mine.querySelector('h3').insertAdjacentHTML('beforeend', ' <span class="this-dev">This device</span>');
+  box.prepend(mine);
+}
+
+// This computer's download filled in and first, its steps first
+if (os) {
+  const btn = document.querySelector(`#dlBtns [data-os="${os}"]`);
+  if (btn) { btn.classList.add('fill'); btn.lastChild.textContent = `Download for ${NAMES[os]}`; btn.parentElement.prepend(btn); }
+  mark($('ways'), os);
+}
+if (phone) { $('qr').hidden = true; mark($('phoneWays'), ios ? 'ios' : 'android'); }
 
 function show() {
-  const btn = $('installBtn'), state = $('appState'), can = !!(window.aocInstall && window.aocInstall.ready());
+  const btn = $('installBtn'), state = $('appState'), can = phone && !!(window.aocInstall && window.aocInstall.ready());
   btn.hidden = !can;
-  if (inApp) state.textContent = 'You’re in the app. It updates itself; there’s nothing more to download.';
-  else if (can) state.textContent = 'Your browser can install it: press Download the app, then Install.';
-  else if (installedHere()) state.textContent = 'Installed. Open Albion Crafter from your Start menu, Dock, Launchpad or home screen.';
-  else if (ios) state.textContent = 'On iPhone and iPad, add it from the Share menu: the steps are just below.';
-  else if (firefox && !android) state.textContent = 'Firefox can’t be asked to install it from here. The steps below show how.';
-  else if (safari) state.textContent = 'In Safari on a Mac, add it with File → Add to Dock: the steps are just below.';
-  else state.textContent = `Already installed? Open it from ${android ? 'your home screen or app list' : 'your Start menu, Launchpad or app list'}. If not, the steps below show where to find Install in your browser.`;
+  if (desktopApp) state.textContent = 'You’re in the app. For a newer version, download it again from the site: installing over this one keeps your records.';
+  else if (homeScreen) state.textContent = 'You opened this from your home screen. The computer app is for Windows, Mac and Linux.';
+  else if (phone) state.textContent = 'The app is for computers. On this phone, put the site on your home screen: see On a phone below.';
+  else if (os) state.textContent = `Your computer runs ${NAMES[os]}: press Download for ${NAMES[os]}, then follow the steps below.`;
+  else state.textContent = 'Pick the download for your computer, then follow the steps below.';
 }
 $('installBtn').addEventListener('click', async () => {
   const outcome = await window.aocInstall.prompt();
-  if (outcome === 'accepted') { $('installBtn').hidden = true; $('appState').textContent = 'Installing… It opens in its own window and goes in your Start menu, Dock or home screen.'; }
+  if (outcome === 'accepted') { $('installBtn').hidden = true; $('appState').textContent = 'Adding it… It goes on your home screen with your other apps.'; }
   else show();
 });
 document.addEventListener('aoc-install', show);

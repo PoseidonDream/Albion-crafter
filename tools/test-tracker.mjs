@@ -291,3 +291,66 @@ test('from the game: demo trades go to their own run', () => {
   assert.equal(r.run.name, L.DEMO_RUN); assert.equal(r.db.runs.filter(x => x.name === L.DEMO_RUN).length, 1);
   assert.equal(r.entry.kind, 'sellCraft');
 });
+
+test('sell orders still listed: setup fee now, the sale when it sells', () => {
+  const listed = E({ kind: 'sellCraft', item: 'T4_MAIN_SWORD', qty: 3, price: 10000, how: 'listed', city: 'Martlock' });
+  const m = L.money(listed);
+  assert.deepEqual([m.gross, m.setup, m.tax, m.net, m.listed], [0, 750, 0, -750, true]);
+  assert.ok(Math.abs(m.waiting - 30000 * 0.96) < 1e-9);
+  assert.equal(L.money({ ...listed, prem: false }).waiting, 30000 * 0.92);
+  // Only sales can be listed; anything else drops it
+  assert.equal(L.cleanEntry(listed, new Set()).how, 'listed');
+  assert.equal(L.cleanEntry({ ...listed, kind: 'buyMat' }, new Set()).how, '');
+  assert.equal(L.cleanEntry({ ...listed, kind: 'otherIn' }, new Set()).how, '');
+  // Totals: the fee counts, the sale doesn't yet
+  const buy = E({ kind: 'buyMat', qty: 1, price: 20000, how: 'now' });
+  const t = L.totals([buy, listed]);
+  assert.deepEqual([t.got, t.fees, t.net, t.listedQty], [0, 750, -20750, 3]);
+  assert.ok(Math.abs(t.listed - 28800) < 1e-9);
+  assert.equal(L.soldCount([listed]), 0);
+  assert.equal(L.listedCount([listed]), 3);
+  // Projection: listed at its price, the rest at the plan's
+  const p = L.projected({ items: 5, price: 9000, sellHow: 'order', prem: true }, [buy, listed]);
+  assert.equal(p.left, 2);
+  assert.ok(Math.abs(p.net - (-20750 + 28800 + 2 * 9000 * (1 - 0.04 - 0.025))) < 1e-6);
+  const noPlan = L.projected(null, [buy, listed]);
+  assert.equal(noPlan.left, 0);
+  assert.ok(Math.abs(noPlan.net - (-20750 + 28800)) < 1e-6);
+  // Some sold: fees stay the same in all, the sold part pays tax
+  let es = L.sellListed([buy, listed], listed.id, 2, at + 1);
+  const sold = es.find(e => e.how === 'order'), still = es.find(e => e.how === 'listed');
+  assert.deepEqual([sold.qty, still.qty, sold.price, sold.at], [2, 1, 10000, at + 1]);
+  const t2 = L.totals(es);
+  assert.ok(Math.abs(t2.fees - (750 + 20000 * 0.04)) < 1e-9);
+  assert.equal(L.soldCount(es), 2);
+  // All sold
+  es = L.sellListed(es, still.id, 0, at + 2);
+  assert.equal(es.filter(e => e.how === 'listed').length, 0);
+  assert.equal(L.soldCount(es), 3);
+  assert.equal(L.sellListed(es, buy.id, 1), null);
+});
+
+test('from the game: a sell order that fills takes from what was listed', () => {
+  const run = L.cleanRun({ id: 'listrun1', name: 'Swords', item: 'T4_MAIN_SWORD', created: at });
+  const other = L.cleanRun({ id: 'otherrun', name: 'Older swords', item: 'T5_MAIN_SWORD', created: at - 1 });
+  const l1 = L.cleanEntry({ id: 'listed01', run: run.id, at, kind: 'sellCraft', item: 'T4_MAIN_SWORD', qty: 3, price: 10000, city: 'Martlock', how: 'listed' }, new Set([run.id]));
+  const l2 = L.cleanEntry({ id: 'listed02', run: other.id, at, kind: 'sellCraft', item: 'T5_MAIN_SWORD', qty: 2, price: 30000, city: 'Lymhurst', how: 'listed' }, new Set([other.id]));
+  let db = { runs: [run, other], entries: [l1, l2], backup: null };
+  const ev = o => ({ uid: 'u' + Math.random().toString(36).slice(2, 8), at: at + 1000, type: 'sell', how: 'order', city: 'Martlock', ...o });
+  let r = L.fromGame(db, ev({ item: 'T4_MAIN_SWORD', qty: 2, price: 10000 }));
+  assert.equal(r.run.id, run.id);
+  assert.equal(r.db.entries.find(e => e.id === 'listed01').qty, 1);
+  assert.deepEqual([r.entry.how, r.entry.qty], ['order', 2]);
+  db = r.db;
+  r = L.fromGame(db, ev({ item: 'T4_MAIN_SWORD', qty: 1, price: 10000 }));
+  assert.equal(r.db.entries.some(e => e.id === 'listed01'), false, 'all sold: the listing goes');
+  // Sold now doesn't touch listings; another city's sale doesn't either
+  r = L.fromGame(r.db, ev({ item: 'T5_MAIN_SWORD', qty: 1, price: 30000, how: 'now', city: 'Lymhurst' }));
+  assert.equal(r.db.entries.find(e => e.id === 'listed02').qty, 2);
+  r = L.fromGame(r.db, ev({ item: 'T5_MAIN_SWORD', qty: 1, price: 30000, city: 'Martlock' }));
+  assert.equal(r.db.entries.find(e => e.id === 'listed02').qty, 2);
+  // A sale with no run crafting it goes to the run that listed it
+  r = L.fromGame(r.db, ev({ item: 'T5_MAIN_SWORD', qty: 1, price: 31000, city: 'Lymhurst' }));
+  assert.equal(r.run.id, other.id);
+  assert.equal(r.db.entries.find(e => e.id === 'listed02').qty, 1);
+});

@@ -52,7 +52,8 @@ button,input,select{font:inherit;color:inherit}
 .bar{background:var(--top);color:var(--top-ink);box-shadow:0 2px 12px rgba(0,0,0,.5);border-bottom:1px solid var(--top-line);position:relative;z-index:2}
 .bar-in{max-width:1440px;margin:0 auto;padding:8px 20px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between}
 .brand{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
-.logo{font-family:var(--head);font-weight:700;font-size:18px;text-decoration:none;color:var(--top-ink)}
+.logo{font-family:var(--head);font-weight:700;font-size:18px;text-decoration:none;color:var(--top-ink);display:inline-flex;align-items:center;gap:8px}
+.logo-mark{width:26px;height:26px;border-radius:6px;flex:none}
 .nav{display:flex;gap:2px}
 .nav a{color:var(--top-muted);text-decoration:none;padding:8px 12px;border-radius:6px;font-weight:600;min-height:40px;display:inline-flex;align-items:center}
 .nav a:hover{color:var(--top-ink);background:rgba(255,255,255,.06)}
@@ -436,6 +437,9 @@ tr.rowlink:hover td{background:var(--row)}
 .ent .f-run .linkbtn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;font-size:13px}
 .ent.planned{box-shadow:inset 3px 0 0 var(--bonus-fg)}
 .ent.planned .f-net small{color:var(--bonus-fg)}
+.ent.listed{box-shadow:inset 3px 0 0 var(--accent,#7cc4e4)}
+.ent .sold-ctl{font-family:Inter,system-ui,sans-serif;font-size:12px;white-space:nowrap}
+.ent .sold-ctl input{width:72px;padding:2px 6px;font-size:12px}
 .x{border:none;background:transparent;color:var(--muted);width:32px;height:36px;border-radius:6px;cursor:pointer;font-size:15px;justify-self:end}
 .x:hover{background:var(--row);color:var(--neg)}
 /* Narrow: each entry is a small card. What + quantity, the item, price + city + how, then date, silver and remove. */

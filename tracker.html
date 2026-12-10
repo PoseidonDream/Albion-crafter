@@ -6,24 +6,24 @@
 <meta name="color-scheme" content="dark light">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://render.albiononline.com; connect-src 'self' https://europe.albion-online-data.com https://west.albion-online-data.com https://east.albion-online-data.com http://127.0.0.1:47811; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="site-version" content="36">
-<script src="js/boot.js?v=2"></script>
+<meta name="site-version" content="38">
+<script src="js/boot.js?v=3"></script>
 <title>Tracker · Albion Crafter</title>
 <meta name="description" content="Track what your Albion Online crafting really costs and makes: materials, station fees, market tax, transport, journals and focus, run by run and day by day.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2313202b'/%3E%3Cpath d='M9 23l9-9m-4-4l8 8m-12 5l-2 2m14-14l3-3' stroke='%237cc4e4' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#081017">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/v2.css?v=14">
+<link rel="stylesheet" href="css/v2.css?v=15">
 </head>
 <body>
 <header class="bar">
   <div class="bar-in">
     <div class="brand">
-      <a class="logo" href="index.html">Albion Crafter</a>
+      <a class="logo" href="index.html"><img class="logo-mark" src="icons/icon.svg" width="26" height="26" alt="">Albion Crafter</a>
       <nav class="nav" aria-label="Pages">
         <a href="index.html">Crafting</a>
         <a href="refining.html">Refining</a>
@@ -34,7 +34,7 @@
       </nav>
     </div>
     <div class="bar-right">
-      <a class="btn app-btn" href="app.html" data-install data-no-tr title="Install Albion Crafter as an app: its own window, works without a connection"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10"/></svg>Download app</a>
+      <a class="btn app-btn" href="app.html" data-install data-no-tr title="Download the Albion Crafter app for Windows, Mac or Linux"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10"/></svg>Download app</a>
       <span class="saved" id="saved" role="status" aria-live="polite" title="Your records are saved in this browser"></span>
     </div>
   </div>
@@ -100,7 +100,7 @@
 <datalist id="itemNames"></datalist>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toastText"></span><button type="button" class="linkbtn" id="toastUndo">Undo</button></div>
 
-<script type="module" src="js/tracker.js?v=1"></script>
+<script type="module" src="js/tracker.js?v=2"></script>
 <script type="module" src="js/calcpad.js?v=2"></script>
 <script type="module" src="js/theme.js"></script>
 </body>

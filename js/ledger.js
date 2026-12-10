@@ -27,16 +27,24 @@ export const KINDS = {
 };
 // Categories for totals; 'fees' is the market tax and order fees taken out of every market entry
 export const CATS = { mat: 'Materials', product: 'Crafted items', journal: 'Journals', station: 'Station fees', transport: 'Transport', repair: 'Repairs', other: 'Other', fees: 'Market tax and fees' };
-export const HOW = { now: 'Instant', order: 'Order', '': 'Not on the market' };
+export const HOW = { now: 'Instant', order: 'Order', listed: 'Listed, waiting', '': 'Not on the market' };
+// A sale's how can also be 'listed': put up on a sell order that hasn't sold yet. You pay the 2.5% setup fee
+// when you list, so that counts now; the sale itself (and its tax) counts once it sells.
+const howOk = (k, how) => !!k && !!k.market && (how === 'now' || how === 'order' || (how === 'listed' && k.dir === 'in'));
 
 /* ---------- money ---------- */
 
 // Silver for one entry: gross = qty x price; an order adds the 2.5% setup fee; a sale pays sales tax.
-// net is what it did to your silver (negative for a cost).
+// net is what it did to your silver (negative for a cost). A sale still listed has only paid its setup fee:
+// waiting is what it brings after tax once it sells.
 export function money(e) {
   const k = KINDS[e.kind];
   if (!k || k.dir === 'none') return { gross: 0, setup: 0, tax: 0, net: 0 };
   const gross = e.qty * e.price;
+  if (k.market && k.dir === 'in' && e.how === 'listed') {
+    const setup = gross * SETUP_FEE;
+    return { gross: 0, setup, tax: 0, net: -setup, listed: true, waiting: gross * (1 - taxRate(e.prem)) };
+  }
   const onMarket = !!k.market && (e.how === 'now' || e.how === 'order');
   const setup = onMarket && e.how === 'order' ? gross * SETUP_FEE : 0;
   const tax = onMarket && k.dir === 'in' ? gross * taxRate(e.prem) : 0;
@@ -46,7 +54,7 @@ export function money(e) {
 // Totals for a list of entries: spent and got before fees, fees and tax, net profit, focus used, and the
 // same split by category (out = paid, in = got, both before fees).
 export function totals(list) {
-  const t = { spent: 0, got: 0, fees: 0, net: 0, focus: 0, n: 0, cats: {} };
+  const t = { spent: 0, got: 0, fees: 0, net: 0, focus: 0, n: 0, listed: 0, listedQty: 0, cats: {} };
   for (const c of Object.keys(CATS)) t.cats[c] = { out: 0, in: 0 };
   for (const e of list) {
     const k = KINDS[e.kind];
@@ -54,7 +62,8 @@ export function totals(list) {
     t.n++;
     if (k.dir === 'none') { t.focus += e.qty; continue; }
     const m = money(e), c = t.cats[k.cat];
-    if (k.dir === 'in') { t.got += m.gross; c.in += m.gross; } else { t.spent += m.gross; c.out += m.gross; }
+    if (m.listed) { t.listed += m.waiting; t.listedQty += e.qty; }
+    else if (k.dir === 'in') { t.got += m.gross; c.in += m.gross; } else { t.spent += m.gross; c.out += m.gross; }
     t.fees += m.setup + m.tax; t.cats.fees.out += m.setup + m.tax;
     t.net += m.net;
   }
@@ -120,17 +129,33 @@ export function compare(plan, list) {
   return { rows, profit: { plan: plan.profit, real: net, better: net - plan.profit } };
 }
 
-// How many of the run's crafted items are recorded as sold
-export const soldCount = list => list.filter(e => e.kind === 'sellCraft').reduce((a, e) => a + e.qty, 0);
+// How many of the run's crafted items are recorded as sold, and how many are listed on sell orders still
+export const soldCount = list => list.filter(e => e.kind === 'sellCraft' && e.how !== 'listed').reduce((a, e) => a + e.qty, 0);
+export const listedCount = list => list.filter(e => e.kind === 'sellCraft' && e.how === 'listed').reduce((a, e) => a + e.qty, 0);
 
-// A run not all sold yet: what it comes to if the rest sells at the planned price, after tax and fees.
-// null when there's no plan, no planned price, or nothing left to sell.
+// A run not all sold yet: what it comes to if what's listed sells at its price and the rest at the planned
+// price, after tax and fees. left: items neither sold nor listed. null when nothing is waiting to sell, or
+// items are left with no planned price for them.
 export function projected(plan, list) {
-  if (!plan || !(plan.items > 0) || !(plan.price > 0)) return null;
-  const left = plan.items - soldCount(list);
-  if (!(left > 0)) return null;
-  const each = plan.price * (1 - taxRate(plan.prem !== false) - (plan.sellHow === 'order' ? SETUP_FEE : 0));
-  return { left, each, net: totals(list).net + left * each };
+  const t = totals(list), listed = listedCount(list);
+  const left = plan && plan.items > 0 ? Math.max(0, plan.items - soldCount(list) - listed) : 0;
+  if (left > 0 && !(plan.price > 0)) return null;
+  if (!(left > 0) && !(t.listed > 0)) return null;
+  const each = left > 0 ? plan.price * (1 - taxRate(plan.prem !== false) - (plan.sellHow === 'order' ? SETUP_FEE : 0)) : 0;
+  return { left, listed, listedNet: t.listed, each, net: t.net + t.listed + left * each };
+}
+
+// A listed sale that sold (all of it, or qty of it): that much becomes a sale by sell order at its price,
+// the rest stays listed. -> a new entries array, or null if it isn't a listed sale.
+export function sellListed(entries, id, qty, now = Date.now()) {
+  const i = entries.findIndex(e => e.id === id);
+  const e = entries[i];
+  if (i < 0 || e.how !== 'listed') return null;
+  const n = Math.min(e.qty, qty > 0 ? qty : e.qty), out = entries.slice();
+  if (n >= e.qty) { out[i] = { ...e, how: 'order', at: now, plan: false }; return out; }
+  out[i] = { ...e, qty: e.qty - n };
+  out.push({ ...e, id: newId(), qty: n, how: 'order', at: now, plan: false, game: false });
+  return out;
 }
 
 /* ---------- typing amounts ---------- */
@@ -186,7 +211,7 @@ export function cleanEntry(e, runs) {
     id: e.id, run: typeof e.run === 'string' && runs.has(e.run) ? e.run : null, at: validTime(e.at) ? e.at : Date.now(), kind: e.kind,
     item: typeof e.item === 'string' && ITEM.test(e.item) ? e.item : null, label: str(e.label, 80),
     qty: num(e.qty, MAX_QTY), price: k.dir === 'none' ? 0 : num(e.price, MAX_MONEY),
-    city: k.dir !== 'none' && CITIES.includes(e.city) ? e.city : '', how: k.market && (e.how === 'now' || e.how === 'order') ? e.how : '',
+    city: k.dir !== 'none' && CITIES.includes(e.city) ? e.city : '', how: howOk(k, e.how) ? e.how : '',
     prem: e.prem !== false, plan: e.plan === true, game: e.game === true
   };
 }
@@ -336,6 +361,27 @@ export function fromGame(db, raw, { premium = true, now = Date.now() } = {}) {
       entries[i] = { ...e, qty: e.qty - take };
     }
     for (let i = entries.length - 1; i >= 0; i--) if (entries[i].plan && entries[i].qty <= 0) entries.splice(i, 1);
+  }
+  // A sell order that filled: what you listed of that item is that much smaller, and goes once it's all sold.
+  // The run's listing comes first; a sale with no run of its own goes to the run that listed it.
+  if (ev.type === 'sell' && ev.how === 'order') {
+    const near = e => e.how === 'listed' && e.item === ev.item && (!e.city || !ev.city || e.city === ev.city);
+    const order = entries.map((e, i) => i).filter(i => near(entries[i]))
+      .sort((a, b) => (run ? (entries[b].run === run.id) - (entries[a].run === run.id) : 0) || entries[a].at - entries[b].at);
+    if (!run && order.length && !ev.demo) {
+      const r = open.find(x => x.id === entries[order[0]].run);
+      if (r) { run = r; kind = entries[order[0]].kind; }
+    }
+    let left = ev.qty;
+    for (const i of order) {
+      if (left <= 0) break;
+      const e = entries[i];
+      if (run && e.run && e.run !== run.id) continue;
+      const take = Math.min(e.qty, left);
+      left -= take;
+      entries[i] = { ...e, qty: e.qty - take };
+    }
+    for (let i = entries.length - 1; i >= 0; i--) if (entries[i].how === 'listed' && entries[i].qty <= 0) entries.splice(i, 1);
   }
   const ids = new Set(runs.map(r => r.id));
   const entry = cleanEntry({ id: newId(), run: run ? run.id : null, at: ev.at, kind, item: ev.item, label: '', qty: ev.qty, price: ev.price, city: ev.city, how: ev.how,

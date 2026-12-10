@@ -290,6 +290,9 @@ func TestServer(t *testing.T) {
 	if w.Code != 200 || w.Header().Get("Access-Control-Allow-Origin") != SiteOrigin || w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("events: %d %v", w.Code, w.Header())
 	}
+	if w := call(srv, "GET", "/status", host, AppOrigin); w.Code != 200 || w.Header().Get("Access-Control-Allow-Origin") != AppOrigin {
+		t.Fatalf("desktop app origin: %d %v", w.Code, w.Header())
+	}
 	var ev struct {
 		Store  string  `json:"store"`
 		Last   int64   `json:"last"`
@@ -306,6 +309,8 @@ func TestServer(t *testing.T) {
 		{"127.0.0.1:9999", ""},         // another port
 		{host, "https://evil.example"}, // another site
 		{host, "https://poseidondream.github.io.evil.example"},
+		{host, "app://albion-crafter.evil.example"},
+		{host, "app://evil.example"},
 		{host, "null"},
 	} {
 		if w := call(srv, "GET", "/status", bad.host, bad.origin); w.Code != 403 || w.Header().Get("Access-Control-Allow-Origin") != "" {

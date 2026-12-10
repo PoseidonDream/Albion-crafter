@@ -6,24 +6,24 @@
 <meta name="color-scheme" content="dark light">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://render.albiononline.com; connect-src 'self' https://europe.albion-online-data.com https://west.albion-online-data.com https://east.albion-online-data.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="site-version" content="36">
-<script src="js/boot.js?v=2"></script>
+<meta name="site-version" content="38">
+<script src="js/boot.js?v=3"></script>
 <title>Download the app · Albion Crafter</title>
-<meta name="description" content="Download Albion Crafter as an app for Windows, Mac, Linux, Android, iPhone and iPad: crafting, refining and trade profits and the Tracker in their own window, working without a connection.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2313202b'/%3E%3Cpath d='M9 23l9-9m-4-4l8 8m-12 5l-2 2m14-14l3-3' stroke='%237cc4e4' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<meta name="description" content="Download Albion Crafter as its own app for Windows, Mac and Linux: crafting, refining and trade profits and the Tracker, working without a connection.">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#081017">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/v2.css?v=14">
+<link rel="stylesheet" href="css/v2.css?v=15">
 </head>
 <body>
 <header class="bar">
   <div class="bar-in">
     <div class="brand">
-      <a class="logo" href="index.html">Albion Crafter</a>
+      <a class="logo" href="index.html"><img class="logo-mark" src="icons/icon.svg" width="26" height="26" alt="">Albion Crafter</a>
       <nav class="nav" aria-label="Pages">
         <a href="index.html">Crafting</a>
         <a href="refining.html">Refining</a>
@@ -34,7 +34,7 @@
       </nav>
     </div>
     <div class="bar-right">
-      <a class="btn app-btn" href="app.html" aria-current="page" data-install data-no-tr title="Install Albion Crafter as an app: its own window, works without a connection"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10"/></svg>Download app</a>
+      <a class="btn app-btn" href="app.html" aria-current="page" data-install data-no-tr title="Download the Albion Crafter app for Windows, Mac or Linux"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10"/></svg>Download app</a>
     </div>
   </div>
 </header>
@@ -45,67 +45,53 @@
       <img class="hero-icon" src="icons/icon.svg" width="88" height="88" alt="">
       <div class="hero-text">
         <h1 id="getTitle">Albion Crafter app</h1>
-        <p class="lede">Crafting, refining, trade and laborer profits, and the Tracker for what your crafts really made, in their own window. Free, no account, and it works without a connection.</p>
-        <div class="get-ctl">
-          <button type="button" class="btn fill big" id="installBtn" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10"/></svg>Download the app</button>
-          <a class="btn big" id="openSite" href="index.html">Open the site</a>
+        <p class="lede">Crafting, refining, trade and laborer profits, and the Tracker for what your crafts really made, as a program of its own for your computer. It doesn't open this site: it has its own copy of every page and keeps its own records. Free, no account, and it works without a connection.</p>
+        <div class="get-ctl" id="dlBtns">
+          <a class="btn big" data-os="windows" href="https://github.com/PoseidonDream/Albion-crafter/releases/download/app/AlbionCrafter-windows-setup.exe"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10"/></svg>Windows</a>
+          <a class="btn big" data-os="mac" href="https://github.com/PoseidonDream/Albion-crafter/releases/download/app/AlbionCrafter-macos.dmg"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10"/></svg>macOS</a>
+          <a class="btn big" data-os="linux" href="https://github.com/PoseidonDream/Albion-crafter/releases/download/app/AlbionCrafter-linux.AppImage"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10"/></svg>Linux</a>
         </div>
-        <p class="get-link"><a href="#link">Fill the Tracker from the game with Albion Crafter Link →</a></p>
-        <p class="get-state" id="appState" role="status" aria-live="polite">Looking at your browser…</p>
+        <p class="get-link"><a href="#link">Fill the Tracker from the game with Albion Crafter Link →</a> · <a href="#phone">On a phone</a></p>
+        <p class="get-state" id="appState" role="status" aria-live="polite"></p>
       </div>
     </div>
     <figure class="qr" id="qr">
       <img src="img/qr-app.svg" width="148" height="148" alt="QR code for poseidondream.github.io/Albion-crafter/app.html">
-      <figcaption>On a computer? Scan this with your phone to get the app there too.</figcaption>
+      <figcaption>On a computer? Scan this with your phone to put it on your phone too.</figcaption>
     </figure>
   </section>
 
   <section class="panel card" aria-labelledby="howTitle">
-    <div class="card-head"><h2 id="howTitle">Install it on your device</h2><span class="note">It installs from this site: nothing to get from an app store or GitHub.</span></div>
+    <div class="card-head"><h2 id="howTitle">Install it on your computer</h2><span class="note">The programs aren't signed by Microsoft or Apple, so your computer asks once whether to trust them.</span></div>
     <div class="ways" id="ways">
-      <article class="way" data-way="desktop">
-        <h3>Windows, Mac, Linux, Chromebook <small>Chrome or Edge</small></h3>
+      <article class="way" data-way="windows">
+        <h3>Windows <small>10 or 11</small></h3>
         <ol>
-          <li>Press <b>Download the app</b> above, or the install icon at the right end of the address bar.</li>
-          <li>No button? Chrome: menu <b>⋮</b> → <b>Cast, save and share</b> → <b>Install page as app</b>. Edge: menu <b>…</b> → <b>Apps</b> → <b>Install this site as an app</b>.</li>
-          <li>Press <b>Install</b>. It opens in its own window and goes in your Start menu, Launchpad or app list.</li>
+          <li>Press the Windows download above and open <b>AlbionCrafter-windows-setup.exe</b>.</li>
+          <li>If Windows says it protected your PC, press <b>More info</b>, then <b>Run anyway</b>.</li>
+          <li>Press <b>Install</b>. Albion Crafter goes in your Start menu and on your desktop.</li>
         </ol>
       </article>
-      <article class="way" data-way="mac-safari">
-        <h3>Mac <small>Safari</small></h3>
+      <article class="way" data-way="mac">
+        <h3>Mac <small>Apple silicon or Intel</small></h3>
         <ol>
-          <li>Open this page in Safari (macOS Sonoma or newer).</li>
-          <li>Menu <b>File</b> → <b>Add to Dock</b>, or press Share → <b>Add to Dock</b>.</li>
-          <li>Press <b>Add</b>. It opens from the Dock and Launchpad.</li>
+          <li>Press the macOS download above, open <b>AlbionCrafter-macos.dmg</b> and drag <b>Albion Crafter</b> to <b>Applications</b>.</li>
+          <li>Open it. If the Mac says it can't check it, open <b>System Settings</b> → <b>Privacy &amp; Security</b> and press <b>Open Anyway</b>.</li>
+          <li>Still says it's damaged? In Terminal: <code>xattr -cr "/Applications/Albion Crafter.app"</code>, then open it again.</li>
         </ol>
       </article>
-      <article class="way" data-way="android">
-        <h3>Android <small>Chrome, Edge, Samsung Internet</small></h3>
+      <article class="way" data-way="linux">
+        <h3>Linux <small>64-bit</small></h3>
         <ol>
-          <li>Press <b>Download the app</b> above.</li>
-          <li>No button? Chrome: menu <b>⋮</b> → <b>Install app</b> or <b>Add to Home screen</b>. Samsung Internet: menu <b>≡</b> → <b>Add page to</b> → <b>Home screen</b>.</li>
-          <li>It appears with your other apps.</li>
-        </ol>
-      </article>
-      <article class="way" data-way="ios">
-        <h3>iPhone or iPad <small>Safari or Chrome</small></h3>
-        <ol>
-          <li>Press Share <svg class="ios-share" viewBox="0 0 16 16" aria-label="the Share icon" role="img"><path d="M8 1.5v8.5M5 4.5l3-3 3 3M4.5 7H3.5v7.5h9V7h-1"/></svg>. On newer iPhones it's under the <b>•••</b> button next to the address bar.</li>
-          <li>Scroll down and press <b>Add to Home Screen</b>, then <b>Add</b>.</li>
-          <li>On iPhone and iPad the app keeps its own records, apart from Safari's: to bring Tracker records into it, download a backup in Safari and restore it in the app.</li>
-        </ol>
-      </article>
-      <article class="way" data-way="firefox">
-        <h3>Firefox on a computer</h3>
-        <ol>
-          <li>Firefox on a computer may not offer to install sites as apps.</li>
-          <li>Open this page in Chrome, Edge or Safari and install it there. Your Tracker records don't move between browsers: download a backup in Firefox and restore it in the app.</li>
+          <li>Press the Linux download above to get <b>AlbionCrafter-linux.AppImage</b>.</li>
+          <li>Make it runnable: right-click → Properties → <b>Allow executing</b>, or <code>chmod +x AlbionCrafter-linux.AppImage</code>.</li>
+          <li>Double-click it to open. Some systems need <code>libfuse2</code> for AppImages.</li>
         </ol>
       </article>
     </div>
   </section>
 
-  <section class="panel card" id="link" aria-labelledby="linkTitle">
+<section class="panel card" id="link" aria-labelledby="linkTitle">
     <div class="card-head"><h2 id="linkTitle">Fill the Tracker from the game</h2><span class="note">Albion Crafter Link, a small program for the computer you play on</span></div>
     <p class="link-lede">While you play, the Link reads the materials you buy and what your crafts sell for, and the Tracker puts each one in the run it belongs to. No typing them in.</p>
     <div class="get-ctl">
@@ -147,25 +133,46 @@
     </ul>
   </section>
 
+  <section class="panel card" id="phone" aria-labelledby="phoneTitle">
+    <div class="card-head"><h2 id="phoneTitle">On a phone</h2><span class="note">The computer app is for Windows, Mac and Linux. On a phone, put the site on your home screen.</span></div>
+    <div class="get-ctl"><button type="button" class="btn fill big" id="installBtn" hidden>Add to home screen</button></div>
+    <div class="ways" id="phoneWays">
+      <article class="way" data-way="android">
+        <h3>Android <small>Chrome, Edge, Samsung Internet</small></h3>
+        <ol>
+          <li>Open this page on the phone and press <b>Add to home screen</b> above.</li>
+          <li>No button? Chrome: menu <b>⋮</b> → <b>Install app</b> or <b>Add to Home screen</b>. Samsung Internet: menu <b>≡</b> → <b>Add page to</b> → <b>Home screen</b>.</li>
+        </ol>
+      </article>
+      <article class="way" data-way="ios">
+        <h3>iPhone or iPad <small>Safari or Chrome</small></h3>
+        <ol>
+          <li>Press Share <svg class="ios-share" viewBox="0 0 16 16" aria-label="the Share icon" role="img"><path d="M8 1.5v8.5M5 4.5l3-3 3 3M4.5 7H3.5v7.5h9V7h-1"/></svg>. On newer iPhones it's under the <b>•••</b> button next to the address bar.</li>
+          <li>Scroll down and press <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+        </ol>
+      </article>
+    </div>
+  </section>
+
   <div class="get-cols">
     <section class="panel card" aria-labelledby="whatTitle">
       <h2 id="whatTitle">What you get</h2>
       <ul class="gets">
-        <li><b>Its own window and icon</b>, like any other app, without the browser's tabs and address bar.</li>
-        <li><b>Works without a connection.</b> Every page opens offline. The Tracker works fully; the other pages use the prices saved the last time they loaded.</li>
-        <li><b>Always up to date.</b> It updates itself when the site changes. Nothing to download again.</li>
-        <li><b>Your records stay on your device.</b> Nothing is uploaded. On a computer or Android, the app and the browser you installed it from share the same records and settings.</li>
-        <li><b>Small</b>: about 3 MB on your device, including every recipe.</li>
-        <li><b>Shortcuts</b> to the Tracker, Refining and Trade: right-click the icon on Windows, or press and hold it on Android.</li>
+        <li><b>A program of its own</b>, with its own window and icon, apart from your browser and this site.</li>
+        <li><b>Its own copy of every page.</b> It opens without a connection. The Tracker works fully; the other pages use the prices saved the last time they loaded.</li>
+        <li><b>Live prices online</b>: like the site, it gets them from the Albion Online Data Project.</li>
+        <li><b>Its own records.</b> Tracker records and settings in the app are kept apart from the site's. Nothing is uploaded.</li>
+        <li><b>Works with Albion Crafter Link</b>: the Tracker in the app fills itself in from the game, like the one on the site (Link 1.1 or newer).</li>
       </ul>
     </section>
     <section class="panel card" aria-labelledby="knowTitle">
       <h2 id="knowTitle">Good to know</h2>
       <ul class="gets">
-        <li><b>Back up your Tracker.</b> Records live on this device only. In the Tracker, <b>Download backup</b> now and then; <b>Restore from a file</b> reads it back on any device.</li>
-        <li><b>Prices</b> still come live from the Albion Online Data Project when you're online, the same as on the site.</li>
-        <li><b>To uninstall</b>: on a computer, open the app, then its menu → <b>Uninstall</b>. On a phone, press and hold the icon → <b>Remove</b> or <b>Uninstall</b>. Download a Tracker backup first: uninstalling can clear the records.</li>
-        <li><b>Free and fan-made.</b> Not affiliated with Sandbox Interactive.</li>
+        <li><b>Moving your records.</b> To take Tracker records from the site to the app (or back), press <b>Download backup</b> in one and <b>Restore from a file</b> in the other.</li>
+        <li><b>New versions.</b> The app doesn't update itself: download it again from this page now and then. Installing over the old one keeps your records.</li>
+        <li><b>Back up your Tracker</b> now and then: records live on this computer only.</li>
+        <li><b>To uninstall</b>: Windows, Settings → Apps → Albion Crafter → Uninstall. Mac, drag it from Applications to the Bin. Linux, delete the AppImage.</li>
+        <li><b>Open source</b>: <a href="https://github.com/PoseidonDream/Albion-crafter/tree/main/desktop" rel="noopener">its code</a>, built by GitHub from this site's pages. Free and fan-made, not affiliated with Sandbox Interactive.</li>
       </ul>
     </section>
   </div>
@@ -179,7 +186,7 @@
   </section>
 </div>
 
-<script type="module" src="js/download.js?v=1"></script>
+<script type="module" src="js/download.js?v=2"></script>
 <script type="module" src="js/theme.js"></script>
 </body>
 </html>

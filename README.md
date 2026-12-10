@@ -6,9 +6,9 @@
 · [Laborers](https://poseidondream.github.io/Albion-crafter/laborers.html)
 · [Tracker](https://poseidondream.github.io/Albion-crafter/tracker.html)
 
-**⬇ [Download the app](https://poseidondream.github.io/Albion-crafter/app.html)** for Windows, Mac, Linux, Android,
-iPhone and iPad. It installs straight from the site: no app store, no GitHub download, about 3 MB, and it works without a
-connection.
+**⬇ [Download the app](https://poseidondream.github.io/Albion-crafter/app.html)** for Windows, Mac and Linux: a program
+of its own, apart from the site, with its own records, and it works without a connection. On a phone, add the site to
+your home screen.
 
 **⬇ [Albion Crafter Link](https://poseidondream.github.io/Albion-crafter/app.html#link)** fills the Tracker in from the
 game while you play: what you pay for materials and what your crafts sell for, with no typing.
@@ -43,7 +43,7 @@ total profit read 49M instead of 67M.
 
 **Track what really happened.** The [Tracker](#tracker-what-a-craft-really-made) records what you actually paid and
 sold for (materials, station fees, transport, journals, taxes) and compares it with the estimate. The site also
-[installs as an app](#use-it-as-an-app) and opens without a connection.
+has a [desktop app of its own](#use-it-as-an-app) for Windows, Mac and Linux that works without a connection.
 
 **Filling the gaps.** The data only exists where a player running the
 [Albion Data Client](https://github.com/ao-data/albiondata-client) has looked at the market. If an item you care about
@@ -371,6 +371,11 @@ your real profit and how far it was from the estimate.
 - **Market tax and fees are worked out for you.** Pick how each market line went: a sale pays the 4% tax (8% without
   Premium), and a *sell order* also pays the 2.5% setup fee; a *buy order* pays 2.5% on top of the price; *buy now*
   pays nothing extra. Transport, repairs and the like have no fees.
+- **Sell orders that haven't sold yet.** Can't sell everything at once? Press **+ Put on a sell order** (or pick
+  *Sell order, still listed* under *How*). Listing pays the 2.5% setup fee straight away, so that counts now; the sale
+  and its tax count once it sells. The run shows what's on sell orders (after tax) and what the run comes to when they
+  sell. Press **Sold** on the line when it sells, or **Some sold** to type how many; the rest stays listed. With the
+  Link, sell orders that fill take from what you listed by themselves.
 - **Real against the estimate.** A run started from the crafting page lists materials, station fees, journals, sales
   after tax and the rest next to the plan, with what's better or worse. While some items are still unsold it says what
   the run comes to if they sell at the planned price, and with focus recorded it shows silver per focus.
@@ -393,7 +398,8 @@ and sales from the game, and the Tracker puts each one where it belongs, so you 
 - **Materials you buy**: *Buy now*, and *buy orders* that fill. They go in the newest open run that plans to buy that
   item (its planned line shrinks by what you bought, and goes once it's all bought), or one that already bought it.
 - **What your crafts sell for**: *sell orders* that fill (or end part-sold), and *Sell now*. They go in the newest open
-  run crafting that item. Full journals go to the run that bought them empty; a material a run bought, as leftovers sold.
+  run crafting that item. A sell order that fills takes that many off what you listed of the item in the Tracker (in that
+  city), and a sale no run crafts goes to the run that listed it. Full journals go to the run that bought them empty; a material a run bought, as leftovers sold.
 - Anything no open run uses goes in the ledger with no run. Each entry is marked *from the game*, the Tracker works out
   the tax and fees as usual, and everything can still be changed by hand. *Undo* takes a batch back out.
 
@@ -404,26 +410,33 @@ and press **Connect to the Link**. Filled orders are read from their market mail
 
 It only listens to the game's traffic on your computer, like the Albion Data Client and the Statistics Analysis Tool:
 it never sends anything to the game or changes it, and uploads nothing. The Tracker reads it from
-`http://127.0.0.1:47811`, and only this site may. For some accounts the game sends market lists encrypted; then
+`http://127.0.0.1:47811`, and only this site and the desktop app may. For some accounts the game sends market lists encrypted; then
 *Buy now* and *Sell now* can't be read, but filled orders still are, and the Tracker says so. How it works:
 [link/README.md](link/README.md).
 
 ## Use it as an app
 
 **[Download the app](https://poseidondream.github.io/Albion-crafter/app.html)**, or press **Download app** at the top of
-any page. The site installs as an app on a computer or phone and opens without a connection. There's nothing to get
-from an app store or GitHub: it installs from the site and updates itself when the site changes.
+any page. The app is a program of its own for **Windows, Mac and Linux**, apart from the site: it has its own copy of
+every page, keeps its own Tracker records and settings, and opens without a connection. Online it still gets live
+prices from the Albion Online Data Project, and its Tracker reads Albion Crafter Link (1.1 or newer) like the site's.
 
-- **Windows, Mac, Linux, Chromebook, Android (Chrome or Edge)**: **Download app** asks the browser to install it
-  straight away. It opens in its own window, with shortcuts to the Tracker, Refining and Trade.
-- **iPhone or iPad**: in Safari, *Share*, then *Add to Home Screen*. **Mac with Safari**: *File*, then *Add to Dock*.
-- **Firefox on a computer** may not offer to install sites; the download page says to use Chrome, Edge or Safari.
-- **Offline**: every page opens once you've opened the site online. The Tracker works fully offline; the other pages
-  use the prices saved the last time they loaded.
+| Computer | File | First start |
+|---|---|---|
+| Windows 10 or 11 | `AlbionCrafter-windows-setup.exe` | *More info* → *Run anyway*, then *Install* |
+| Mac (Apple silicon or Intel) | `AlbionCrafter-macos.dmg` | drag to Applications; *System Settings* → *Privacy & Security* → *Open Anyway* |
+| Linux (64-bit) | `AlbionCrafter-linux.AppImage` | make it executable, then open it |
 
-On a computer or Android, the installed app and the browser share the same records and settings. On iPhone and iPad the
-app keeps its own, so move Tracker records into it with a backup file. The download page shows the steps for the
-device it's opened on first, and a QR code to open it on a phone.
+The programs aren't signed by Microsoft or Apple, so the computer asks once whether to trust them. The app doesn't update
+itself: download it again for a newer version (installing over it keeps your records). To move Tracker records between the
+site and the app, **Download backup** in one and **Restore from a file** in the other.
+
+**On a phone** there's no separate app: put the site on the home screen (Android: *Add to home screen*; iPhone and iPad:
+*Share* → *Add to Home Screen*). It opens without a connection like the site.
+
+The app is built by GitHub Actions from [`desktop/`](desktop/) and this site's pages whenever the site's version
+(`version.json`) changes, and published to the [`app` release](https://github.com/PoseidonDream/Albion-crafter/releases/tag/app).
+To try it locally: `cd desktop && npm install && npm start`.
 
 ## How it's worked out
 
