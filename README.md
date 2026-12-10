@@ -145,6 +145,11 @@ Turkish game gives its Destiny Board nodes (Broadsword is *Geniş Kılıcı*, a 
 *Yahniler*), taken from the game's localization file, so you can find each one on the board. Before, all 303 stayed
 in English. The masteries the site had named its own way now match the game too (*Kürkçü*, *Odun Doğrayıcı*, *Lif
 Dokumacı*, *Deri Yüzücü*, *Taş Ocağı İşçisi*, *İz Sürme Alet Seti*).
+Text that still showed in English in Turkish is translated too: the category choices (*Tüm silahlar*), the price
+rows' labels and help, each price's age and skipped-city note, the sales chart, the refining notes, tier buttons and
+level boxes, the chain and quality notes, and the *Your levels* counters, plus the labels screen readers announce.
+Half-translated mixes are gone as well (*Highest alış emri: post yours…* is now *En yüksek alış emri: kendininkini bu
+fiyattan ver ve bekle*).
 
 **Light / dark**: the site is dark by default; the ☀ Light / ☾ Dark button at the top right switches it. The choice is
 saved in your browser and every page and open tab follows it.

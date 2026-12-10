@@ -204,8 +204,21 @@ const TR = {
     'Kader Tahtası seviyelerin her üretimin ne kadar odak harcadığını belirler. Onları burada bir kez gir; sitedeki her kâr karakterine uyar. Bu tarayıcıda kaydedilirler, tekrar girmen gerekmez. Birden fazla karakterin mi var? Her birini sağ üstteki seçiciden ekle; her biri kendi seviyelerini tutar. Bunu geçip istediğin zaman şuradan dönebilirsin:',
   'at the top.': 'üstte.',
   "Focus cost = base × 0.5^(efficiency ÷ 10,000). Each mastery level gives 30 efficiency, each level of an item's own specialization 250, and every specialization level in the same mastery adds 30 (18 for potions) to all its items. The percentage under each box is how much less focus that item costs with these levels. If a number doesn't match the game, type the focus cost the game shows for that item on the Crafting page.":
-    'Odak maliyeti = taban × 0,5^(verimlilik ÷ 10.000). Her ustalık seviyesi 30 verimlilik, eşyanın kendi uzmanlığının her seviyesi 250 verir ve aynı ustalıktaki her uzmanlık seviyesi tüm eşyalarına 30 (iksirlerde 18) ekler. Her kutunun altındaki yüzde, bu seviyelerle o eşyanın ne kadar daha az odak harcadığıdır. Bir sayı oyunla uyuşmazsa, oyunun gösterdiği odak maliyetini Üretim sayfasında o eşya için yaz.'
+    'Odak maliyeti = taban × 0,5^(verimlilik ÷ 10.000). Her ustalık seviyesi 30 verimlilik, eşyanın kendi uzmanlığının her seviyesi 250 verir ve aynı ustalıktaki her uzmanlık seviyesi tüm eşyalarına 30 (iksirlerde 18) ekler. Her kutunun altındaki yüzde, bu seviyelerle o eşyanın ne kadar daha az odak harcadığıdır. Bir sayı oyunla uyuşmazsa, oyunun gösterdiği odak maliyetini Üretim sayfasında o eşya için yaz.',
+  // Price rows, labels and help on the crafting and refining pages
+  'Cheapest seller: you get it instantly': 'En ucuz satıcı: hemen alırsın',
+  'Highest buy order: post yours at this price and wait': 'En yüksek alış emri: kendininkini bu fiyattan ver ve bekle',
+  'List at the cheapest current price and wait for a buyer': 'Şu anki en ucuz fiyattan listele ve alıcı bekle',
+  'Sell instantly to the highest buy order': 'En yüksek alış emrine hemen sat',
+  'Your own sell price': 'Kendi satış fiyatın', 'Level to fill': 'Doldurulacak seviye', 'Selected item': 'Seçili eşya', 'Your character': 'Karakterin',
+  'Crafting gear fills Blacksmith, Fletcher, Imbuer and Tinker journals': 'Üretim ekipmanı Demirci, Okçu, Aşılayıcı ve Aletçi günlüklerini doldurur',
+  'sold': 'satış', 'and': 've', 'what you make': 'ürettiğin', 'What to rank': 'Neyi sırala', 'Refining levels': 'Arıtma seviyeleri',
+  'Silver per 100 nutrition, shown on the station': '100 besin başına gümüş, istasyonda gösterildiği gibi',
+  'without focus, or': 'odaksız, ya da', 'without focus. Whole chain:': 'odaksız. Tüm zincir:'
 };
+
+const AGO = { m: 'dk', h: 'sa', d: 'gün' };
+const PRICE_KIND = { 'Buy now': 'Hemen al', 'Buy order': 'Alış emri', 'Sell order': 'Satış emri', 'Sell now': 'Hemen sat', 'Sold for': 'Satıldığı fiyat' };
 
 // Whole sentences with numbers or names in them: [pattern, replacement]
 // Missing and estimated prices on the crafting page
@@ -222,6 +235,8 @@ const estTr = t => t
   .replace(/ ?Type your own price in the table below to replace it\.$/, ' Yerine kendi fiyatını aşağıdaki tabloya yazabilirsin.');
 
 const PATTERNS = [
+  [/^(Buy now|Buy order|Sell order|Sell now|Sold for) in (.+?): (.+)$/, (m, k, c, v) => `${PRICE_KIND[k]} (${TR[c] || c}): ${v}`],
+  [/^(Buy now|Buy order|Sell order|Sell now|Sold for) ✓$/, (m, k) => `${PRICE_KIND[k]} ✓`],
   [/^([\d,]+) items · ([\d,]+) crafts each · ([\d,]+) without prices$/, '$1 eşya · her biri $2 üretim · $3 fiyatsız'],
   [/^([\d,]+) items · (?:([\d,]+) silver each(?:, sold within ([\d,]+) days?)?|all that sells in ([\d,]+) days?|1 craft each)(?: · ([\d,]+) without prices)?$/,
     (m, n, g, gd, d, u) => `${n} eşya · ${g ? `her biri ${g} gümüşle${gd ? `, ${gd} günde satılan kadar` : ''}` : d ? `${d} günde satılan kadar` : 'her biri 1 üretim'}${u ? ` · ${u} fiyatsız` : ''}`],
@@ -308,7 +323,7 @@ const PATTERNS = [
   [/^([\d,]+) journals? · you spend ([\d,]+)$/, '$1 günlük · $2 harcarsın'],
   [/^([+−][\d,]+) more$/, '$1 daha fazla'],
   [/^(\d+)% happiness · (.+?)(?: · ([\d,]+) silver)?$/, (m, h, c, g) => `%${h} mutluluk · ${c === 'best city for each' ? 'her biri için en iyi şehir' : c}${g ? ` · ${g} gümüş` : ''}`],
-  [/^([\d,]+) of ([\d,]+) masteries set$/, '$2 ustalıktan $1 tanesi ayarlı'],
+  [/^([\d,]+) of ([\d,]+) master(?:ies|y) set$/, '$2 ustalıktan $1 tanesi ayarlı'],
   [/^([+−][\d,]+) \/ craft$/, '$1 / üretim'],
   [/^more than buying everything in (.+)\.$/, 'daha fazla kazandırır (hepsini $1 şehrinden almaya göre).'],
   [/^, ([\d,.]+ kg) of it bought outside (.+)\.$/, ', $1 kadarı $2 dışında alındı.'], [/^, all bought outside (.+)\.$/, ', hepsi $1 dışında alındı.'],
@@ -347,13 +362,41 @@ const PATTERNS = [
   [/^From the ([\d,]+) items in view \(change the category or tiers above\)\. Uses your ([\d,]+) focus(?:; Premium adds ([\d,]+) a day)?\. Items without sales data are left out\.$/,
     (m, n, f, p) => `Görünen ${n} eşyadan (yukarıdan kategori veya kademeyi değiştir). ${f} odağını kullanır${p ? `; Premium günde ${p} ekler` : ''}. Satış verisi olmayan eşyalar dışarıda kalır.`],
   [/^(.+) · sells ~([\d.,]+)\/day in (.+)$/, '$1 · $3 şehrinde günde ~$2 satılıyor'],
-  [/^([\d.]+%) a day while it sells$/, 'satılırken günde $1'], [/^for a ([\d,]+)-minute trip$/, '$1 dakikalık sefer için'],
+  [/^([+−-]?[\d.,]+%) a day while it sells$/, 'satılırken günde $1'], [/^for a ([\d,]+)-minute trip$/, '$1 dakikalık sefer için'],
   [/^Left over after the batch \(the last craft's returns, and rounding up\): (.+), worth about ([\d,]+)\. That's counted in the profit; use it in your next batch\.$/,
     'Partiden artan (son üretimin geri dönüşü ve yuvarlama): $1, değeri yaklaşık $2. Kâra dahil; bir sonraki partide kullan.'],
   [/^For 10 more levels, with ([\d,]+) focus a day \(Premium\) spent on this item\. This item's own specialization saves the most here; the mastery and the other (.+) specializations save a little on every item in it\.$/,
     (m, f, l) => `10 seviye daha için, günde ${f} odak (Premium) bu eşyaya harcanırsa. En çok bu eşyanın kendi uzmanlığı kazandırır; ${TR[l] || l} ustalığı ve diğer uzmanlıklar içindeki her eşyada biraz kazandırır.`],
   [/^(?!Every )(.+) mastery$/, (m, a) => (TR[a] ? `${TR[a]} ustalığı` : m)], [/^Another (.+) specialization$/, (m, a) => `Başka bir ${TR[a] || a} uzmanlığı`],
-  [/^Every (.+) mastery$/, (m, a) => `Tüm ${TR[a] || a} ustalıkları`], [/^Fill (.+)$/, (m, a) => `${TR[a] || a} doldur`], [/^All of (.+)$/, (m, a) => `${TR[a] || a} hepsi`], [/^Clear (.+)$/, (m, a) => `${TR[a] || a} temizle`]
+  [/^Every (.+) mastery$/, (m, a) => `Tüm ${TR[a] || a} ustalıkları`], [/^Fill (.+)$/, (m, a) => `${TR[a] || a} doldur`], [/^All of (.+)$/, (m, a) => `${TR[a] || a} hepsi`], [/^Clear (.+)$/, (m, a) => `${TR[a] || a} temizle`],
+  // Crafting page
+  [/^Show more \(([\d,]+) left\)$/, 'Daha fazla göster ($1 kaldı)'], [/^Prices (\d+)$/, 'Fiyatlar $1'], [/^Sales history (\d+)$/, 'Satış geçmişi $1'],
+  [/^(\d\d-\d\d): ([\d,]+) sold$/, '$1: $2 satıldı'], [/^Average price and sales over (\d+) days$/, '$1 günlük ortalama fiyat ve satışlar'],
+  [/^No Normal-quality price in (.+?) yet\. Chances are the game's base ones; your specialization and focus raise them a little\. \* no listing for that quality, so it counts at the price of the quality below\.$/,
+    '$1 şehrinde henüz Normal kalite fiyatı yok. Şanslar oyunun temel değerleridir; uzmanlığın ve odağın onları biraz artırır. * O kalitede ilan yok, bir alt kalitenin fiyatından sayılır.'],
+  [/^Your ([\d,]+) take about ([\d.,]+) days? to sell at the current pace$/, '$1 tanenin bu hızla satılması yaklaşık $2 gün sürer'],
+  [/^Your own price for (.+)$/, '$1 için kendi fiyatın'], [/^using ([\d,]+) focus\. Whole chain:$/, '$1 odakla. Tüm zincir:'],
+  [/^What you make weighs (.+?)(?: \(to carry to (.+)\))?\.$/, (m, w, c) => `Ürettiklerin ${w} tutar${c ? ` (${c} şehrine taşınacak)` : ''}.`],
+  [/^Buy every material in (.+)$/, '$1 şehrinden tüm malzemeleri al'],
+  // Refining page
+  [/^\+(\d+)% day$/, '+%$1 günü'],
+  [/^(.+) (\d\.\d): (No focus|Focus|No price|Skip|\+\d+% day), (.+)$/, (m, n, te, v, x) => `${n} ${te}: ${TR[v] || v.replace(/^\+(\d+)% day$/, '+%$1 günü')}, ${x}`],
+  [/^Green is the best price in each row\. Outlined is (.+?), where you refine\. ✓ marks the price the calculator uses; change it with$/,
+    'Her satırda yeşil olan en iyi fiyattır. Çerçeveli olan $1, yani arıttığın yer. ✓ hesaplayıcının kullandığı fiyatı gösterir; değiştirmek için yukarıdaki'],
+  [/^above\.(?: Buying in the cheapest cities instead of (.+?) saves about)?$/, (m, c) => `seçenekleri kullan.${c ? ` ${c} yerine en ucuz şehirlerden almak yaklaşık` : ''}`],
+  [/^per ([\d,]+)\.$/, (m, n) => `kazandırır (${n.replace(/,/g, '.')} başına).`],
+  [/^Sells in (.+?) for ([\d,]+|—)(?: · about ([\d.,]+) sold a day( over the last 4 weeks)?(?: \(data ([\d,]+) days old\))?)?\. Refining doesn’t fill laborer journals: in the game files they fill from gathering or from crafting gear, so there is no journal profit here\.$/,
+    (m, c, p, n, w, a) => `${c} şehrinde ${p} fiyatına satılır${n ? ` · ${w ? 'son 4 haftada ' : ''}günde yaklaşık ${n} satılıyor${a ? ` (veri ${a} günlük)` : ''}` : ''}. Arıtma işçi günlüklerini doldurmaz: oyun dosyalarına göre günlükler toplamayla ya da üretim ekipmanı yapımıyla dolar, bu yüzden burada günlük kârı yok.`],
+  [/^All (.+) tiers$/, (m, a) => `Tüm ${TR[a] || a} kademeleri`],
+  [/^T(\d) has no Destiny Board node; only T4 to T8 do\.$/, 'T$1 için Kader Tahtası düğümü yok; yalnızca T4–T8 için var.'],
+  [/^Focus per T(\d) refine in game$/, 'Oyunda T$1 arıtma başına odak'],
+  // Your levels page
+  [/^([\d,]+) of ([\d,]+) masteries have levels for (.+)\. Everything saves as you type\.$/,
+    (m, a, b, c) => `${b} ustalıktan ${a} tanesinin ${c === 'this browser' ? 'bu tarayıcıda' : c + ' için'} seviyesi var. Yazdıkça her şey kaydedilir.`],
+  [/^−(\d+)% focus$/, '−%$1 odak'], [/^Level for (.+)$/, (m, a) => `${TR[a] || a} için seviye`],
+  // Last, as they are loose: "Sell <item>", "<mastery> levels", "All weapons"
+  [/^Sell ([A-ZÇĞİÖŞÜ].*)$/, 'Sat: $1'], [/^(.+) levels$/, (m, a) => (TR[a] ? `${TR[a]} seviyeleri` : m)],
+  [/^All ([a-z][a-z &-]*)$/, (m, a) => { const k = Object.keys(TR).find(x => x.toLowerCase() === a); return k ? `Tüm ${TR[k].toLocaleLowerCase('tr')}` : m; }]
 ];
 
 // Pieces inside longer sentences
@@ -376,9 +419,14 @@ const TOKENS = [
   [/ · ~([\d.,]+) days of trading here(, may fill slowly|, likely not all at this price)?/g, (m, d, slow) => ` · burada ~${d} günlük ticaret${slow ? (/fill/.test(slow) ? ', yavaş dolabilir' : ', muhtemelen hepsi bu fiyattan değil') : ''}`],
   [/ · none sold here in 4 weeks(, may not fill|, likely few at this price)/g, (m, x) => ` · burada 4 haftadır satış yok${/fill/.test(x) ? ', dolmayabilir' : ', bu fiyattan muhtemelen az var'}`],
   [/ · ([\d.]+%) a day on your silver/g, ' · gümüşüne günde $1'], [/\/hour\b/g, '/saat'],
-  [/ at ([\d,]+)(?= \(|$| ·)/g, ' @ $1'], [/\bTax 4% with Premium\./g, 'Vergi: Premium ile %4.'], [/\bTax 8% without Premium\./g, 'Vergi: Premium olmadan %8.'],
+  [/ at (≈?[\d,]+)(?= \(|$| ·)/g, ' @ $1'], [/\bTax 4% with Premium\./g, 'Vergi: Premium ile %4.'], [/\bTax 8% without Premium\./g, 'Vergi: Premium olmadan %8.'],
   [/\bStation fee ([\d,]+) per craft\./g, 'İstasyon ücreti: üretim başına $1.'], [/ sold a day over the last 4 weeks\b/g, ' satılıyor (günde, son 4 hafta)'], [/ at about ([\d,]+)$/, ', ortalama $1'], [/ sold a day\b/g, ' satılıyor (günde)'], [/, last 4 weeks\b/g, ', son 4 hafta'], [/ \(data ([\d,]+) days old\)/g, ' (veri $1 günlük)'],
-  [/\bfull in (\d+) days?\b/g, '$1 günde dolar'], [/\ba day\b/g, 'günde'], [/\bfocus refills only with Premium\b/g, 'odak sadece Premium ile dolar']
+  [/\bfull in (\d+) days?\b/g, '$1 günde dolar'], [/\ba day\b/g, 'günde'], [/\bfocus refills only with Premium\b/g, 'odak sadece Premium ile dolar'],
+  [/^([\d,]+) focus(?= ·)/, '$1 odak'], [/ · full$/, ' · dolu'], [/^· refined in (.+?)(?= · )/, '· arıtma yeri: $1'], [/ · refine in (.+?)(?= · )/g, ' · arıtma yeri: $1'],
+  [/ · station fee ([\d.,]+) each\b/g, ' · istasyon ücreti $1 / adet'],
+  [/, just now\b/g, ', az önce'], [/, (\d+)([mhd]) ago\b/g, (m, n, u) => `, ${n} ${AGO[u]} önce`], [/, now old\b/g, ', yeni'], [/, (\d+)([mhd]) old\b/g, (m, n, u) => `, ${n} ${AGO[u]} eski`],
+  [/ \(you avoid Brecilien(; click to use it anyway)?\)/g, (m, c) => ` (Brecilien'den kaçınıyorsun${c ? '; yine de kullanmak için tıkla' : ''})`],
+  [/ \(you skip Caerleon when (selling|buying)(; click to (?:sell|buy) here anyway)?\)/g, (m, k, c) => ` (${k === 'selling' ? 'satarken' : 'alırken'} Caerleon'u atlıyorsun${c ? `; yine de burada ${k === 'selling' ? 'satmak' : 'almak'} için tıkla` : ''})`]
 ];
 
 export function tr(text) {
@@ -417,7 +465,6 @@ function translateTree(root) {
   }
 }
 
-// Item names in Turkish: call after loading data/items.json
 // Turkish item names, and specialization names keyed "line|spec" as in D.specs (D.specsEn keeps the English ones)
 export async function localizeData(D) {
   if (lang !== 'tr' || !D) return;
