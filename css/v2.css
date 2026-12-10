@@ -512,3 +512,21 @@ details.cmp{padding:0 12px}
   .hero{padding:18px 16px}.hero-main{flex-direction:column;gap:14px}.hero h1{font-size:24px}
   .hero-icon{width:64px;height:64px;border-radius:15px}
 }
+
+/* ---------- tracker: from the game (Albion Crafter Link) ---------- */
+.gamelink{gap:8px}
+.gamelink h2{display:flex;align-items:center;gap:8px}
+.gamelink h3{margin:4px 0 0;font-size:13px;color:var(--muted);font-weight:600}
+.gl-text{margin:0;max-width:820px}
+.gamelink .note{margin:0;max-width:820px}
+.gl-dot{width:10px;height:10px;border-radius:5px;background:var(--muted);flex:none}
+.gl-dot.on{background:var(--go-fg)} .gl-dot.wait{background:var(--focus-fg)} .gl-dot.off{background:var(--loss-fg)}
+.gl-recent{list-style:none;margin:0;padding:0;display:grid;gap:2px;font-size:13px}
+.gl-recent li{display:grid;grid-template-columns:112px minmax(0,1fr) auto;gap:4px 10px;align-items:baseline;padding:4px 0;border-top:1px solid var(--line2)}
+.gl-recent .tier{margin-left:2px}
+.gl-when{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.gl-to{color:var(--muted);white-space:nowrap}
+@media (max-width:640px){.gl-recent li{grid-template-columns:minmax(0,1fr)} .gl-to{white-space:normal}}
+.link-lede{margin:0;max-width:760px;color:var(--soft);font-size:15px;line-height:1.5}
+.get-link{margin:6px 0 0;font-size:14px}
+.way code{font-family:var(--mono);font-size:12.5px;background:var(--row);border:1px solid var(--line);border-radius:4px;padding:0 4px;overflow-wrap:anywhere}

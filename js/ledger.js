@@ -187,7 +187,7 @@ export function cleanEntry(e, runs) {
     item: typeof e.item === 'string' && ITEM.test(e.item) ? e.item : null, label: str(e.label, 80),
     qty: num(e.qty, MAX_QTY), price: k.dir === 'none' ? 0 : num(e.price, MAX_MONEY),
     city: k.dir !== 'none' && CITIES.includes(e.city) ? e.city : '', how: k.market && (e.how === 'now' || e.how === 'order') ? e.how : '',
-    prem: e.prem !== false, plan: e.plan === true
+    prem: e.prem !== false, plan: e.plan === true, game: e.game === true
   };
 }
 // Anything -> { runs, entries, backup }: unknown fields dropped, every value checked, ids unique, limits kept.
@@ -272,4 +272,75 @@ export function runFromTrip(t, now = Date.now()) {
   if (t.station > 0) entries.push(add('station', { label: '', qty: 1, price: t.station, city: t.plan && t.plan.craftCity && CITIES.includes(t.plan.craftCity) ? t.plan.craftCity : '' }));
   if (t.focus > 0) entries.push(add('focus', { label: '', qty: t.focus }));
   return { run, entries: entries.filter(Boolean) };
+}
+
+/* ---------- from the game (Albion Crafter Link) ---------- */
+
+// The Link (a small program next to the game) reports your market buys and sales:
+// { uid, at, type: 'buy' | 'sell', how: 'now' | 'order', item, qty, price (silver each, before tax and fees), city, demo }
+export const DEMO_RUN = 'Link demo';
+const UID = /^[A-Za-z0-9_.:-]{1,80}$/;
+export function cleanGameEvent(v) {
+  if (!isObj(v) || typeof v.uid !== 'string' || !UID.test(v.uid) || (v.type !== 'buy' && v.type !== 'sell') || (v.how !== 'now' && v.how !== 'order')) return null;
+  if (typeof v.item !== 'string' || !ITEM.test(v.item)) return null;
+  const qty = num(v.qty, MAX_QTY), price = num(v.price, MAX_MONEY);
+  if (!(qty > 0) || !(price > 0)) return null;
+  return { uid: v.uid, at: validTime(v.at) ? v.at : Date.now(), type: v.type, how: v.how, item: v.item, qty, price, city: CITIES.includes(v.city) ? v.city : '', demo: v.demo === true };
+}
+
+const EMPTY_JOURNAL = /_JOURNAL_[A-Z_]+_EMPTY$/, FULL_JOURNAL = /_JOURNAL_[A-Z_]+_FULL$/;
+
+// Where a buy or sale from the game goes, and the entry for it:
+//   buy:  the newest open run that plans to buy that item (its planned line shrinks by what you bought),
+//         else one that already bought it; empty journals the same way
+//   sell: the newest open run crafting that item; full journals to the run that bought them empty;
+//         a material a run bought, as leftovers sold; else a sale of a craft with no run
+// Anything else goes in the ledger with no run. Demo trades from the Link go to their own run.
+// -> { db, entry, run } (db is a new object; the one passed in is left as it was) or null if it can't be added.
+export function fromGame(db, raw, { premium = true, now = Date.now() } = {}) {
+  const ev = cleanGameEvent(raw);
+  if (!ev || db.entries.length >= MAX_ENTRIES) return null;
+  const runs = db.runs.slice(), entries = db.entries.slice();
+  const open = runs.filter(r => !r.done).sort((a, b) => b.created - a.created);
+  const has = (r, f) => entries.some(e => e.run === r.id && f(e));
+  let run = null, kind;
+  if (ev.demo) {
+    run = open.find(r => r.name === DEMO_RUN) || null;
+    if (!run) {
+      if (runs.length >= MAX_RUNS) return null;
+      run = cleanRun({ id: newId(), name: DEMO_RUN, item: 'T4_MAIN_SWORD', created: now, note: 'Made-up trades from Albion Crafter Link in demo mode. Delete this run when you are done.' });
+      runs.push(run);
+    }
+  }
+  if (ev.type === 'buy') {
+    kind = EMPTY_JOURNAL.test(ev.item) ? 'buyJournal' : 'buyMat';
+    run = run || open.find(r => has(r, e => e.plan && e.kind === kind && e.item === ev.item)) || open.find(r => has(r, e => e.kind === kind && e.item === ev.item)) || null;
+  } else if (FULL_JOURNAL.test(ev.item)) {
+    kind = 'sellJournal';
+    const empty = ev.item.replace(/_FULL$/, '_EMPTY');
+    run = run || open.find(r => has(r, e => e.kind === 'buyJournal' && e.item === empty)) || null;
+  } else {
+    const craft = run ? (run.item === ev.item ? run : null) : open.find(r => r.item === ev.item);
+    const mat = !craft && !ev.demo ? open.find(r => has(r, e => e.kind === 'buyMat' && e.item === ev.item)) : null;
+    kind = mat ? 'sellMat' : 'sellCraft';
+    run = run || craft || mat || null;
+  }
+  // A planned line for this buy: what's still to buy shrinks, and it goes once it's all bought
+  if (run && ev.type === 'buy') {
+    let left = ev.qty;
+    for (let i = 0; i < entries.length && left > 0; i++) {
+      const e = entries[i];
+      if (e.run !== run.id || !e.plan || e.kind !== kind || e.item !== ev.item) continue;
+      const take = Math.min(e.qty, left);
+      left -= take;
+      entries[i] = { ...e, qty: e.qty - take };
+    }
+    for (let i = entries.length - 1; i >= 0; i--) if (entries[i].plan && entries[i].qty <= 0) entries.splice(i, 1);
+  }
+  const ids = new Set(runs.map(r => r.id));
+  const entry = cleanEntry({ id: newId(), run: run ? run.id : null, at: ev.at, kind, item: ev.item, label: '', qty: ev.qty, price: ev.price, city: ev.city, how: ev.how,
+    prem: run && run.plan ? run.plan.prem : premium, plan: false, game: true }, ids);
+  if (!entry) return null;
+  entries.push(entry);
+  return { db: { ...db, runs, entries }, entry, run };
 }

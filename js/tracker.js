@@ -194,13 +194,17 @@ function renderRunSum() {
   $('runSum').innerHTML = `<p class="summary">${sum}</p>${tiles(t, extra)}${cmp}`;
 }
 
+// The silver an entry made or cost, and below it the tax and fees, or where it came from
+function netCell(e) {
+  const k = L.KINDS[e.kind], m = L.money(e), fees = m.setup + m.tax;
+  if (k.dir === 'none') return `<b>${fmt(e.qty)}</b><small>focus</small>`;
+  const note = [fees ? `${fmt(fees)} tax and fees` : '', e.game ? 'from the game' : e.plan ? 'from the plan' : ''].filter(Boolean).join(' · ');
+  return `<b class="${cls(m.net)}">${fmtS(m.net)}</b><small>${note}</small>`;
+}
 const ENT_HEAD = (withRun) => `<div class="ent ent-h${withRun ? ' wr' : ''}" aria-hidden="true"><span>Date</span><span>What</span><span>Item or note</span><span>Qty</span><span>Price each</span><span>City</span><span>How</span>${withRun ? '<span>Run</span>' : ''}<span class="r">Silver</span><span></span></div>`;
 function entryRow(e, withRun) {
   const k = L.KINDS[e.kind], m = L.money(e), r = withRun ? runById(e.run) : null;
   const f = (cl, label, html) => `<label class="f ${cl}"><span>${label}</span>${html}</label>`;
-  const fees = m.setup + m.tax;
-  const net = k.dir === 'none' ? `<b>${fmt(e.qty)}</b><small>focus</small>`
-    : `<b class="${cls(m.net)}">${fmtS(m.net)}</b><small>${fees ? `${fmt(fees)} tax and fees` : e.plan ? 'from the plan' : ''}</small>`;
   return `<div class="ent${withRun ? ' wr' : ''}${e.plan ? ' planned' : ''}" data-e="${e.id}">
     ${f('f-date', 'Date', `<input type="date" data-f="at" value="${L.dayKey(e.at)}">`)}
     ${f('f-kind', 'What', `<select data-f="kind">${kindOptions(e.kind)}</select>`)}
@@ -210,7 +214,7 @@ function entryRow(e, withRun) {
     ${k.dir === 'none' ? '<span class="f f-city"></span>' : f('f-city', 'City', `<select data-f="city">${cityOptions(e.city)}</select>`)}
     ${k.market ? f('f-how', 'How', `<select data-f="how">${howOptions(e.kind, e.how)}</select>`) : '<span class="f f-how"></span>'}
     ${withRun ? `<span class="f f-run"><span>Run</span>${r ? `<button type="button" class="linkbtn" data-open="${r.id}" data-no-tr>${esc(r.name)}</button>` : '<span class="muted">No run</span>'}</span>` : ''}
-    <span class="f f-net">${net}</span>
+    <span class="f f-net">${netCell(e)}</span>
     <button type="button" class="x" data-del="${e.id}" aria-label="Remove this entry" title="Remove this entry">✕</button>
   </div>`;
 }
@@ -324,8 +328,7 @@ function onEntryChange(el) {
   db.entries[i] = c;
   commit();
   if (rebuild) { const focus = row.querySelector('[data-f="kind"]') === el; row.outerHTML = entryRow(c, view === 'ledger'); if (focus) { const n = document.querySelector(`[data-e="${c.id}"] [data-f="kind"]`); if (n) n.focus(); } }
-  else { row.classList.remove('planned'); const k = L.KINDS[c.kind], m = L.money(c), fees = m.setup + m.tax;
-    row.querySelector('.f-net').innerHTML = k.dir === 'none' ? `<b>${fmt(c.qty)}</b><small>focus</small>` : `<b class="${cls(m.net)}">${fmtS(m.net)}</b><small>${fees ? `${fmt(fees)} tax and fees` : ''}</small>`; }
+  else { row.classList.remove('planned'); row.querySelector('.f-net').innerHTML = netCell(c); }
   if (view === 'runs') { renderRunSum(); renderRunList(); } else renderLedger(true);
 }
 
@@ -471,6 +474,135 @@ function onImport(how) {
   commit(true); sel = null; fromHash(); setHash(); render();
 }
 
+/* ---------- from the game: Albion Crafter Link ---------- */
+// The Link is a small program on this computer that reads your market buys and sales while you play and serves
+// them on 127.0.0.1 (js/ledger.js fromGame decides where each one goes). The page only reads it once you press
+// Connect, and remembers the last trade it took so each one is added once, across tabs too.
+const LINK = 'http://127.0.0.1:47811', LINK_KEY = 'aoc.link.v1', SEEN_MAX = 3000, RECENT_MAX = 5;
+const RUNID = /^[a-z0-9]{6,24}$/;
+function linkSaved() {
+  const v = readJSON(LINK_KEY);
+  const recent = (Array.isArray(v.recent) ? v.recent : []).map(r => {
+    const ev = L.cleanGameEvent(r);
+    return ev && { ...ev, run: r && typeof r.run === 'string' && RUNID.test(r.run) ? r.run : null, kind: r && Object.hasOwn(L.KINDS, r.kind) ? r.kind : '' };
+  }).filter(Boolean).slice(0, RECENT_MAX);
+  return {
+    on: v.on === true, store: typeof v.store === 'string' && /^[0-9a-f]{16}$/.test(v.store) ? v.store : '',
+    after: Number.isSafeInteger(v.after) && v.after >= 0 ? v.after : 0,
+    seen: (Array.isArray(v.seen) ? v.seen : []).filter(u => typeof u === 'string' && u.length <= 80).slice(-SEEN_MAX), recent
+  };
+}
+let link = linkSaved(), linkUp = null, linkTimer = 0, linkBusy = false;
+const saveLink = () => writeJSON(LINK_KEY, { on: link.on, store: link.store, after: link.after, seen: link.seen.slice(-SEEN_MAX), recent: link.recent.slice(0, RECENT_MAX) });
+
+async function linkGet(path) {
+  const r = await fetch(LINK + path, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined });
+  if (!r.ok) throw new Error(String(r.status));
+  const j = await r.json();
+  if (!j || typeof j !== 'object' || Array.isArray(j)) throw new Error('not the Link');
+  return j;
+}
+const withLock = f => (navigator.locks && navigator.locks.request ? navigator.locks.request('aoc-link', f) : f());
+
+async function linkPoll() {
+  clearTimeout(linkTimer);
+  if (!link.on || linkBusy || document.hidden) return; // coming back to the page starts it again
+  linkBusy = true;
+  let next = 4000;
+  try {
+    const st = await linkGet('/status');
+    if (st.app !== 'albion-crafter-link' || typeof st.store !== 'string' || !Number.isSafeInteger(st.last)) throw new Error('not the Link');
+    linkUp = st;
+    await withLock(() => linkTake(st));
+  } catch { linkUp = false; next = 15000; }
+  linkBusy = false;
+  renderLink();
+  if (link.on) linkTimer = setTimeout(linkPoll, next);
+}
+
+// Take the trades the Link has that this browser hasn't
+async function linkTake(st) {
+  const saved = linkSaved(); // another tab may have taken some already
+  Object.assign(link, { store: saved.store, after: saved.after, seen: saved.seen, recent: saved.recent });
+  if (st.store !== link.store) { link.store = st.store; link.after = 0; } // a new or emptied Link folder
+  if (st.last < link.after) link.after = 0;
+  if (st.last <= link.after) { saveLink(); return; }
+  db = L.load();
+  const before = { runs: db.runs, entries: db.entries }, seen = new Set(link.seen);
+  let added = 0, full = false;
+  for (let page = 0; page < 25 && !full; page++) {
+    const r = await linkGet(`/events?after=${link.after}&limit=200`);
+    if (r.store !== link.store || !Array.isArray(r.events)) break;
+    for (const raw of r.events) {
+      const n = raw && Number.isSafeInteger(raw.n) ? raw.n : 0;
+      const ev = L.cleanGameEvent(raw);
+      if (ev && !seen.has(ev.uid)) {
+        const res = L.fromGame(db, ev, { premium });
+        if (!res) { full = true; break; }
+        db = res.db; added++;
+        seen.add(ev.uid); link.seen.push(ev.uid);
+        link.recent.unshift({ ...ev, run: res.run ? res.run.id : null, kind: res.entry.kind });
+      }
+      if (n > link.after) link.after = n;
+    }
+    if (r.events.length < 200) break;
+  }
+  link.recent = link.recent.slice(0, RECENT_MAX);
+  link.seen = link.seen.slice(-SEEN_MAX);
+  saveLink();
+  if (full) toast(`The tracker holds up to ${fmt(L.MAX_ENTRIES)} entries. Download a backup and delete old runs, and the rest from the game comes in.`);
+  if (!added) return;
+  commit(true);
+  if (!runById(sel)) fromHash();
+  if (typing()) renderRunList(); else render();
+  if (!full) toast(`Added ${plural(added, 'trade', 'trades')} from the game`, () => { db = { ...db, runs: before.runs, entries: before.entries }; commit(); fromHash(); render(); });
+}
+
+const VERB = { 'buy now': 'Bought', 'buy order': 'Buy order filled:', 'sell now': 'Sold', 'sell order': 'Sell order sold:' };
+const clock = at => new Date(at).toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+function recentRow(r) {
+  const run = runById(r.run);
+  const where = run ? `<button type="button" class="linkbtn" data-open="${run.id}">${esc(run.name)}</button>` : r.run ? 'a run since deleted' : 'the ledger (no run uses it)';
+  return `<li><span class="gl-when">${esc(clock(r.at))}</span><span>${esc(VERB[r.type + ' ' + r.how] || '')} ${amount(r.qty)} × ${esc(nameOf(r.item) || r.item)} ${tierOf(r.item)}
+    at ${amount(r.price)}${r.city ? ` in ${esc(r.city)}` : ''}${r.demo ? ' <span class="tag est">demo</span>' : ''}</span><span class="gl-to">→ ${where}</span></li>`;
+}
+
+function renderLink() {
+  const box = $('gameLink');
+  if (!box) return;
+  const recent = link.recent.length ? `<h3>Last from the game</h3><ul class="gl-recent">${link.recent.map(recentRow).join('')}</ul>` : '';
+  if (!link.on) {
+    box.innerHTML = `<div class="card-head"><h2>From the game</h2><span class="note">No typing in your buys and sales</span></div>
+      <p class="gl-text">Albion Crafter Link is a small program for your computer. While you play it reads the materials you buy (buy now, and buy orders that fill) and what your crafts sell for (sell orders that fill, and sell now), and puts each one in the run it belongs to.</p>
+      <div class="ctl" style="flex-wrap:wrap"><button type="button" class="btn fill" data-link="on">Connect to the Link</button><a class="btn quiet" href="app.html#link">Get the Link</a></div>${recent}`;
+    return;
+  }
+  let dot = 'off', head, tips = [];
+  if (linkUp === null) head = 'Looking for the Link…';
+  else if (!linkUp) {
+    head = 'Can’t reach the Link.';
+    tips.push('Start Albion Crafter Link on this computer: it shows a window while it runs. If your browser asks whether this site may reach apps on your device, allow it.');
+  } else {
+    const s = linkUp, seenGame = Number.isFinite(s.lastGame) && s.lastGame > 0 && Number.isFinite(s.now) && s.now - s.lastGame < 120000;
+    const who = [typeof s.city === 'string' && s.city ? ` in ${s.city}` : '', typeof s.char === 'string' && s.char ? ` as ${s.char}` : ''].join('');
+    dot = s.demo || seenGame ? 'on' : 'wait';
+    head = s.demo ? 'Connected to the Link in demo mode: its made-up trades go to a run called “Link demo”.'
+      : seenGame ? `Connected, reading the game${who}. Buys and sales show up here as you make them.`
+      : 'Connected. Waiting for the game: start Albion Online, or change zone if it’s already running.';
+    if (typeof s.captureError === 'string' && s.captureError) { dot = 'off'; tips.push(s.captureError.slice(0, 300)); }
+    if (s.encrypted === true) tips.push('The game sends this account’s market lists encrypted, so buying and selling on the spot can’t be read. Orders that fill still are.');
+    if (!s.demo) tips.push('Orders that fill are read from their market mails: open the mails in the game.');
+  }
+  box.innerHTML = `<div class="card-head"><h2><span class="gl-dot ${dot}" aria-hidden="true"></span>From the game</h2><button type="button" class="btn quiet" data-link="off">Stop</button></div>
+    <p class="gl-text" role="status">${esc(head)}</p>${tips.map(t => `<p class="note">${esc(t)}</p>`).join('')}
+    ${linkUp === false ? '<div class="ctl" style="flex-wrap:wrap"><button type="button" class="btn" data-link="retry">Try again</button><a class="btn quiet" href="app.html#link">Get the Link</a></div>' : ''}${recent}`;
+}
+function onLinkButton(what) {
+  if (what === 'on') { link = { ...linkSaved(), on: true }; saveLink(); linkUp = null; renderLink(); linkPoll(); }
+  else if (what === 'off') { link.on = false; saveLink(); clearTimeout(linkTimer); linkUp = null; renderLink(); }
+  else if (what === 'retry') { linkUp = null; renderLink(); linkPoll(); }
+}
+
 /* ---------- names for the item boxes ---------- */
 async function loadNames() {
   try {
@@ -482,6 +614,7 @@ async function loadNames() {
     for (const [id, n] of Object.entries(names)) { const k = String(n).toLowerCase(); if (!byName.has(k)) byName.set(k, id); }
     $('itemNames').innerHTML = [...new Set(Object.values(names))].sort((a, b) => a.localeCompare(b, I.lang)).map(n => `<option value="${esc(n)}"></option>`).join('');
     if (!typing()) render();
+    renderLink();
   } catch { /* names stay as typed */ }
 }
 
@@ -497,6 +630,8 @@ function wire() {
     if (open) { selectRun(open.dataset.open); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     const del = t.closest('[data-del]');
     if (del) { removeEntry(del.dataset.del); return; }
+    const lk = t.closest('[data-link]');
+    if (lk) { onLinkButton(lk.dataset.link); return; }
     const imp = t.closest('[data-imp]');
     if (imp) { onImport(imp.dataset.imp); return; }
     const lst = t.closest('[data-list]');
@@ -548,10 +683,16 @@ function wire() {
   $('toastUndo').addEventListener('click', () => { const f = undo; undo = null; $('toast').hidden = true; if (f) f(); });
   addEventListener('hashchange', () => { fromHash(); render(); });
   // Another tab changed the records: show them, unless you're typing here
-  addEventListener('storage', e => { if (e.key === L.KEY) { db = L.load(); if (!runById(sel)) fromHash(); if (!typing()) render(); } });
+  addEventListener('storage', e => {
+    if (e.key === L.KEY) { db = L.load(); if (!runById(sel)) fromHash(); if (!typing()) render(); }
+    if (e.key === LINK_KEY) { const on = link.on; link = linkSaved(); renderLink(); if (link.on && !on) linkPoll(); }
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && link.on) linkPoll(); });
 }
 
 fromHash();
 wire();
 render();
+renderLink();
+if (link.on) linkPoll();
 loadNames();

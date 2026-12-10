@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark light">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://render.albiononline.com; connect-src 'self' https://europe.albion-online-data.com https://west.albion-online-data.com https://east.albion-online-data.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://render.albiononline.com; connect-src 'self' https://europe.albion-online-data.com https://west.albion-online-data.com https://east.albion-online-data.com http://127.0.0.1:47811; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="site-version" content="36">
 <script src="js/boot.js?v=2"></script>
@@ -59,6 +59,7 @@
     </div>
     <p class="note" id="backupNote" style="flex-basis:100%"></p>
   </section>
+  <section class="panel card gamelink" id="gameLink" aria-label="From the game" data-no-tr></section>
   <p class="callout warn" id="backupWarn" hidden>Your records are kept only in this browser. Clearing site data, a private window or another device starts empty, so download a backup now and then.</p>
   <div class="callout" id="importBox" role="region" aria-label="Restore from a file" hidden></div>
 

@@ -214,3 +214,80 @@ test('a run from the crafting page', () => {
   assert.equal(L.totals(entries).spent, 80 * 120 + 80 * 150 + 1800 + 1200);
   assert.equal(L.totals(entries).fees, 80 * 120 * 0.025 + 1800 * 0.025);
 });
+
+test('from the game: only good trades from the Link are read', () => {
+  const ok = { uid: 'mail-71', at, type: 'sell', how: 'order', item: 'T6_2H_BOW@1', qty: 3, price: 50000, city: 'Caerleon' };
+  assert.deepEqual(L.cleanGameEvent(ok), { ...ok, demo: false });
+  for (const bad of [null, [], 'x', { ...ok, uid: '<b>' }, { ...ok, uid: '' }, { ...ok, type: 'steal' }, { ...ok, how: 'later' }, { ...ok, item: 'T4_BAG"><img>' },
+    { ...ok, qty: 0 }, { ...ok, qty: -1 }, { ...ok, price: NaN }, { ...ok, price: '5' }, { ...ok, qty: 1e12 }]) assert.equal(L.cleanGameEvent(bad), null, JSON.stringify(bad));
+  assert.equal(L.cleanGameEvent({ ...ok, city: 'Atlantis' }).city, '');
+  assert.equal(L.cleanGameEvent({ ...ok, __proto__: { polluted: 1 } }).polluted, undefined);
+});
+
+test('from the game: buys fill the run that planned them, sales go to the run crafting the item', () => {
+  const trip = L.runFromTrip({
+    name: 'Broadsword', item: 'T4_MAIN_SWORD', prem: false,
+    rows: [{ item: 'T4_METALBAR', label: '', qty: 32, price: 140, city: 'Martlock', how: 'now' }, { item: 'T4_LEATHER', label: '', qty: 16, price: 180, city: 'Martlock', how: 'order' }],
+    journals: { item: 'T4_JOURNAL_WARRIOR_EMPTY', label: '', n: 2, price: 900, city: 'Martlock', how: 'now' }, station: 500,
+    plan: { crafts: 2, items: 2, price: 11000, profit: 3000, est: true }
+  }, at);
+  const older = L.cleanRun({ id: 'oldrun01', name: 'Old', item: 'T4_MAIN_SWORD', created: at - 864e5 });
+  const doneRun = L.cleanRun({ id: 'donerun1', name: 'Done', item: 'T4_METALBAR', created: at + 1, done: true });
+  let db = { runs: [older, trip.run, doneRun], entries: trip.entries, backup: null };
+  const ev = o => ({ uid: 'u' + Math.random().toString(36).slice(2, 8), at: at + 1000, how: 'now', city: 'Martlock', ...o });
+  const planned = (d, item) => d.entries.filter(e => e.plan && e.item === item);
+
+  // Part of the planned bars: the planned line shrinks, the real buy is in the run
+  let r = L.fromGame(db, ev({ type: 'buy', item: 'T4_METALBAR', qty: 20, price: 141 }), { premium: true });
+  assert.equal(r.run.id, trip.run.id);
+  assert.deepEqual([r.entry.kind, r.entry.qty, r.entry.price, r.entry.how, r.entry.game, r.entry.plan, r.entry.prem], ['buyMat', 20, 141, 'now', true, false, false]);
+  assert.equal(planned(r.db, 'T4_METALBAR')[0].qty, 12);
+  assert.equal(db.entries.length, trip.entries.length, 'the db passed in is left as it was');
+  db = r.db;
+  // The rest and more: the planned line goes
+  db = L.fromGame(db, ev({ type: 'buy', item: 'T4_METALBAR', qty: 15, price: 139 })).db;
+  assert.equal(planned(db, 'T4_METALBAR').length, 0);
+  assert.equal(db.entries.filter(e => e.item === 'T4_METALBAR' && !e.plan).reduce((a, e) => a + e.qty, 0), 35);
+  // Still found once nothing is planned: it already bought bars
+  assert.equal(L.fromGame(db, ev({ type: 'buy', item: 'T4_METALBAR', qty: 1, price: 140 })).run.id, trip.run.id);
+  // A filled buy order for leather; empty journals
+  r = L.fromGame(db, ev({ type: 'buy', how: 'order', item: 'T4_LEATHER', qty: 16, price: 171 }));
+  assert.equal(r.run.id, trip.run.id); assert.equal(planned(r.db, 'T4_LEATHER').length, 0); db = r.db;
+  r = L.fromGame(db, ev({ type: 'buy', item: 'T4_JOURNAL_WARRIOR_EMPTY', qty: 2, price: 880 }));
+  assert.deepEqual([r.entry.kind, r.run.id], ['buyJournal', trip.run.id]); db = r.db;
+  // Sales: the craft to the newest open run crafting it, full journals to the run that bought them, leftover bars as leftovers
+  r = L.fromGame(db, ev({ type: 'sell', how: 'order', item: 'T4_MAIN_SWORD', qty: 1, price: 11500 }));
+  assert.deepEqual([r.entry.kind, r.run.id, r.entry.how], ['sellCraft', trip.run.id, 'order']); db = r.db;
+  r = L.fromGame(db, ev({ type: 'sell', item: 'T4_JOURNAL_WARRIOR_FULL', qty: 2, price: 9000 }));
+  assert.deepEqual([r.entry.kind, r.run.id], ['sellJournal', trip.run.id]); db = r.db;
+  r = L.fromGame(db, ev({ type: 'sell', item: 'T4_METALBAR', qty: 3, price: 150 }));
+  assert.deepEqual([r.entry.kind, r.run.id], ['sellMat', trip.run.id]);
+  // Nothing open uses it: the ledger, no run (a done run isn't filled)
+  r = L.fromGame(db, ev({ type: 'buy', item: 'T8_ORE@3', qty: 5, price: 9000, city: 'Atlantis' }));
+  assert.deepEqual([r.run, r.entry.run, r.entry.kind, r.entry.city, r.entry.prem], [null, null, 'buyMat', '', true]);
+  r = L.fromGame(db, ev({ type: 'sell', item: 'T5_BAG', qty: 1, price: 4000 }), { premium: false });
+  assert.deepEqual([r.run, r.entry.kind, r.entry.prem], [null, 'sellCraft', false]);
+  // When the newest run is done, the older open one crafting the item gets the sale
+  db.runs = db.runs.map(x => (x.id === trip.run.id ? { ...x, done: true } : x));
+  assert.equal(L.fromGame(db, ev({ type: 'sell', item: 'T4_MAIN_SWORD', qty: 1, price: 1 })).run.id, 'oldrun01');
+  // Totals count it: 1 sword sold with a sell order, no Premium in this run
+  const t = L.totals(L.fromGame({ runs: [], entries: [] }, ev({ type: 'sell', how: 'order', item: 'T4_BAG', qty: 1, price: 1000 }), { premium: false }).db.entries);
+  assert.equal(t.net, 1000 - 25 - 80);
+  // Bad trades and a full tracker add nothing
+  assert.equal(L.fromGame(db, { ...ev({ type: 'buy', item: 'T4_BAG', qty: 1, price: 1 }), item: '<x>' }), null);
+  assert.equal(L.fromGame({ runs: [], entries: new Array(L.MAX_ENTRIES).fill(null) }, ev({ type: 'buy', item: 'T4_BAG', qty: 1, price: 1 })), null);
+  // Saved and read back with the game mark
+  assert.equal(L.clean({ runs: db.runs, entries: db.entries }).entries.filter(e => e.game).length, db.entries.filter(e => e.game).length);
+});
+
+test('from the game: demo trades go to their own run', () => {
+  const trip = L.runFromTrip({ name: 'Broadsword', item: 'T4_MAIN_SWORD', rows: [{ item: 'T4_METALBAR', qty: 32, price: 140, city: 'Martlock', how: 'now' }] }, at);
+  let db = { runs: [trip.run], entries: trip.entries, backup: null };
+  let r = L.fromGame(db, { uid: 'buy-1', at, type: 'buy', how: 'now', item: 'T4_METALBAR', qty: 32, price: 141, demo: true }, { now: at + 5 });
+  assert.equal(r.run.name, L.DEMO_RUN); assert.notEqual(r.run.id, trip.run.id);
+  assert.equal(r.db.entries.filter(e => e.plan && e.item === 'T4_METALBAR')[0].qty, 32, 'the real run is untouched');
+  db = r.db;
+  r = L.fromGame(db, { uid: 'mail-2', at, type: 'sell', how: 'order', item: 'T4_MAIN_SWORD', qty: 1, price: 11500, demo: true });
+  assert.equal(r.run.name, L.DEMO_RUN); assert.equal(r.db.runs.filter(x => x.name === L.DEMO_RUN).length, 1);
+  assert.equal(r.entry.kind, 'sellCraft');
+});

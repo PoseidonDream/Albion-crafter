@@ -10,6 +10,9 @@
 iPhone and iPad. It installs straight from the site: no app store, no GitHub download, about 3 MB, and it works without a
 connection.
 
+**⬇ [Albion Crafter Link](https://poseidondream.github.io/Albion-crafter/app.html#link)** fills the Tracker in from the
+game while you play: what you pay for materials and what your crafts sell for, with no typing.
+
 <a href="https://poseidondream.github.io/Albion-crafter/app.html"><img src="img/shot-wide-tracker.jpg" width="640" alt="The Tracker in the Albion Crafter app"></a>
 
 A crafting profit calculator for Albion Online that covers everything you can craft or refine:
@@ -382,6 +385,29 @@ data, a private window or another device starts empty, so **Download backup** sa
 **Restore from a file** reads it back (added to what's there, or replacing it) on this or another device. The page
 reminds you when there's no backup from the last 7 days, and asks the browser to keep the records when it clears space.
 
+## Fill the Tracker from the game
+
+**Albion Crafter Link** is a small program for the computer you play on. While you play it reads your own market buys
+and sales from the game, and the Tracker puts each one where it belongs, so you don't type them in:
+
+- **Materials you buy**: *Buy now*, and *buy orders* that fill. They go in the newest open run that plans to buy that
+  item (its planned line shrinks by what you bought, and goes once it's all bought), or one that already bought it.
+- **What your crafts sell for**: *sell orders* that fill (or end part-sold), and *Sell now*. They go in the newest open
+  run crafting that item. Full journals go to the run that bought them empty; a material a run bought, as leftovers sold.
+- Anything no open run uses goes in the ledger with no run. Each entry is marked *from the game*, the Tracker works out
+  the tax and fees as usual, and everything can still be changed by hand. *Undo* takes a batch back out.
+
+Download it from the [download page](https://poseidondream.github.io/Albion-crafter/app.html#link):
+[Windows](https://github.com/PoseidonDream/Albion-crafter/releases/latest/download/AlbionCrafterLink-windows.zip) (needs [Npcap](https://npcap.com)),
+[macOS](https://github.com/PoseidonDream/Albion-crafter/releases/latest/download/AlbionCrafterLink-macos.zip), [Linux](https://github.com/PoseidonDream/Albion-crafter/releases/latest/download/AlbionCrafterLink-linux.tar.gz). Run it, open the Tracker
+and press **Connect to the Link**. Filled orders are read from their market mails, so open them in the game.
+
+It only listens to the game's traffic on your computer, like the Albion Data Client and the Statistics Analysis Tool:
+it never sends anything to the game or changes it, and uploads nothing. The Tracker reads it from
+`http://127.0.0.1:47811`, and only this site may. For some accounts the game sends market lists encrypted; then
+*Buy now* and *Sell now* can't be read, but filled orders still are, and the Tracker says so. How it works:
+[link/README.md](link/README.md).
+
 ## Use it as an app
 
 **[Download the app](https://poseidondream.github.io/Albion-crafter/app.html)**, or press **Download app** at the top of
@@ -463,8 +489,10 @@ trade.html, js/trade.js        trade between cities
 laborers.html, js/laborers.js  laborers and journals
 js/profile-page.js    your levels page
 app.html, js/download.js       download the app: install button and steps for each device
-tracker.html, js/tracker.js    tracker: runs, ledger, backup file
-js/ledger.js          tracker records: taxes and fees, totals, checking saved and restored data, backup file, CSV
+tracker.html, js/tracker.js    tracker: runs, ledger, backup file, trades from the Link
+js/ledger.js          tracker records: taxes and fees, totals, checking saved and restored data, backup file, CSV,
+                      where a trade from the game goes
+link/                 Albion Crafter Link, the program that reads your buys and sales from the game (Go, own README)
 sw.js                 service worker: keeps the site's files so it opens offline
 manifest.webmanifest  app name, icons and shortcuts for installing
 icons/                app icons
@@ -474,7 +502,8 @@ data/names-tr.json    Turkish item and specialization names, generated
 tools/build-data.mjs  rebuilds data/items.json and data/names-tr.json from the game's data files
 tools/test-calc.mjs   tests for the math
 tools/test-security.mjs  tests for how outside data is handled (API, pasted data, saved settings, the calculator)
-tools/test-tracker.mjs   tests for the tracker's sums, fees, storage, backup files and CSV
+tools/test-tracker.mjs   tests for the tracker's sums, fees, storage, backup files, CSV and trades from the game
+.github/workflows/link.yml  tests and builds the Link for Windows, macOS and Linux and publishes the release
 ```
 
 ### After a game patch
@@ -519,11 +548,18 @@ The site is static and has no accounts or server of its own. What it protects ag
   run and entry is rebuilt from known fields only (kinds, cities and ids from fixed lists, amounts below a trillion),
   with limits of 2,000 runs and 50,000 entries. Names and notes are shown as text. In the CSV download, text that
   starts like a spreadsheet formula (`=`, `+`, `-`, `@`) is kept as plain text.
+- **Trades from Albion Crafter Link** are read only after you press *Connect*, only from `127.0.0.1:47811` (the one
+  address the policy allows besides the price API), and each one is checked like a restored file: a known kind, a
+  real item id, a city from the list, amounts below a trillion; anything else is skipped and shown as text. The Link
+  answers only this site (any other page or host name gets *forbidden*), is read only, and keeps what it saw on your
+  computer.
 - **The service worker** only keeps and serves the site's own files; prices, fonts and icons from other sites go
   straight to the network, and it sends nothing anywhere.
 - **The calculator** refuses sums over 200 characters or nested more than 50 deep instead of working them out.
 - **The data workflow** runs with no permissions by default, write access only for its one job, a 15-minute limit and
   one run at a time.
+  The Link's workflow works the same way: only its release job may write, only to publish the release, and it never
+  runs for a pull request.
 
 GitHub Pages can't send headers, so the policy is a `<meta>` tag; framing (`frame-ancestors`) can't be blocked that
 way. To check a change, `npm test` runs `tools/test-security.mjs` with the rest.

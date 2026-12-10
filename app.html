@@ -50,6 +50,7 @@
           <button type="button" class="btn fill big" id="installBtn" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10"/></svg>Download the app</button>
           <a class="btn big" id="openSite" href="index.html">Open the site</a>
         </div>
+        <p class="get-link"><a href="#link">Fill the Tracker from the game with Albion Crafter Link →</a></p>
         <p class="get-state" id="appState" role="status" aria-live="polite">Looking at your browser…</p>
       </div>
     </div>
@@ -102,6 +103,48 @@
         </ol>
       </article>
     </div>
+  </section>
+
+  <section class="panel card" id="link" aria-labelledby="linkTitle">
+    <div class="card-head"><h2 id="linkTitle">Fill the Tracker from the game</h2><span class="note">Albion Crafter Link, a small program for the computer you play on</span></div>
+    <p class="link-lede">While you play, the Link reads the materials you buy and what your crafts sell for, and the Tracker puts each one in the run it belongs to. No typing them in.</p>
+    <div class="get-ctl">
+      <a class="btn fill big" href="https://github.com/PoseidonDream/Albion-crafter/releases/latest/download/AlbionCrafterLink-windows.zip"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10"/></svg>Download for Windows</a>
+      <a class="btn big" href="https://github.com/PoseidonDream/Albion-crafter/releases/latest/download/AlbionCrafterLink-macos.zip">macOS</a>
+      <a class="btn big" href="https://github.com/PoseidonDream/Albion-crafter/releases/latest/download/AlbionCrafterLink-linux.tar.gz">Linux</a>
+    </div>
+    <div class="ways">
+      <article class="way">
+        <h3>1. Set it up <small>Windows</small></h3>
+        <ol>
+          <li>Install <a href="https://npcap.com" rel="noopener">Npcap</a> (the default options are fine). If you use the Albion Data Client, you already have it.</li>
+          <li>Unzip the download and run <b>AlbionCrafterLink.exe</b>. Windows may say it protected your PC because the program isn't signed: press <b>More info</b>, then <b>Run anyway</b>.</li>
+          <li>Leave its window open while you play.</li>
+        </ol>
+      </article>
+      <article class="way">
+        <h3>1. Set it up <small>macOS or Linux</small></h3>
+        <ol>
+          <li>Unzip it. In Terminal, in that folder: <code>sudo ./albion-crafter-link</code> (reading network traffic needs your password).</li>
+          <li>macOS: if it says it can't check the developer, run <code>xattr -d com.apple.quarantine albion-crafter-link</code> once.</li>
+          <li>Linux: it needs libpcap, which most systems have.</li>
+        </ol>
+      </article>
+      <article class="way">
+        <h3>2. Connect the Tracker</h3>
+        <ol>
+          <li>Open the <a href="tracker.html">Tracker</a> and press <b>Connect to the Link</b>. If your browser asks whether this site may reach apps on your device, allow it.</li>
+          <li>Start a run with <b>Track this craft</b> on the Crafting page: what you buy for it and what it sells for go in that run. The rest goes in the ledger.</li>
+          <li>Orders that fill are read from their market mails: open the mails in the game.</li>
+        </ol>
+      </article>
+    </div>
+    <ul class="gets">
+      <li><b>What it reads</b>: Buy now and Sell now at the market, and the mails for your buy and sell orders that fill. Nothing else.</li>
+      <li><b>It only listens.</b> Like the Albion Data Client and the Statistics Analysis Tool, it reads the game's traffic on your computer. It never sends anything to the game or changes it, and uploads nothing: only this site can read what it saw.</li>
+      <li><b>Buy now not picked up?</b> For some accounts the game sends market lists encrypted. Orders that fill are still read, and the Tracker says when this happens.</li>
+      <li><b>Open source</b>: <a href="https://github.com/PoseidonDream/Albion-crafter/tree/main/link" rel="noopener">its code</a>, built by GitHub with a checksum for each download. Free and fan-made, not affiliated with Sandbox Interactive.</li>
+    </ul>
   </section>
 
   <div class="get-cols">
