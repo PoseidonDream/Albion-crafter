@@ -1,21 +1,14 @@
 // Crafting page: rank crafts for the trip you're willing to make (left), work out one item in detail (right).
 import * as C from './calc.js?v=22'; // ?v: a cached older copy can't be mixed in
-import * as M from './market.js?v=4'; // ?v: picks up the sales history with better qualities' prices
-import * as P from './profile.js';
+import * as M from './market.js?v=5'; // ?v: picks up the checks on the API's data
+import * as P from './profile.js?v=2';
 import * as L from './levels.js';
-import * as H from './haul.js?v=22';
+import * as H from './haul.js?v=23';
 import * as I from './i18n.js';
+import { esc, ok, fmt, fmtS, fmt1, pct, cls, dd, debounce, dataAge, readJSON } from './util.js';
 
 /* ---------- helpers ---------- */
 const $ = id => document.getElementById(id);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const ok = n => n != null && Number.isFinite(n);
-const fmt = n => (ok(n) ? Math.round(n).toLocaleString('en-US') : '—');
-const fmtS = n => { if (!ok(n)) return '—'; const r = Math.round(n); return (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r).toLocaleString('en-US'); };
-const fmt1 = n => (ok(n) ? (Math.abs(n) >= 100 ? fmt(n) : n.toFixed(1)) : '—');
-const pct = x => (ok(x) ? (x * 100).toFixed(1) + '%' : '—');
-const cls = n => (!ok(n) ? 'muted' : n > 0 ? 'pos' : n < 0 ? 'neg' : '');
-const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 function ago(t) {
   if (!t) return '';
   const m = Math.max(0, (Date.now() - t) / 60e3);
@@ -25,7 +18,9 @@ function ago(t) {
   return Math.round(m / 1440) + 'd ago';
 }
 const iconUrl = id => `https://render.albiononline.com/v1/item/${encodeURIComponent(id)}.png?size=80&quality=1`;
-const icon = (id, size = '') => `<img class="ic ${size}" src="${iconUrl(id)}" alt="" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">`;
+const icon = (id, size = '') => `<img class="ic ${size}" src="${iconUrl(id)}" alt="" loading="lazy" decoding="async">`;
+// An icon that fails to load is hidden (a listener, not an onerror attribute: the Content Security Policy blocks inline script)
+document.addEventListener('error', e => { if (e.target instanceof HTMLImageElement && e.target.classList.contains('ic')) e.target.style.visibility = 'hidden'; }, true);
 const tierTag = it => `<span class="tier">${it.t}.${it.e}</span>`;
 const STATUS = { profit: ['profit', 'Profitable'], focus: ['focus', 'Only with focus'], loss: ['loss', 'Loss'], nodata: ['nodata', 'No price'] };
 const STATUS_HELP = { profit: 'Makes money even without focus', focus: 'Only makes money if you spend focus', loss: 'Loses money at these prices', nodata: 'Some prices are missing' };
@@ -48,16 +43,13 @@ const detail = new Map();   // 'server|id' -> { q: quality prices, series: 30-da
 const refItems = new Map(); // refined material id -> its refining recipe
 const SLOW_DAYS = 3;        // a batch that takes longer than this to sell gets a warning
 const SOLD_HELP = 'How many sold a day, every quality, on average over the last 7 days (4 weeks if none sold in 7). For items that sell most days: the last 7 days with data.';
-// Market history goes up to the last time a player with the data client looked; say so when that's 2+ days back.
-const dataAge = at => { const d = at ? Math.floor((Date.now() - at) / 864e5) : 0; return d >= 2 ? ` (data ${d} days old)` : ''; };
 // Market data only exists where players with the data client have looked; this says how to add more.
 const gapNote = () => `<p class="note">Prices come from players who browse the market with the Albion Data Client running. Run it, look at the missing items in that city’s market in game, then press Refresh prices. <a href="https://github.com/ao-data/albiondata-client" target="_blank" rel="noopener">Get the Albion Data Client</a></p>`;
 let autoSel = false;
 let fillValue = 100; // last quick-fill level // true while the selection is ours, not the user's: it follows the top of the list
 
 function loadSettings() {
-  let saved = {};
-  try { saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch { /* ignore */ }
+  const saved = readJSON(STORE);
   const s = { ...DEFAULTS, ...saved };
   // Settings version 2: "Sell within" starts at 7 days, so the list ranks what sells in a week, not what a
   // year of sales would earn. Settings saved before that with the box blank get it once; clearing it sticks.
@@ -97,7 +89,7 @@ const REFINE_STORE = 'aoc.refine.v1';
 const REFINE_DEFAULTS = { buyMode: 'order', buyWhere: 'craft', sellBasis: 'listing', sellWhere: 'craft', daily: 0, fee: 400 };
 function refineS() {
   let r = {};
-  try { r = JSON.parse(localStorage.getItem(REFINE_STORE) || '{}') || {}; } catch { /* ignore */ }
+  r = readJSON(REFINE_STORE);
   r = { ...REFINE_DEFAULTS, ...r };
   return {
     ...C.DEFAULTS, premium: S.premium, focus: S.focus, levels: S.levels, fce: S.fce, overrides: S.overrides, maxAge: +S.maxAge,
@@ -145,7 +137,6 @@ const spendOf = (e, b) => b.cost + (S.journals && e.journal && e.journal.value >
 // even one fits, one is shown and `e.over` (what one craft costs, more than your silver) or
 // `e.stuck` ('slow' or 'nodata': not one craft's output sells in time) says why. `e.limit` is the
 // cap that decided ('silver' or 'sales'); `e.cap` the most crafts that sell in time (null: no limit).
-const dd = n => `${fmt(n)} day${+n === 1 ? '' : 's'}`;
 function craftsFor(e, ss) {
   const silver = +S.budget || 0, days = +S.sellDays || 0;
   e.over = e.stuck = e.limit = e.cap = null;
@@ -181,7 +172,7 @@ function routeText(e) {
 function firstVisit() {
   try {
     if (localStorage.getItem('aoc.onboarded')) return false;
-    const saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {};
+    const saved = readJSON(STORE);
     if (Object.keys(saved.levels || {}).length || Object.keys(saved.fce || {}).length) { localStorage.setItem('aoc.onboarded', '1'); return false; }
     return true;
   } catch { return false; }

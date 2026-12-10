@@ -1,20 +1,12 @@
 // Laborers page: for each journal tier, what a laborer brings back for a full journal against
 // selling the full journal, and against buying a full one off the market, with live prices.
 import * as C from './calc.js?v=24'; // ?v: noSales takes the sale
-import * as M from './market.js?v=4'; // ?v: picks up the sales history with better qualities' prices
-import * as P from './profile.js';
+import * as M from './market.js?v=5'; // ?v: picks up the checks on the API's data
+import * as P from './profile.js?v=2';
 import * as I from './i18n.js';
+import { esc, ok, fmt, fmtS, fmt1, cls, debounce, readJSON as read, writeJSON as write } from './util.js';
 
 const $ = id => document.getElementById(id);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const ok = n => n != null && Number.isFinite(n);
-const fmt = n => (ok(n) ? Math.round(n).toLocaleString('en-US') : '—');
-const fmtS = n => (ok(n) ? (Math.round(n) > 0 ? '+' : Math.round(n) < 0 ? '−' : '') + Math.abs(Math.round(n)).toLocaleString('en-US') : '—');
-const fmt1 = n => (ok(n) ? (Math.abs(n) >= 100 ? fmt(n) : n.toFixed(1)) : '—');
-const cls = n => (!ok(n) ? 'muted' : n > 0 ? 'pos' : n < 0 ? 'neg' : '');
-const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
-const read = k => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch { return {}; } };
-const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } };
 
 const SHARED = 'aoc.settings.v1', OWN = 'aoc.laborers.v1';
 const OWN_DEFAULTS = { type: 'WARRIOR', city: 'best', sellBasis: 'listing', happy: 150, budget: 1000000 };

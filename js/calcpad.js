@@ -2,7 +2,10 @@
 // thousands and millions (1.5m), and % after a number ("48000 - 6.5%" takes 6.5% off).
 // Remembers whether it's open and the last few results in this browser.
 
+import { esc } from './util.js';
+
 const KEY = 'aoc.calc.v1';
+const MAX_LEN = 200, MAX_DEPTH = 50; // longer or more deeply nested sums are refused, not worked out
 const WIDE = '(min-width: 1500px)';
 
 /* ---------- the maths (no eval) ---------- */
@@ -11,7 +14,8 @@ export function evaluate(text) {
     .replace(/(\d),(?=\d{3}(?!\d))/g, '$1')        // 12,345 -> 12345
     .replace(/[×xX]/g, '*').replace(/[÷:]/g, '/').replace(/[−–]/g, '-').replace(/\s+/g, '');
   if (!src) return null;
-  let i = 0;
+  if (src.length > MAX_LEN) throw new Error('too long');
+  let i = 0, depth = 0;
   const peek = () => src[i];
   function expr() {
     let left = term();
@@ -33,12 +37,18 @@ export function evaluate(text) {
     return left;
   }
   function factor() {
-    if (peek() === '-') { i++; const f = factor(); return { v: -f.v, pct: f.pct }; }
-    if (peek() === '+') { i++; return factor(); }
+    if (peek() === '-' || peek() === '+') {
+      if (++depth > MAX_DEPTH) throw new Error('too deep');
+      const neg = src[i++] === '-', f = factor();
+      depth--;
+      return neg ? { v: -f.v, pct: f.pct } : f;
+    }
     let v;
     if (peek() === '(') {
       i++;
+      if (++depth > MAX_DEPTH) throw new Error('too deep');
       v = expr().v;
+      depth--;
       if (peek() !== ')') throw new Error('missing )');
       i++;
     } else {
@@ -68,11 +78,12 @@ function store(st) { try { localStorage.setItem(KEY, JSON.stringify(st)); } catc
 function mount() {
   if (document.getElementById('calcpad')) return;
   const st = { open: true, hist: [], ...load() };
+  st.hist = Array.isArray(st.hist) ? st.hist.filter(h => h && typeof h.t === 'string' && Number.isFinite(h.v)).slice(0, 8) : [];
   const keys = ['C', '(', ')', '⌫', '7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '−', '0', '.', '%', '+', 'k', 'm', '='];
   document.body.insertAdjacentHTML('beforeend', `
     <aside class="calcpad" id="calcpad" aria-label="Calculator" hidden>
       <div class="cp-head"><b>Calculator</b><button type="button" class="cp-x" data-cp="close" aria-label="Hide the calculator" title="Hide">×</button></div>
-      <input class="cp-in" type="text" autocomplete="off" spellcheck="false" aria-label="Sum to work out" placeholder="1250 × 48 − 6.5%">
+      <input class="cp-in" type="text" maxlength="200" autocomplete="off" spellcheck="false" aria-label="Sum to work out" placeholder="1250 × 48 − 6.5%">
       <div class="cp-out" aria-live="polite"><span class="cp-val">0</span><button type="button" class="cp-copy" data-cp="copy" title="Copy the result">Copy</button></div>
       <div class="cp-chips" title="Take off the market tax and fees">
         <button type="button" data-cp-add="-4%" title="Sell now with Premium: 4% tax">−4%</button>
@@ -101,7 +112,7 @@ function mount() {
   }
   function safe(t) { try { return { v: evaluate(t) }; } catch (e) { return { err: t.trim() ? 'Check the sum' : '' }; } }
   function renderHist() {
-    box.querySelector('.cp-hist').innerHTML = st.hist.map((h, i) => `<li><button type="button" data-cp-hist="${i}" title="Use this result"><span>${escape(h.t)}</span><b>${format(h.v)}</b></button></li>`).join('');
+    box.querySelector('.cp-hist').innerHTML = st.hist.map((h, i) => `<li><button type="button" data-cp-hist="${i}" title="Use this result"><span>${esc(h.t)}</span><b>${format(h.v)}</b></button></li>`).join('');
   }
   function commit() {
     const r = safe(input.value);
@@ -149,7 +160,6 @@ function mount() {
   layout();
   show();
 }
-const escape = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 if (typeof document !== 'undefined') {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();

@@ -1,5 +1,5 @@
 // Light/dark switch in the header. Dark is the default; the choice is kept in this browser.
-// Each page's <head> applies a saved choice before drawing, so the other theme never flashes.
+// js/boot.js, first in each page's <head>, applies a saved choice before drawing, so the other theme never flashes.
 const KEY = 'aoc.theme';
 const root = document.documentElement;
 const current = () => (root.dataset.theme === 'light' ? 'light' : 'dark');

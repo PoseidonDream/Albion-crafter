@@ -1,21 +1,15 @@
 // Refining planner: one resource at a time, every tier and enchantment, with live prices.
 import * as C from './calc.js?v=22'; // ?v: a cached older copy can't be mixed in
-import * as M from './market.js?v=4'; // ?v: picks up the sales history with better qualities' prices
-import * as P from './profile.js';
+import * as M from './market.js?v=5'; // ?v: picks up the checks on the API's data
+import * as P from './profile.js?v=2';
 import * as L from './levels.js';
-import * as H from './haul.js?v=22';
+import * as H from './haul.js?v=23';
 import * as I from './i18n.js';
+import { esc, ok, fmt, fmtS, fmt1, pct, cls, dd, debounce, dataAge, readJSON as read, writeJSON as write } from './util.js';
 
 /* ---------- helpers ---------- */
 const $ = id => document.getElementById(id);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const ok = n => n != null && Number.isFinite(n);
-const fmt = n => (ok(n) ? Math.round(n).toLocaleString('en-US') : '—');
-const fmtS = n => (ok(n) ? (Math.round(n) > 0 ? '+' : Math.round(n) < 0 ? '−' : '') + Math.abs(Math.round(n)).toLocaleString('en-US') : '—');
-const fmt1 = n => (ok(n) ? (Math.abs(n) >= 100 ? fmt(n) : n.toFixed(1)) : '—');
 const fmtS1 = n => (ok(n) ? (Math.abs(n) >= 100 ? fmtS(n) : (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toFixed(1)) : '—');
-const pct = x => (ok(x) ? (x * 100).toFixed(1) + '%' : '—');
-const cls = n => (!ok(n) ? 'muted' : n > 0 ? 'pos' : n < 0 ? 'neg' : '');
 // Selling to a buy order that pays far more than it sold for lately (calc marks it `jump`): shown, not changed
 const jumpText = (name, x) => {
   const r = (x.p / x.jump.avg).toFixed(1), w = x.jump.aw ? '4 weeks' : '7 days';
@@ -23,7 +17,6 @@ const jumpText = (name, x) => {
     ? `The Black Market pays ${fmt(x.p)} for ${name} now, ${r} times what it paid on average over the last ${w} (${fmt(x.jump.avg)}): the price jumped lately and may fall back before you sell.`
     : `The top buy order for ${name} in ${x.city} is ${fmt(x.p)}, ${r} times what it sold for there on average over the last ${w} (${fmt(x.jump.avg)}): the price jumped lately and may fall back before you sell.`;
 };
-const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 function ago(t) {
   if (!t) return '';
   const m = Math.max(0, (Date.now() - t) / 60e3);
@@ -41,8 +34,6 @@ const RESOURCES = [
   { key: 'ore', name: 'Metal bars', raw: 'ore' }, { key: 'wood', name: 'Planks', raw: 'logs' }, { key: 'fiber', name: 'Cloth', raw: 'fiber' },
   { key: 'hide', name: 'Leather', raw: 'hide' }, { key: 'rock', name: 'Stone blocks', raw: 'stone' }
 ];
-const read = k => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch { return {}; } };
-const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } };
 
 let D = null, shared = null, own = null, MK = null, loading = null;
 let fillValue = 100; // last quick-fill level
@@ -71,12 +62,9 @@ function settings(extra = {}) {
   };
 }
 const nameOf = id => D.names[id.replace(/@\d$/, '')] || id;
-// Market history goes up to the last time a player with the data client looked; say so when that's 2+ days back.
-const dataAge = at => { const d = at ? Math.floor((Date.now() - at) / 864e5) : 0; return d >= 2 ? ` (data ${d} days old)` : ''; };
 const resOf = it => it.c.replace('refine_', '');
 const tag = it => `<span class="tag skip mono">${it.t}.${it.e}</span>`;
 const UNITS = 1000; // refines shown when neither silver nor days are set, or a price is missing
-const dd = n => `${fmt(n)} day${+n === 1 ? '' : 's'}`;
 // How many refines: as many as your silver pays for (materials and station fees), and no more than
 // the sell city sells in the days you set. Returns { N, limit } with the cap that decided ('silver'
 // or 'sales'); { N: 1, over } when one refine costs more than the silver; { N: 1, stuck } ('slow' or

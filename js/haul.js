@@ -1,13 +1,9 @@
 // Hauling, shared by the crafting and refining pages: what the materials cost if you buy all of
 // them in one city, how much the load weighs, and which mount carries it for the least silver.
 import * as C from './calc.js?v=22'; // ?v: a cached older copy can't be mixed in
+import { esc, ok, fmt, fmtS, cls } from './util.js';
 
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const ok = n => n != null && Number.isFinite(n);
-const fmt = n => (ok(n) ? Math.round(n).toLocaleString('en-US') : '—');
-const fmtS = n => { if (!ok(n)) return '—'; const r = Math.round(n); return (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r).toLocaleString('en-US'); };
 const fmt1 = n => (ok(n) ? (Math.abs(n) >= 100 ? fmt(n) : (Math.round(n * 10) / 10).toLocaleString('en-US')) : '—');
-const cls = n => (!ok(n) ? 'muted' : n > 0 ? 'pos' : n < 0 ? 'neg' : '');
 export const kgText = kg => (kg >= 100 ? fmt(kg) : (Math.round(kg * 10) / 10).toLocaleString('en-US')) + ' kg';
 
 // Table: for each city, the cost of buying every material there and the profit that gives.
