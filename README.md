@@ -6,6 +6,12 @@
 · [Laborers](https://poseidondream.github.io/Albion-crafter/laborers.html)
 · [Tracker](https://poseidondream.github.io/Albion-crafter/tracker.html)
 
+**⬇ [Download the app](https://poseidondream.github.io/Albion-crafter/app.html)** for Windows, Mac, Linux, Android,
+iPhone and iPad. It installs straight from the site: no app store, no GitHub download, about 3 MB, and it works without a
+connection.
+
+<a href="https://poseidondream.github.io/Albion-crafter/app.html"><img src="img/shot-wide-tracker.jpg" width="640" alt="The Tracker in the Albion Crafter app"></a>
+
 A crafting profit calculator for Albion Online that covers everything you can craft or refine:
 weapons, armor, off-hands, bags, capes, tools, gatherer gear, potions, food, cooking ingredients,
 butchering, refining, mounts and furniture. Every tier (T1–T8) and enchantment (.0–.4) is included,
@@ -378,15 +384,20 @@ reminds you when there's no backup from the last 7 days, and asks the browser to
 
 ## Use it as an app
 
-The site installs as an app on a computer or phone and opens without a connection:
+**[Download the app](https://poseidondream.github.io/Albion-crafter/app.html)**, or press **Download app** at the top of
+any page. The site installs as an app on a computer or phone and opens without a connection. There's nothing to get
+from an app store or GitHub: it installs from the site and updates itself when the site changes.
 
-- **Computer or Android**: press **Install app** at the top (Chrome or Edge), or *Install* in the browser's menu.
-  It opens in its own window, with shortcuts to the Tracker, Refining and Trade.
-- **iPhone or iPad**: in Safari, *Share*, then *Add to Home Screen*.
+- **Windows, Mac, Linux, Chromebook, Android (Chrome or Edge)**: **Download app** asks the browser to install it
+  straight away. It opens in its own window, with shortcuts to the Tracker, Refining and Trade.
+- **iPhone or iPad**: in Safari, *Share*, then *Add to Home Screen*. **Mac with Safari**: *File*, then *Add to Dock*.
+- **Firefox on a computer** may not offer to install sites; the download page says to use Chrome, Edge or Safari.
 - **Offline**: every page opens once you've opened the site online. The Tracker works fully offline; the other pages
   use the prices saved the last time they loaded.
 
-The installed app and the browser share the same records and settings.
+On a computer or Android, the installed app and the browser share the same records and settings. On iPhone and iPad the
+app keeps its own, so move Tracker records into it with a backup file. The download page shows the steps for the
+device it's opened on first, and a QR code to open it on a phone.
 
 ## How it's worked out
 
@@ -451,11 +462,13 @@ js/i18n.js            English / Turkish
 trade.html, js/trade.js        trade between cities
 laborers.html, js/laborers.js  laborers and journals
 js/profile-page.js    your levels page
+app.html, js/download.js       download the app: install button and steps for each device
 tracker.html, js/tracker.js    tracker: runs, ledger, backup file
 js/ledger.js          tracker records: taxes and fees, totals, checking saved and restored data, backup file, CSV
 sw.js                 service worker: keeps the site's files so it opens offline
 manifest.webmanifest  app name, icons and shortcuts for installing
 icons/                app icons
+img/                  screenshots (download page and install dialog) and the download page's QR code
 data/items.json       recipes, names, weights, mounts, enchant upgrades, journal loot and city bonuses, generated
 data/names-tr.json    Turkish item and specialization names, generated
 tools/build-data.mjs  rebuilds data/items.json and data/names-tr.json from the game's data files
@@ -520,7 +533,7 @@ way. To check a change, `npm test` runs `tools/test-security.mjs` with the rest.
 Browsers keep a copy of each page for a while, so every page asks for `version.json` when it opens. If the version
 there differs from the one written in the page (`<meta name="site-version">` at the top of each HTML file, read by
 `js/boot.js`), the page loads itself again from a fresh address (`?v=N`), so nobody stays on an old copy after an
-update. When you change the site, raise the number in `version.json` and in all six pages together, and bump the `?v=`
+update. When you change the site, raise the number in `version.json` and in all seven pages together, and bump the `?v=`
 of any script you changed (and of the files that import it).
 
 The service worker (`sw.js`) is registered as `sw.js?v=<site version>`, so a new version installs it again: it fetches

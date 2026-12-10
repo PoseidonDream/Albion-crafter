@@ -10,7 +10,7 @@
 // Market prices come from another site and aren't touched here: the pages keep their own copy in the
 // browser's storage. Nothing here sends anything anywhere.
 const CACHE = 'aoc-v1';
-const PAGES = ['./', 'index.html', 'refining.html', 'trade.html', 'laborers.html', 'tracker.html', 'profile.html'];
+const PAGES = ['./', 'index.html', 'refining.html', 'trade.html', 'laborers.html', 'tracker.html', 'profile.html', 'app.html'];
 const EXTRA = ['manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'data/items.json', 'data/names-tr.json'];
 const NEVER = ['version.json', 'sw.js'];      // always asked for fresh
 const PAGE_WAIT = 4000, FILE_WAIT = 8000;     // slower than this online: use the kept copy, if there is one

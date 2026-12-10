@@ -464,3 +464,51 @@ details.cmp{padding:0 12px}
 .toast .linkbtn{color:#7cc4e4}
 @media (max-width:1499px){.toast{bottom:80px}}
 #run,#run .sec,#ledgerView .card{grid-template-columns:minmax(0,1fr)} /* wide tables scroll inside, not the page */
+
+/* "Download app" in every header (hidden inside the installed app), and the download page app.html */
+.bar .app-btn{display:inline-flex;align-items:center;gap:6px;text-decoration:none;padding:7px 12px;order:9} /* last: next to TR and Light */
+.bar .app-btn:hover{background:rgba(124,196,228,.12)}
+.bar .app-btn[aria-current="page"]{background:rgba(124,196,228,.16)}
+.app-btn svg,.btn.big svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.in-app .app-btn{display:none}
+/* Phones: in the logo's row, which has room on the right, instead of a row of its own under the controls */
+@media (max-width:640px){
+  .bar-in{position:relative}
+  .logo{min-height:38px;display:inline-flex;align-items:center}
+  .bar .app-btn{position:absolute;top:8px;right:12px;min-height:38px;padding:6px 11px}
+}
+.get-app{max-width:1180px}
+.hero{display:flex;flex-wrap:wrap;gap:20px 28px;align-items:center;justify-content:space-between;padding:24px 26px}
+.hero-main{display:flex;gap:20px;align-items:flex-start;flex:1 1 520px;min-width:0}
+.hero-icon{width:88px;height:88px;border-radius:20px;flex:none;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.hero-text{display:grid;gap:12px;min-width:0}
+.hero h1{font-size:28px}
+.lede{margin:0;color:var(--soft);font-size:15.5px;line-height:1.5;max-width:62ch}
+.get-ctl{display:flex;flex-wrap:wrap;gap:10px}
+.btn.big{min-height:46px;padding:10px 20px;font-size:15.5px;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+.btn.big svg{width:18px;height:18px}
+.get-state{margin:0;color:var(--muted);font-size:13.5px;line-height:1.45}
+.qr{margin:0;display:grid;gap:8px;justify-items:center;text-align:center;max-width:190px}
+.qr img{background:#fff;border-radius:10px;padding:8px;width:148px;height:148px}
+.qr figcaption{font-size:12.5px;color:var(--muted)}
+.ways{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.way{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--panel2);min-width:0}
+.way.mine{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.way h3{font-size:15px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
+.way h3 small{color:var(--muted);font-weight:500;font-size:12.5px;font-family:Inter,system-ui,sans-serif}
+.this-dev{font-family:Inter,system-ui,sans-serif;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent-ink);background:var(--accent);border-radius:4px;padding:1px 6px}
+.way ol{margin:8px 0 0;padding-left:20px;display:grid;gap:6px;color:var(--soft);font-size:13.5px;line-height:1.45}
+.ios-share{width:15px;height:15px;vertical-align:-2px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.get-cols{display:grid;gap:14px}
+@media (min-width:900px){.get-cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.gets{margin:0;padding-left:18px;display:grid;gap:8px;color:var(--soft);font-size:14px;line-height:1.45}
+.gets b{color:var(--text)}
+.shots{display:grid;gap:16px;grid-template-columns:minmax(0,3fr) minmax(0,1fr);align-items:start}
+.shot{margin:0;display:grid;gap:6px}
+.shot img{width:100%;height:auto;border-radius:8px;border:1px solid var(--line)}
+.shot figcaption{font-size:12.5px;color:var(--muted)}
+@media (max-width:640px){
+  .shots{grid-template-columns:1fr}.shot.narrow{max-width:280px}
+  .hero{padding:18px 16px}.hero-main{flex-direction:column;gap:14px}.hero h1{font-size:24px}
+  .hero-icon{width:64px;height:64px;border-radius:15px}
+}
