@@ -5,6 +5,7 @@ import * as P from './profile.js?v=2';
 import * as L from './levels.js';
 import * as H from './haul.js?v=23';
 import * as I from './i18n.js';
+import * as T from './ledger.js?v=1';
 import { esc, ok, fmt, fmtS, fmt1, pct, cls, dd, debounce, dataAge, readJSON } from './util.js';
 
 /* ---------- helpers ---------- */
@@ -1010,7 +1011,7 @@ function renderBench() {
     </section>
 
     <section class="sec">
-      <div class="sec-head"><h3>Your trip: ${fmt(N)} craft${N === 1 ? '' : 's'}</h3><span class="note">${esc(routeText(e))}</span></div>
+      <div class="sec-head"><h3>Your trip: ${fmt(N)} craft${N === 1 ? '' : 's'}</h3><span class="ctl" style="flex-wrap:wrap"><span class="note">${esc(routeText(e))}</span><button type="button" class="btn" data-track title="Start a run on the Tracker with these buys filled in, to record what it really costs and sells for">Track this craft</button></span></div>
       ${e.over ? `<p class="callout">One craft costs ${fmt(e.over)}, more than the ${fmt(S.budget)} silver you set, so this shows one craft.</p>` : ''}
       ${e.stuck ? `<p class="callout">${e.stuck === 'nodata' ? `No sales data for ${esc(it.name)} in ${esc(sellCity)}, so none counts as selling within ${dd(S.sellDays)}.` : `Only about ${fmt1(e.perDay * S.sellDays)} ${esc(it.name)} sell in ${dd(S.sellDays)} in ${esc(sellCity)}, less than one craft makes.`} This shows one craft.</p>` : ''}
       ${e.limit === 'sales' ? `<p class="note">All that sells in ${dd(S.sellDays)} in ${esc(sellCity)} (${fmt1(e.perDay)} a day)${+S.budget > 0 ? `; your ${fmt(S.budget)} silver would buy more` : ''}.</p>` : ''}
@@ -1136,6 +1137,36 @@ function onBenchClick(ev) {
   if (ex) { S.extra = +ex.dataset.extra; bench.picks = {}; save(); writeSegs(); recompute(); return; }
   const fill = t.closest('[data-fill]');
   if (fill) quickFill(fill.dataset.fill);
+  if (t.closest('[data-track]')) trackCraft();
+}
+
+// Start a run on the Tracker with this trip's buys, station fee, journals and focus filled in, and its
+// estimate to compare against. Order prices go in without the 2.5% fee: the Tracker adds it.
+function trackCraft() {
+  const it = byId.get(S.sel);
+  if (!it) return;
+  const e = trip(it, +S.extra, bench.picks, bench.sellPin), b = e.b;
+  const j = e.journal, jOn = !!(S.journals && j && j.value > 0), jCount = jOn ? Math.floor(b.journalCount + 1e-9) : 0;
+  const before = u => (u.how === 'order' ? u.u / (1 + C.SETUP_FEE) : u.u);
+  const city = c => (T.CITIES.includes(c) ? c : '');
+  const rows = b.rows.map(r => {
+    const u = r.unit;
+    if (!u) return { item: r.id, label: nm(r.id), qty: r.buy, price: 0, city: '', how: 'now' };
+    return { item: r.id, label: nm(r.id), qty: r.buy, price: Math.round(before(u)), city: city(u.city), how: u.how === 'manual' ? '' : u.how === 'order' ? 'order' : 'now' };
+  });
+  const sale = e.sale, home = e.craftCity === 'custom' ? 'Hideout' : e.craftCity;
+  const { run, entries } = T.runFromTrip({
+    name: `${it.name} ${it.t}.${it.e} × ${fmt(b.N)}`, item: it.id, prem: S.premium, rows, station: b.extra, focus: b.focusUsed,
+    journals: jCount > 0 ? { item: j.id + '_EMPTY', label: nm(j.id + '_EMPTY'), n: jCount, price: Math.round(before(j.empty)), city: city(j.empty.city) || city(home), how: j.empty.how } : null,
+    plan: { crafts: b.N, items: b.items, mat: b.mat, station: b.extra, jBuy: jCount * (jOn ? j.empty.u : 0), jSell: jCount * (jOn ? j.full.net : 0),
+      revenue: sale ? b.revenue : 0, left: b.leftValue, profit: e.priced ? b.profit : 0, focus: b.focusUsed, price: sale ? sale.p : 0,
+      sellCity: sale ? city(sale.city) : '', sellHow: sale ? (sale.basis === 'buyorder' ? 'now' : 'order') : '', craftCity: home, est: !!e.priced }
+  });
+  const db = T.load();
+  if (db.runs.length >= T.MAX_RUNS || db.entries.length + entries.length > T.MAX_ENTRIES) { alert(I.tr('The Tracker is full. Delete old runs there first.')); return; }
+  db.runs.push(run); db.entries.push(...entries);
+  if (!T.save(db)) { alert(I.tr('Couldn’t save: browser storage is off or full.')); return; }
+  location.href = 'tracker.html#run=' + run.id;
 }
 
 function quickFill(kind) {

@@ -1,0 +1,53 @@
+Albion Crafter Link
+===================
+
+Fills in the Albion Crafter Tracker from the game while you play, so you don't type your buys and sales:
+
+  - materials you buy: Buy now, and buy orders that fill
+  - what your crafts sell for: sell orders that fill, and Sell now
+
+It only listens to the game's traffic on this computer, the way the Albion Data Client and the Statistics
+Analysis Tool do. It never sends anything to the game, never changes what the game sends, and uploads nothing.
+What it saw stays on this computer: the Tracker page in your browser reads it from http://127.0.0.1:47811.
+
+
+Windows
+-------
+1. Install Npcap from https://npcap.com (the default options are fine). If you already use the Albion Data
+   Client, you have it.
+2. Unzip and run AlbionCrafterLink.exe. Windows may say it protected your PC because the program isn't signed:
+   click "More info", then "Run anyway".
+3. Leave its window open while you play.
+
+macOS
+-----
+1. Unzip. In Terminal, go to the folder and run:   sudo ./albion-crafter-link
+   (macOS asks for your password: reading network traffic needs it.)
+   If macOS says it can't check the developer, run once:   xattr -d com.apple.quarantine albion-crafter-link
+
+Linux
+-----
+1. You need libpcap (most systems have it). Run:   sudo ./albion-crafter-link
+   Or give it the capture permission once and run it as yourself:
+   sudo setcap cap_net_raw,cap_net_admin=eip ./albion-crafter-link
+
+
+Then
+----
+1. Open the Tracker: https://poseidondream.github.io/Albion-crafter/tracker.html (or the Albion Crafter app)
+   and press "Connect to the Link". If the browser asks whether the site may reach apps on your device, allow it.
+2. Start a run from the Crafting page with "Track this craft": what you buy for it, and what it sells for, goes
+   into that run. Anything no open run uses goes in the ledger.
+3. Sell and buy orders that fill are read from their market mails: open the mails in the game.
+
+Good to know
+------------
+- Start the Link before the game, or change zone once it's running, so it knows where you are.
+- For some accounts the game sends market lists encrypted; then Buy now and Sell now can't be read (orders that
+  fill still are). The Tracker tells you when this happens.
+- When it starts, the Link fetches the newest list of the game's operations from the Albion Data Project on
+  GitHub, so it keeps working after game updates. Start it with -no-update to skip that.
+- What it saw is kept in its folder (Windows: %APPDATA%\AlbionCrafterLink). Delete the folder to clear it.
+- To try the Tracker without the game: start it with -demo. Its made-up trades go to a run called "Link demo".
+
+Source code: https://github.com/PoseidonDream/Albion-crafter/tree/main/link

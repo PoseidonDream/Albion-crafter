@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://render.albiononline.com; connect-src 'self' https://europe.albion-online-data.com https://west.albion-online-data.com https://east.albion-online-data.com http://127.0.0.1:47811; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="site-version" content="36">
+<script src="js/boot.js?v=2"></script>
+<title>Tracker · Albion Crafter</title>
+<meta name="description" content="Track what your Albion Online crafting really costs and makes: materials, station fees, market tax, transport, journals and focus, run by run and day by day.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2313202b'/%3E%3Cpath d='M9 23l9-9m-4-4l8 8m-12 5l-2 2m14-14l3-3' stroke='%237cc4e4' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#081017">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/v2.css?v=14">
+</head>
+<body>
+<header class="bar">
+  <div class="bar-in">
+    <div class="brand">
+      <a class="logo" href="index.html">Albion Crafter</a>
+      <nav class="nav" aria-label="Pages">
+        <a href="index.html">Crafting</a>
+        <a href="refining.html">Refining</a>
+        <a href="trade.html">Trade</a>
+        <a href="laborers.html">Laborers</a>
+        <a href="tracker.html" aria-current="page">Tracker</a>
+        <a href="profile.html">Your levels</a>
+      </nav>
+    </div>
+    <div class="bar-right">
+      <a class="btn app-btn" href="app.html" data-install data-no-tr title="Install Albion Crafter as an app: its own window, works without a connection"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10"/></svg>Download app</a>
+      <span class="saved" id="saved" role="status" aria-live="polite" title="Your records are saved in this browser"></span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <section class="panel controls" aria-label="Tracker">
+    <div class="field">
+      <span class="lbl">Show</span>
+      <div class="seg" role="group" aria-label="Show">
+        <button type="button" data-view="runs">Runs</button>
+        <button type="button" data-view="ledger">Ledger</button>
+      </div>
+    </div>
+    <div class="field">
+      <span class="lbl">Backup file</span>
+      <div class="ctl">
+        <button type="button" class="btn" id="exportBtn">Download backup</button>
+        <button type="button" class="btn quiet" id="importBtn">Restore from a file</button>
+        <input type="file" id="importFile" accept=".json,application/json" hidden>
+      </div>
+    </div>
+    <p class="note" id="backupNote" style="flex-basis:100%"></p>
+  </section>
+  <section class="panel card gamelink" id="gameLink" aria-label="From the game" data-no-tr></section>
+  <p class="callout warn" id="backupWarn" hidden>Your records are kept only in this browser. Clearing site data, a private window or another device starts empty, so download a backup now and then.</p>
+  <div class="callout" id="importBox" role="region" aria-label="Restore from a file" hidden></div>
+
+  <div class="layout tracker" id="runsView">
+    <section class="panel list-card" aria-label="Runs">
+      <div class="list-head">
+        <div class="card-head"><h2>Runs</h2><button type="button" class="btn fill" id="newRun">New run</button></div>
+        <div class="seg" role="group" aria-label="Which runs" id="runFilter">
+          <button type="button" data-list="all">All</button>
+          <button type="button" data-list="open">Open</button>
+          <button type="button" data-list="done">Done</button>
+        </div>
+      </div>
+      <div class="list-body" id="runList"></div>
+    </section>
+    <section class="panel card" id="run" aria-label="Selected run"></section>
+  </div>
+
+  <div class="stack" id="ledgerView" hidden>
+    <section class="panel controls" aria-label="Ledger filters">
+      <div class="field"><span class="lbl">Period</span><div class="seg" role="group" aria-label="Period" id="ledPeriod"></div></div>
+      <div class="field"><span class="lbl">Totals per</span><div class="seg" role="group" aria-label="Totals per" id="ledBy"></div></div>
+      <div class="field"><label class="lbl" for="ledCat">What</label><select id="ledCat"></select></div>
+      <div class="field"><label class="lbl" for="ledRun">Run</label><select id="ledRun"></select></div>
+      <div class="field" style="flex:1 1 200px"><label class="lbl" for="ledQ">Find</label><input type="search" id="ledQ" placeholder="item, note or run" autocomplete="off" maxlength="80"></div>
+      <button type="button" class="btn quiet" id="csvBtn">Download as a spreadsheet</button>
+    </section>
+    <section class="panel card" aria-label="Totals"><div id="ledSum"></div><div id="ledGroups"></div></section>
+    <section class="panel card" aria-label="Add an entry"><div class="card-head"><h2>Add an entry</h2><span class="note">For anything outside a run too: a mount, a repair, silver you were paid.</span></div><div id="ledAddBox"></div></section>
+    <section class="panel card" aria-label="Every entry">
+      <div class="card-head"><h2>Every entry</h2><span class="note" id="ledCount"></span></div>
+      <div id="ledList" class="ents"></div>
+      <div class="more-row"><button type="button" class="btn quiet" id="ledMore" hidden>Show more</button></div>
+    </section>
+  </div>
+</div>
+
+<datalist id="itemNames"></datalist>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toastText"></span><button type="button" class="linkbtn" id="toastUndo">Undo</button></div>
+
+<script type="module" src="js/tracker.js?v=1"></script>
+<script type="module" src="js/calcpad.js?v=2"></script>
+<script type="module" src="js/theme.js"></script>
+</body>
+</html>
