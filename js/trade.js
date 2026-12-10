@@ -1,20 +1,12 @@
 // Trade page: buy in one city, carry it, sell in another. Ranks items by profit per trip with the
 // mount, silver and sales you have.
 import * as C from './calc.js?v=22';
-import * as M from './market.js?v=4'; // ?v: picks up the sales history with better qualities' prices
-import * as P from './profile.js';
+import * as M from './market.js?v=5'; // ?v: picks up the checks on the API's data
+import * as P from './profile.js?v=2';
 import * as I from './i18n.js';
+import { esc, ok, fmt, fmtS, fmt1, pct, debounce, readJSON as read, writeJSON as write } from './util.js';
 
 const $ = id => document.getElementById(id);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const ok = n => n != null && Number.isFinite(n);
-const fmt = n => (ok(n) ? Math.round(n).toLocaleString('en-US') : '—');
-const fmtS = n => (ok(n) ? (Math.round(n) > 0 ? '+' : Math.round(n) < 0 ? '−' : '') + Math.abs(Math.round(n)).toLocaleString('en-US') : '—');
-const fmt1 = n => (ok(n) ? (Math.abs(n) >= 100 ? fmt(n) : n.toFixed(1)) : '—');
-const pct = x => (ok(x) ? (x * 100).toFixed(1) + '%' : '—');
-const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
-const read = k => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch { return {}; } };
-const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } };
 
 const SHARED = 'aoc.settings.v1', OWN = 'aoc.trade.v1', SHOW = 100;
 const OWN_DEFAULTS = { cat: 'refined', tiers: [4, 5, 6], enchants: [0, 1], buyMode: 'instant', sellBasis: 'listing', mount: 'T8_MOUNT_OX', kg: 3200, budget: 5000000, days: 3, sort: 'trip' };

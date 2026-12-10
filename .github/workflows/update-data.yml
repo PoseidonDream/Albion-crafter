@@ -4,17 +4,26 @@ name: Update recipe data
 on:
   workflow_dispatch:
 
-permissions:
-  contents: write
+# Nothing by default; the one job below gets only what it needs.
+permissions: {}
+
+# One update at a time: a second run waits instead of racing the first to push.
+concurrency:
+  group: update-data
+  cancel-in-progress: false
 
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # to commit the new data files
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # The generator refuses ids that aren't plain game ids and strips markup from names before writing.
       - name: Rebuild data/items.json and data/names-tr.json from ao-bin-dumps
         run: node tools/build-data.mjs
       - name: Run tests

@@ -38,6 +38,28 @@ async function load() {
 
 const arr = v => (v == null ? [] : Array.isArray(v) ? v : [v]);
 
+// The dumps come from outside this repository. Before anything is written, every id must be a plain game id
+// (the site uses them as keys, in links and in API requests) and names lose any markup, so no name the site
+// shows can turn into HTML.
+const ID = /^[A-Z0-9_@]{1,80}$/;
+const cleanName = v => String(v).replace(/<[^>]*>/g, '').replace(/[<>\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim();
+function checkIds(data) {
+  const bad = [];
+  const id = (x, where) => { if (typeof x !== 'string' || !ID.test(x)) bad.push(`${where}: ${JSON.stringify(x).slice(0, 60)}`); };
+  for (const it of data.items) {
+    id(it.id, 'item');
+    for (const [r] of it.r || []) id(r, 'material of ' + it.id);
+    if (it.j) id(it.j[0], 'journal of ' + it.id);
+    if (it.up) id(it.up[0], 'upgrade of ' + it.id);
+  }
+  for (const k of Object.keys(data.names)) id(k, 'name');
+  for (const k of Object.keys(data.weights)) id(k, 'weight');
+  for (const [k, j] of Object.entries(data.journals)) { id(k, 'journal'); for (const [x] of j.loot || []) id(x, 'loot of ' + k); }
+  for (const m of data.mounts) id(m.id, 'mount');
+  if (bad.length) throw new Error(`Unexpected ids in the game data, nothing written:\n${bad.slice(0, 20).join('\n')}`);
+}
+const cleanAll = o => { for (const k of Object.keys(o)) o[k] = cleanName(o[k]); return o; };
+
 // Cluster ids in craftingmodifiers.json, mapped to the names the market API uses.
 const CLUSTERS = {
   '0000': 'Thetford', '1000': 'Lymhurst', '2000': 'Bridgewatch', '3004': 'Martlock', '4000': 'Fort Sterling',
@@ -266,6 +288,8 @@ async function main() {
     groups: GROUPS.map(([key, name, cats]) => ({ key, name, cats: cats.map(([k, n]) => ({ key: k, name: n })) })),
     lines: LINES, specs: specNames, cities, names: nameMap, weights, mounts, journals, items: out
   };
+  checkIds(data);
+  cleanAll(data.names); cleanAll(data.specs);
   await mkdir(join(ROOT, 'data'), { recursive: true });
   const json = JSON.stringify(data);
   await writeFile(join(ROOT, 'data', 'items.json'), json);
@@ -282,6 +306,7 @@ async function main() {
   // and the specializations' Turkish names, keyed "line|spec" like data.specs
   const trOf = id => tr[id] || tr[id.replace(/@\d+$/, '')];
   Object.assign(tr, specNamesTr(specNames, specItem, loc, trOf));
+  cleanAll(tr);
   await writeFile(join(ROOT, 'data', 'names-tr.json'), JSON.stringify(tr));
   const per = {};
   for (const x of out) per[x.c] = (per[x.c] || 0) + 1;

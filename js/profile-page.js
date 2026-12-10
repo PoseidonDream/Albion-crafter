@@ -1,16 +1,15 @@
 // "Your levels": every mastery and specialization on one page, saved in the browser.
 import * as C from './calc.js';
-import * as P from './profile.js';
+import * as P from './profile.js?v=2';
 import * as L from './levels.js?v=2'; // ?v: load the new copy even if an old one is cached
 import * as I from './i18n.js';
+import { esc, debounce, readJSON } from './util.js';
 
 const $ = id => document.getElementById(id);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clamp = v => Math.min(100, Math.max(0, Math.floor(+v || 0)));
-const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 
 const STORE = 'aoc.settings.v1', ONBOARD = 'aoc.onboarded';
-const read = () => { try { return JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch { return {}; } };
+const read = () => readJSON(STORE);
 
 let D = null, S = null;
 const groups = [];   // [{ key, name, lines: [{ line, name, specs: [{ spec, name }] }] }]

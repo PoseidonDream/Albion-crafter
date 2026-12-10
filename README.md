@@ -396,6 +396,8 @@ js/levels.js          quick fill for Destiny Board levels, levels links
 js/haul.js            buy everything in one city, mount picker
 js/calcpad.js         the calculator on the right
 js/theme.js           the light / dark switch
+js/boot.js            first in every page: the saved theme, and loading a newer version of the site
+js/util.js            helpers every page shares: escaping, number formats, saved settings
 js/i18n.js            English / Turkish
 trade.html, js/trade.js        trade between cities
 laborers.html, js/laborers.js  laborers and journals
@@ -404,6 +406,7 @@ data/items.json       recipes, names, weights, mounts, enchant upgrades, journal
 data/names-tr.json    Turkish item and specialization names, generated
 tools/build-data.mjs  rebuilds data/items.json and data/names-tr.json from the game's data files
 tools/test-calc.mjs   tests for the math
+tools/test-security.mjs  tests for how outside data is handled (API, pasted data, saved settings, the calculator)
 ```
 
 ### After a game patch
@@ -415,6 +418,8 @@ node tools/build-data.mjs
 ```
 
 Or on GitHub, run the **Update recipe data** workflow from the **Actions** tab. It rebuilds `data/items.json` and commits it if anything changed.
+The generator stops without writing anything if an id in the game files isn't a plain game id, and strips any markup
+from names.
 
 Tests (Node 18 or newer):
 
@@ -425,10 +430,35 @@ npm test
 Market data © the Albion Online Data Project contributors. Albion Online is a trademark of Sandbox Interactive GmbH;
 this is a fan-made tool and isn't affiliated with them.
 
+## Security
+
+The site is static and has no accounts or server of its own. What it protects against:
+
+- **Content Security Policy** on every page: scripts run only from the site itself (no inline script, no `eval`), data
+  is fetched only from the site and the three Albion Online Data Project servers, images only from the site and the
+  game's icon server, and no plugins, `<base>` changes or form posts. Script that got into a page some other way
+  would not run.
+- **No referrer**: other sites (the price API, Google Fonts, the icon server) aren't told which page you were on.
+- **Text is escaped**: every name, city and price is escaped before it goes into a page, including names from the game
+  files and anything typed or pasted.
+- **Outside data is checked**: the price API's answers and data pasted by hand keep only real item ids and the markets
+  asked for, and prices must be positive and below a trillion, so a bad answer can't add keys to every object on the
+  page (prototype pollution) or show nonsense. Pasted data is limited to 5 million characters. A request that hangs
+  is given up after 45 seconds and retried. Requests send no cookies.
+- **Saved settings are checked** when read: anything that isn't the expected shape is ignored, and a saved character
+  brings back only its own settings. Character names like *constructor* are just names.
+- **The calculator** refuses sums over 200 characters or nested more than 50 deep instead of working them out.
+- **The data workflow** runs with no permissions by default, write access only for its one job, a 15-minute limit and
+  one run at a time.
+
+GitHub Pages can't send headers, so the policy is a `<meta>` tag; framing (`frame-ancestors`) can't be blocked that
+way. To check a change, `npm test` runs `tools/test-security.mjs` with the rest.
+
 ## Releasing a change
 
 Browsers keep a copy of each page for a while, so every page asks for `version.json` when it opens. If the version
-there differs from the one written in the page (the `mine` value in the small script at the top of each HTML file), the
-page loads itself again from a fresh address (`?v=N`), so nobody stays on an old copy after an update. When you change
-the site, raise the number in `version.json` and in all five pages together, and bump the `?v=` of any script you changed.
+there differs from the one written in the page (`<meta name="site-version">` at the top of each HTML file, read by
+`js/boot.js`), the page loads itself again from a fresh address (`?v=N`), so nobody stays on an old copy after an
+update. When you change the site, raise the number in `version.json` and in all five pages together, and bump the `?v=`
+of any script you changed. Inline scripts and `on…=` attributes won't run (see Security): put code in a file under `js/`.
 
