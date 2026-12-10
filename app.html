@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/v2.css?v=15">
+<link rel="stylesheet" href="css/v2.css?v=16">
 </head>
 <body>
 <header class="bar">
@@ -51,7 +51,8 @@
           <a class="btn big" data-os="mac" href="https://github.com/PoseidonDream/Albion-crafter/releases/download/app/AlbionCrafter-macos.dmg"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10"/></svg>macOS</a>
           <a class="btn big" data-os="linux" href="https://github.com/PoseidonDream/Albion-crafter/releases/download/app/AlbionCrafter-linux.AppImage"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10"/></svg>Linux</a>
         </div>
-        <p class="get-link"><a href="#link">Fill the Tracker from the game with Albion Crafter Link →</a> · <a href="#phone">On a phone</a></p>
+        <p class="get-note">Windows: installer (.exe, about 120 MB) · Mac: .dmg, about 220 MB · Linux: .AppImage, about 120 MB. Each opens in its own window with the Albion Crafter icon.</p>
+        <p class="get-link"><a href="#phone">On a phone</a> · <a href="#link">Optional add-on: fill the Tracker from the game</a></p>
         <p class="get-state" id="appState" role="status" aria-live="polite"></p>
       </div>
     </div>
@@ -92,12 +93,13 @@
   </section>
 
 <section class="panel card" id="link" aria-labelledby="linkTitle">
-    <div class="card-head"><h2 id="linkTitle">Fill the Tracker from the game</h2><span class="note">Albion Crafter Link, a small program for the computer you play on</span></div>
+    <div class="card-head"><h2 id="linkTitle">Optional add-on: Albion Crafter Link</h2><span class="note">Not the app. A small helper with no window of its own that runs next to the game</span></div>
+    <p class="link-lede"><b>Looking for the app? Use the buttons at the top of this page.</b> The Link is extra: it runs in a terminal window and only feeds the Tracker (in the app or on the site) with what you buy and sell in the game.</p>
     <p class="link-lede">While you play, the Link reads the materials you buy and what your crafts sell for, and the Tracker puts each one in the run it belongs to. No typing them in.</p>
     <div class="get-ctl">
-      <a class="btn fill big" href="https://github.com/PoseidonDream/Albion-crafter/releases/latest/download/AlbionCrafterLink-windows.zip"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10"/></svg>Download for Windows</a>
-      <a class="btn big" href="https://github.com/PoseidonDream/Albion-crafter/releases/latest/download/AlbionCrafterLink-macos.zip">macOS</a>
-      <a class="btn big" href="https://github.com/PoseidonDream/Albion-crafter/releases/latest/download/AlbionCrafterLink-linux.tar.gz">Linux</a>
+      <a class="btn" href="https://github.com/PoseidonDream/Albion-crafter/releases/latest/download/AlbionCrafterLink-windows.zip">Link for Windows (.zip)</a>
+      <a class="btn" href="https://github.com/PoseidonDream/Albion-crafter/releases/latest/download/AlbionCrafterLink-macos.zip">Link for macOS (.zip)</a>
+      <a class="btn" href="https://github.com/PoseidonDream/Albion-crafter/releases/latest/download/AlbionCrafterLink-linux.tar.gz">Link for Linux (.tar.gz)</a>
     </div>
     <div class="ways">
       <article class="way">
@@ -186,7 +188,7 @@
   </section>
 </div>
 
-<script type="module" src="js/download.js?v=3"></script>
+<script type="module" src="js/download.js?v=4"></script>
 <script type="module" src="js/theme.js"></script>
 </body>
 </html>

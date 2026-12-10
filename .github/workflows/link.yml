@@ -93,7 +93,7 @@ jobs:
   macos:
     needs: test
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 30 # 15 ran out on a busy day (two Go builds and lipo)
     permissions:
       contents: read
     defaults:

@@ -25,7 +25,7 @@ function mark(box, way) {
 // This computer's download filled in and first, its steps first
 if (os) {
   const btn = document.querySelector(`#dlBtns [data-os="${os}"]`);
-  if (btn) { btn.classList.add('fill'); btn.lastChild.textContent = `Download for ${NAMES[os]}`; btn.parentElement.prepend(btn); }
+  if (btn) { btn.classList.add('fill'); btn.lastChild.textContent = `Download the app for ${NAMES[os]}`; btn.parentElement.prepend(btn); }
   mark($('ways'), os);
 }
 if (phone) { $('qr').hidden = true; mark($('phoneWays'), ios ? 'ios' : 'android'); }
@@ -36,7 +36,7 @@ function show() {
   if (desktopApp) state.textContent = 'You’re in the app. It updates itself: on Windows and Linux new versions install when you restart it, and on a Mac it tells you when one is out.';
   else if (homeScreen) state.textContent = 'You opened this from your home screen. The computer app is for Windows, Mac and Linux.';
   else if (phone) state.textContent = 'The app is for computers. On this phone, put the site on your home screen: see On a phone below.';
-  else if (os) state.textContent = `Your computer runs ${NAMES[os]}: press Download for ${NAMES[os]}, then follow the steps below.`;
+  else if (os) state.textContent = `Your computer runs ${NAMES[os]}: press Download the app for ${NAMES[os]}, then follow the steps below.`;
   else state.textContent = 'Pick the download for your computer, then follow the steps below.';
 }
 $('installBtn').addEventListener('click', async () => {
