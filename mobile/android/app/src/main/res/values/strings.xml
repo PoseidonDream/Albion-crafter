@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Albion Crafter</string>
+    <string name="title_activity_main">Albion Crafter</string>
+    <string name="package_name">io.github.poseidondream.albioncrafter</string>
+    <string name="custom_url_scheme">io.github.poseidondream.albioncrafter</string>
+    <string name="update_title">A new version of Albion Crafter is out</string>
+    <string name="update_text">Download it and install it over this one. Your records stay.</string>
+    <string name="update_download">Download</string>
+    <string name="update_later">Later</string>
+</resources>

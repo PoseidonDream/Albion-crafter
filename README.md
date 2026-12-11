@@ -419,7 +419,7 @@ it never sends anything to the game or changes it, and uploads nothing. The Trac
 ## Use it as an app
 
 **[Download the app](https://poseidondream.github.io/Albion-crafter/app.html)**, or press **Download app** at the top of
-any page. The app is a program of its own for **Windows and Linux** (no Mac version), apart from the site: it has its own copy of
+any page. The app is a program of its own for **Windows, Linux and Android** (no Mac or iPhone version), apart from the site: it has its own copy of
 every page, keeps its own Tracker records and settings, and opens without a connection. Online it still gets live
 prices from the Albion Online Data Project. **Albion Crafter Link is built in**: on Windows the app starts it in the background
 by itself (with [Npcap](https://npcap.com) installed), and on Linux it asks for your password at start or from
@@ -433,18 +433,23 @@ them back. Tracker records are added to what's there.
 |---|---|---|
 | Windows 10 or 11 | `AlbionCrafter-windows-setup.exe` | *More info* → *Run anyway*, then *Install* |
 | Linux (64-bit) | `AlbionCrafter-linux.AppImage` | make it executable, then open it |
+| Android 7 or newer | `AlbionCrafter-android.apk` | allow your browser to install apps when Android asks, then *Install* |
 
 The programs aren't signed by Microsoft, so the computer asks once whether to trust them. **The app updates
 itself**: it checks the `app` release when it starts and every 4 hours. The new version downloads in the background and installs
 when you restart (or the next time you close it). Records stay. To move Tracker records between the
 site and the app, **Download backup** in one and **Restore from a file** in the other.
 
-**On a phone** there's no separate app: put the site on the home screen (Android: *Add to home screen*; iPhone and iPad:
-*Share* → *Add to Home Screen*). It opens without a connection like the site.
+**On Android** the app works like the computer one (its own pages, its own records, offline), without the Link, which
+reads the game on a computer. Downloads (Tracker backups, CSV lists, saved levels) open Android's *Save as* screen. A
+few seconds after it opens (at most twice a day) it checks the site's version, and when a newer one is out it offers
+the download page: install the new `.apk` over the old one and the records stay. **On an iPhone or iPad** there's no
+app: put the site on the home screen (*Share* → *Add to Home Screen*). It opens without a connection like the site.
 
-The app is built by GitHub Actions from [`desktop/`](desktop/) and this site's pages whenever the site's version
-(`version.json`) changes, and published to the [`app` release](https://github.com/PoseidonDream/Albion-crafter/releases/tag/app).
-To try it locally: `cd desktop && npm install && npm start`.
+The apps are built by GitHub Actions from [`desktop/`](desktop/), [`mobile/`](mobile/) and this site's pages whenever the
+site's version (`version.json`) changes, and published to the [`app` release](https://github.com/PoseidonDream/Albion-crafter/releases/tag/app).
+The Android app is only published once it has its own signing key: see [mobile/README.md](mobile/README.md).
+To try the desktop app locally: `cd desktop && npm install && npm start`.
 
 ## How it's worked out
 
@@ -524,6 +529,9 @@ tools/build-data.mjs  rebuilds data/items.json and data/names-tr.json from the g
 tools/test-calc.mjs   tests for the math
 tools/test-security.mjs  tests for how outside data is handled (API, pasted data, saved settings, the calculator)
 tools/test-tracker.mjs   tests for the tracker's sums, fees, storage, backup files, CSV and trades from the game
+tools/test-android.mjs   security checks for the Android app's source and for secrets in the repository
+tools/check-apk.mjs      checks the finished Android .apk (GitHub runs it after each build)
+mobile/                  the Android app (Capacitor): its own copy of the pages, see mobile/README.md
 .github/workflows/link.yml  tests and builds the Link for Windows, macOS and Linux and publishes the release
 ```
 
@@ -582,8 +590,27 @@ The site is static and has no accounts or server of its own. What it protects ag
   The Link's workflow works the same way: only its release job may write, only to publish the release, and it never
   runs for a pull request.
 
+**The Android app** (`mobile/`) adds, like the Party Line app does:
+
+- **Only its own pages** load in its window (`https://albion-crafter/`, inside the app). Web links open in your browser;
+  any other kind of link (`intent:`, `file:`, `content:`, `javascript:`, `data:`, …) is refused.
+- **HTTPS only, with Android's own certificates**: no plain `http`, no mixed content, and certificates a user or another
+  app installed aren't trusted, so nobody can read or change prices on the way.
+- **One permission**, the internet. No advertising ID. Only the launcher screen can be started by other apps.
+- **The WebView** can't read files or other apps' content, has no location, can't open pop-ups and can't be inspected
+  in the published app. Safe Browsing is on.
+- **No backups** of its storage to Google's cloud or a new phone: records leave the phone only in a backup you save.
+- **Saving files** goes through Android's *Save as* screen, only for the pages' own kinds of file (`.json`, `.csv`,
+  `.txt`, up to 20 MB), and needs no storage permission.
+- **The update check** reads only the site's `version.json` over HTTPS, with no redirects, as a number; it opens nothing
+  by itself.
+- **The published app** is shrunk (R8), not debuggable, and signed with a key kept only in GitHub's encrypted secrets.
+  The build checks the Gradle wrapper, runs `npm audit`, and `tools/check-apk.mjs` checks the finished `.apk`
+  (permissions, backups, cleartext, exported screens, signature). `tools/test-android.mjs` checks the source, and that
+  no key or secret is in the repository.
+
 GitHub Pages can't send headers, so the policy is a `<meta>` tag; framing (`frame-ancestors`) can't be blocked that
-way. To check a change, `npm test` runs `tools/test-security.mjs` with the rest.
+way. To check a change, `npm test` runs `tools/test-security.mjs` and `tools/test-android.mjs` with the rest.
 
 ## Releasing a change
 

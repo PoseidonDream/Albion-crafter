@@ -5,12 +5,17 @@
 //    browser kept. The page's own version is in <meta name="site-version">; bump both together.
 //  - registers the service worker (sw.js) that lets pages open without a connection, and keeps the browser's
 //    offer to add the site to a phone's home screen for app.html
+//  - in the Android app (mobile/), hands the pages' downloads to the app, which asks where to save them
 (function () {
+  // The Android app (mobile/) shows its own copy of the pages at https://albion-crafter/ (Capacitor)
+  var androidApp = location.protocol === 'https:' && location.host === 'albion-crafter' && / AlbionCrafterApp$/.test(navigator.userAgent);
+  if (androidApp) document.documentElement.classList.add('in-app', 'android-app');
   try { if (localStorage.getItem('aoc.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) { /* storage blocked */ }
   var meta = document.querySelector('meta[name="site-version"]'), mine = meta && meta.content, hash = location.hash;
 
   // Service workers only run on https (and on this computer while testing)
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  // (not in the Android app: its pages are already inside it)
+  if (!androidApp && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     addEventListener('load', function () {
       // ?v= the site version: a new version installs the worker again, which fetches the new files for offline use
       navigator.serviceWorker.register('sw.js?v=' + (/^\d{1,6}$/.test(mine || '') ? mine : '0')).catch(function () { /* stays a plain website */ });
@@ -40,6 +45,26 @@
     try { localStorage.setItem('aoc.appInstalled', String(Date.now())); } catch (e) { /* storage blocked */ }
     changed();
   });
+
+  // Android app: a WebView ignores download links, so a download the page starts (a blob: link with a file
+  // name: Tracker backups, CSV lists, saved settings) goes to the app, which opens Android's "save as" screen.
+  if (androidApp) {
+    // The page's own blobs are kept by address until it lets them go, because the page's policy doesn't let it
+    // fetch() a blob: address
+    var blobs = {}, make = URL.createObjectURL, drop = URL.revokeObjectURL;
+    URL.createObjectURL = function (b) { var u = make.call(URL, b); if (b instanceof Blob) blobs[u] = b; return u; };
+    URL.revokeObjectURL = function (u) { delete blobs[u]; return drop.call(URL, u); };
+    document.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[download]') : null;
+      var app = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AlbionCrafter;
+      var b = a && blobs[a.href];
+      if (!b || !app) return;
+      e.preventDefault();
+      var name = a.download;
+      b.text().then(function (text) { return app.save({ name: name, mime: b.type || 'text/plain', text: text }); })
+        .catch(function () { /* not saved: the page's own message still shows */ });
+    }, true);
+  }
 
   if (!mine || !window.fetch) return;
   try {

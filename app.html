@@ -6,8 +6,8 @@
 <meta name="color-scheme" content="dark light">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://render.albiononline.com; connect-src 'self' https://europe.albion-online-data.com https://west.albion-online-data.com https://east.albion-online-data.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="site-version" content="39">
-<script src="js/boot.js?v=3"></script>
+<meta name="site-version" content="40">
+<script src="js/boot.js?v=4"></script>
 <title>Download the app · Albion Crafter</title>
 <meta name="description" content="Download Albion Crafter as its own app for Windows and Linux: crafting, refining and trade profits and the Tracker, working without a connection.">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/v2.css?v=18">
+<link rel="stylesheet" href="css/v2.css?v=19">
 </head>
 <body>
 <header class="bar">
@@ -45,12 +45,13 @@
       <img class="hero-icon" src="icons/icon.svg" width="88" height="88" alt="">
       <div class="hero-text">
         <h1 id="getTitle">Albion Crafter app</h1>
-        <p class="lede">Crafting, refining, trade and laborer profits, and the Tracker for what your crafts really made, as a program of its own for your computer. It doesn't open this site: it has its own copy of every page and keeps its own records. Free, no account, and it works without a connection.</p>
+        <p class="lede">Crafting, refining, trade and laborer profits, and the Tracker for what your crafts really made, as a program of its own for your computer or Android phone. It doesn't open this site: it has its own copy of every page and keeps its own records. Free, no account, and it works without a connection.</p>
         <div class="get-ctl" id="dlBtns">
           <a class="btn big" data-os="windows" href="https://github.com/PoseidonDream/Albion-crafter/releases/download/app/AlbionCrafter-windows-setup.exe"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10"/></svg>Windows</a>
           <a class="btn big" data-os="linux" href="https://github.com/PoseidonDream/Albion-crafter/releases/download/app/AlbionCrafter-linux.AppImage"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10"/></svg>Linux</a>
+          <a class="btn big" data-os="android" href="https://github.com/PoseidonDream/Albion-crafter/releases/download/app/AlbionCrafter-android.apk"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10"/></svg>Android</a>
         </div>
-        <p class="get-note">Windows: installer (.exe, about 120 MB) · Linux: .AppImage, about 120 MB. Each opens in its own window with the Albion Crafter icon.</p>
+        <p class="get-note">Windows: installer (.exe, about 120 MB) · Linux: .AppImage, about 120 MB · Android: .apk, about 5 MB. Each opens in its own window with the Albion Crafter icon.</p>
         <p class="get-link"><a href="#phone">On a phone</a> · <a href="#link">Optional add-on: fill the Tracker from the game</a></p>
         <p class="get-state" id="appState" role="status" aria-live="polite"></p>
       </div>
@@ -125,15 +126,17 @@
   </section>
 
   <section class="panel card" id="phone" aria-labelledby="phoneTitle">
-    <div class="card-head"><h2 id="phoneTitle">On a phone</h2><span class="note">The computer app is for Windows and Linux. On a phone, put the site on your home screen.</span></div>
+    <div class="card-head"><h2 id="phoneTitle">On a phone</h2><span class="note">Android: install the app. iPhone: put the site on your home screen.</span></div>
     <div class="get-ctl"><button type="button" class="btn fill big" id="installBtn" hidden>Add to home screen</button></div>
     <div class="ways" id="phoneWays">
-      <article class="way" data-way="android">
-        <h3>Android <small>Chrome, Edge, Samsung Internet</small></h3>
+      <article class="way" data-way="android" id="android">
+        <h3>Android app <small>Android 7 or newer</small></h3>
         <ol>
-          <li>Open this page on the phone and press <b>Add to home screen</b> above.</li>
-          <li>No button? Chrome: menu <b>⋮</b> → <b>Install app</b> or <b>Add to Home screen</b>. Samsung Internet: menu <b>≡</b> → <b>Add page to</b> → <b>Home screen</b>.</li>
+          <li>On the phone, press the <b>Android</b> download above to get <b>AlbionCrafter-android.apk</b>.</li>
+          <li>Open it. Android asks once whether your browser may install apps: allow it, then press <b>Install</b>.</li>
+          <li>When a new version is out, the app tells you: download it the same way and install it over the old one. Your records stay.</li>
         </ol>
+        <p class="note">Rather not install anything? Chrome: menu <b>⋮</b> → <b>Add to Home screen</b> puts the site there instead<span id="installHint">, or press <b>Add to home screen</b> above</span>.</p>
       </article>
       <article class="way" data-way="ios">
         <h3>iPhone or iPad <small>Safari or Chrome</small></h3>
@@ -149,21 +152,21 @@
     <section class="panel card" aria-labelledby="whatTitle">
       <h2 id="whatTitle">What you get</h2>
       <ul class="gets">
-        <li><b>A program of its own</b>, with its own window and icon, apart from your browser and this site.</li>
+        <li><b>A program of its own</b>, with its own window and icon, apart from your browser and this site. On Android, an app of its own.</li>
         <li><b>Its own copy of every page.</b> It opens without a connection. The Tracker works fully; the other pages use the prices saved the last time they loaded.</li>
         <li><b>Live prices online</b>: like the site, it gets them from the Albion Online Data Project.</li>
         <li><b>Its own records.</b> Tracker records and settings in the app are kept apart from the site's. Nothing is uploaded.</li>
-        <li><b>Albion Crafter Link built in</b>: the Tracker in the app fills itself in from the game while you play, with no second program. Windows needs <a href="https://npcap.com" rel="noopener">Npcap</a> installed; Linux asks for your password.</li>
+        <li><b>Albion Crafter Link built in</b> (computers): the Tracker in the app fills itself in from the game while you play, with no second program. Windows needs <a href="https://npcap.com" rel="noopener">Npcap</a> installed; Linux asks for your password.</li>
       </ul>
     </section>
     <section class="panel card" aria-labelledby="knowTitle">
       <h2 id="knowTitle">Good to know</h2>
       <ul class="gets">
         <li><b>Moving your records.</b> To take Tracker records from the site to the app (or back), press <b>Download backup</b> in one and <b>Restore from a file</b> in the other.</li>
-        <li><b>It updates itself.</b> On Windows and Linux, a new version downloads in the background and installs when you restart the app. Your records stay either way.</li>
+        <li><b>It updates itself.</b> On Windows and Linux, a new version downloads in the background and installs when you restart the app. On Android, the app tells you when a new version is out. Your records stay either way.</li>
         <li><b>Back up your Tracker</b> now and then: records live on this computer only.</li>
-        <li><b>To uninstall</b>: Windows, Settings → Apps → Albion Crafter → Uninstall. Linux, delete the AppImage.</li>
-        <li><b>Open source</b>: <a href="https://github.com/PoseidonDream/Albion-crafter/tree/main/desktop" rel="noopener">its code</a>, built by GitHub from this site's pages. Free and fan-made, not affiliated with Sandbox Interactive.</li>
+        <li><b>To uninstall</b>: Windows, Settings → Apps → Albion Crafter → Uninstall. Linux, delete the AppImage. Android, hold the icon → <b>Uninstall</b>.</li>
+        <li><b>Open source</b>: its code (<a href="https://github.com/PoseidonDream/Albion-crafter/tree/main/desktop" rel="noopener">computer</a>, <a href="https://github.com/PoseidonDream/Albion-crafter/tree/main/mobile" rel="noopener">Android</a>), built by GitHub from this site's pages. Free and fan-made, not affiliated with Sandbox Interactive.</li>
       </ul>
     </section>
   </div>
@@ -177,8 +180,8 @@
   </section>
 </div>
 
-<script type="module" src="js/download.js?v=6"></script>
+<script type="module" src="js/download.js?v=7"></script>
 <script type="module" src="js/theme.js"></script>
-<script type="module" src="js/getapp.js?v=2"></script>
+<script type="module" src="js/getapp.js?v=3"></script>
 </body>
 </html>
