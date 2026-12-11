@@ -40,6 +40,12 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+
+        <!-- AndroidX adds a receiver other apps can reach (guarded by a debugging permission) to speed up start by
+             installing a profile through adb. The app doesn't need it, so nothing but the launcher screen is open. -->
+        <receiver
+            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+            tools:node="remove" />
     </application>
 
     <!-- Permissions: only the internet, for market prices and item pictures. -->

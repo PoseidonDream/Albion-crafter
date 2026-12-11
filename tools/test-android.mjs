@@ -27,7 +27,8 @@ test('manifest: one permission, no backups, HTTPS only, only the launcher screen
   const exported = [...manifest.matchAll(/<(activity|service|receiver|provider)[^>]*?android:exported="true"/gs)];
   assert.equal(exported.length, 1);
   assert.match(exported[0][0], /android:name="\.MainActivity"/);
-  assert.doesNotMatch(manifest, /<(service|receiver)\b/);
+  assert.doesNotMatch(manifest.replace(/<receiver\s+android:name="[^"]+"\s+tools:node="remove" \/>/g, ''), /<(service|receiver)\b/);
+  assert.match(manifest, /androidx\.profileinstaller\.ProfileInstallReceiver"\s+tools:node="remove"/);
 });
 
 test('network: no plain http, and no certificates a user or another app added', () => {
