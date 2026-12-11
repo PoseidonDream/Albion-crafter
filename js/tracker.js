@@ -2,7 +2,7 @@
 // fees, transport, journals, focus, what it sold for, against the calculator's estimate) and a ledger of
 // every entry with totals per day, item, category or run. Saved in this browser only (js/ledger.js);
 // the backup file is the way to keep it or move it to another device.
-import * as L from './ledger.js?v=2';
+import * as L from './ledger.js?v=3';
 import * as P from './profile.js?v=2';
 import './i18n.js'; // the header's language button; the Tracker itself is English only
 import { esc, ok, fmt, fmtS, fmt1, cls, debounce, readJSON, writeJSON } from './util.js';
