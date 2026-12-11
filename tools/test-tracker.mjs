@@ -220,6 +220,8 @@ test('from the game: only good trades from the Link are read', () => {
   assert.deepEqual(L.cleanGameEvent(ok), { ...ok, demo: false });
   for (const bad of [null, [], 'x', { ...ok, uid: '<b>' }, { ...ok, uid: '' }, { ...ok, type: 'steal' }, { ...ok, how: 'later' }, { ...ok, item: 'T4_BAG"><img>' },
     { ...ok, qty: 0 }, { ...ok, qty: -1 }, { ...ok, price: NaN }, { ...ok, price: '5' }, { ...ok, qty: 1e12 }]) assert.equal(L.cleanGameEvent(bad), null, JSON.stringify(bad));
+  assert.equal(L.cleanGameEvent({ ...ok, how: 'listed' }).how, 'listed');
+  assert.equal(L.cleanGameEvent({ ...ok, type: 'buy', how: 'listed' }), null);
   assert.equal(L.cleanGameEvent({ ...ok, city: 'Atlantis' }).city, '');
   assert.equal(L.cleanGameEvent({ ...ok, __proto__: { polluted: 1 } }).polluted, undefined);
 });
@@ -353,4 +355,26 @@ test('from the game: a sell order that fills takes from what was listed', () => 
   r = L.fromGame(r.db, ev({ item: 'T5_MAIN_SWORD', qty: 1, price: 31000, city: 'Lymhurst' }));
   assert.equal(r.run.id, other.id);
   assert.equal(r.db.entries.find(e => e.id === 'listed02').qty, 1);
+});
+
+test('from the game: a sell order you put up is listed, and shrinks as it fills', () => {
+  const run = L.cleanRun({ id: 'bagrun01', name: 'Bags', item: 'T6_BAG', created: at });
+  let db = { runs: [run], entries: [], backup: null };
+  const ev = o => ({ uid: 'u' + Math.random().toString(36).slice(2, 8), at: at + 1000, type: 'sell', item: 'T6_BAG', city: 'Lymhurst', ...o });
+  let r = L.fromGame(db, ev({ uid: 'listed-20', how: 'listed', qty: 3, price: 4000 }));
+  assert.deepEqual([r.run.id, r.entry.kind, r.entry.how, r.entry.qty, r.entry.game], ['bagrun01', 'sellCraft', 'listed', 3, true]);
+  assert.equal(L.listedCount(r.db.entries), 3); assert.equal(L.soldCount(r.db.entries), 0);
+  db = r.db;
+  // Two sell: the listing shrinks to one, the sale is recorded
+  db = L.fromGame(db, ev({ how: 'order', qty: 2, price: 4000 })).db;
+  assert.equal(L.listedCount(db.entries), 1); assert.equal(L.soldCount(db.entries), 2);
+  // The last one sells: the listing goes
+  db = L.fromGame(db, ev({ how: 'order', qty: 1, price: 4000 })).db;
+  assert.equal(db.entries.filter(e => e.how === 'listed').length, 0); assert.equal(L.soldCount(db.entries), 3);
+  // Written in by hand already: that entry becomes the game's, not a second one
+  const hand = L.cleanEntry({ id: 'ent00099', run: 'bagrun01', at, kind: 'sellCraft', item: 'T6_BAG', qty: 4, price: 3900, city: '', how: 'listed', prem: true }, new Set(['bagrun01']));
+  db = { ...db, entries: [...db.entries, hand] };
+  r = L.fromGame(db, ev({ uid: 'listed-21', how: 'listed', qty: 4, price: 3950 }));
+  assert.equal(r.db.entries.length, db.entries.length);
+  assert.deepEqual([r.entry.id, r.entry.game, r.entry.price, r.entry.city], ['ent00099', true, 3950, 'Lymhurst']);
 });

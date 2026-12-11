@@ -302,11 +302,12 @@ export function runFromTrip(t, now = Date.now()) {
 /* ---------- from the game (Albion Crafter Link) ---------- */
 
 // The Link (a small program next to the game) reports your market buys and sales:
-// { uid, at, type: 'buy' | 'sell', how: 'now' | 'order', item, qty, price (silver each, before tax and fees), city, demo }
+// { uid, at, type: 'buy' | 'sell', how: 'now' | 'order' | 'listed', item, qty, price (silver each, before tax and fees), city, demo }
+// how 'listed' (sales only): a sell order you put up, still waiting to sell.
 export const DEMO_RUN = 'Link demo';
 const UID = /^[A-Za-z0-9_.:-]{1,80}$/;
 export function cleanGameEvent(v) {
-  if (!isObj(v) || typeof v.uid !== 'string' || !UID.test(v.uid) || (v.type !== 'buy' && v.type !== 'sell') || (v.how !== 'now' && v.how !== 'order')) return null;
+  if (!isObj(v) || typeof v.uid !== 'string' || !UID.test(v.uid) || (v.type !== 'buy' && v.type !== 'sell') || (v.how !== 'now' && v.how !== 'order' && !(v.how === 'listed' && v.type === 'sell'))) return null;
   if (typeof v.item !== 'string' || !ITEM.test(v.item)) return null;
   const qty = num(v.qty, MAX_QTY), price = num(v.price, MAX_MONEY);
   if (!(qty > 0) || !(price > 0)) return null;
@@ -382,6 +383,15 @@ export function fromGame(db, raw, { premium = true, now = Date.now() } = {}) {
       entries[i] = { ...e, qty: e.qty - take };
     }
     for (let i = entries.length - 1; i >= 0; i--) if (entries[i].how === 'listed' && entries[i].qty <= 0) entries.splice(i, 1);
+  }
+  // A sell order you put up and already wrote in by hand (same item and amount): that entry is the one
+  if (ev.how === 'listed') {
+    const i = entries.findIndex(e => e.how === 'listed' && !e.game && e.item === ev.item && e.qty === ev.qty && (!e.city || !ev.city || e.city === ev.city)
+      && (!run || !e.run || e.run === run.id));
+    if (i >= 0) {
+      entries[i] = { ...entries[i], game: true, price: ev.price, city: entries[i].city || ev.city };
+      return { db: { ...db, runs, entries }, entry: entries[i], run: runs.find(r => r.id === entries[i].run) || null };
+    }
   }
   const ids = new Set(runs.map(r => r.id));
   const entry = cleanEntry({ id: newId(), run: run ? run.id : null, at: ev.at, kind, item: ev.item, label: '', qty: ev.qty, price: ev.price, city: ev.city, how: ev.how,
