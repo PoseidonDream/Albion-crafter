@@ -1,13 +1,14 @@
 package main
 
 // -demo: made-up trades for trying the Tracker without the game. They go through the same reading code as the
-// game's own messages (join, a market list, buy now, sell now, the mail list, two opened mails), so this also
+// game's own messages (join, a market list, buy now, sell now, your sell orders, the mail list, two opened mails), so this also
 // tests that path. Every one is marked as a demo, and the Tracker files them in a run called "Link demo".
 
 import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 )
 
@@ -35,7 +36,7 @@ func DemoSteps(g *Game, base int64, now time.Time) []func() {
 			g.OnResponse(0, rc, p)
 		}
 	}
-	bars, leather, buyOrder := base+1, base+2, base+3
+	bars, leather, buyOrder, sellOrder := base+1, base+2, base+3, base+4
 	mailBought, mailSold := base+11, base+12
 	ticks := now.UnixMilli()*10000 + ticksUnixZero
 	return []func(){
@@ -50,6 +51,8 @@ func DemoSteps(g *Game, base int64, now time.Time) []func() {
 		res("", 0, map[byte]interface{}{0: []string{demoOrder(buyOrder, "request", "T4_MAIN_SWORD", 9800, 5)}}),
 		req("opAuctionSellSpecificItemRequest", map[byte]interface{}{0: int64(1), 1: buyOrder, 2: int32(1234), 4: int32(1)}),
 		res("opAuctionSellSpecificItemRequest", 0, map[byte]interface{}{}),
+		// You put two broadswords on a sell order; My orders lists it
+		res("opAuctionGetMyOpenOffers", 0, map[byte]interface{}{0: []string{strings.Replace(demoOrder(sellOrder, "offer", "T4_MAIN_SWORD", 11500, 2), `"Someone"`, `"DemoCrafter"`, 1)}}),
 		// The mail list: a filled buy order for leather and a filled sell order for a broadsword
 		res("opGetMailInfos", 0, map[byte]interface{}{
 			3:  []int64{mailBought, mailSold},

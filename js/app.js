@@ -5,7 +5,7 @@ import * as P from './profile.js?v=2';
 import * as L from './levels.js';
 import * as H from './haul.js?v=23';
 import * as I from './i18n.js';
-import * as T from './ledger.js?v=2';
+import * as T from './ledger.js?v=3';
 import { esc, ok, fmt, fmtS, fmt1, pct, cls, dd, debounce, dataAge, readJSON } from './util.js';
 
 /* ---------- helpers ---------- */

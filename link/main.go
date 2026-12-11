@@ -42,12 +42,12 @@ func fail(msg string) {
 }
 
 func describe(e Event) string {
-	what := map[string]string{"buy now": "Bought", "buy order": "Bought (buy order)", "sell now": "Sold", "sell order": "Sold (sell order)"}[e.Type+" "+e.How]
+	what := map[string]string{"buy now": "Bought", "buy order": "Bought (buy order)", "sell now": "Sold", "sell order": "Sold (sell order)", "sell listed": "Put on a sell order:"}[e.Type+" "+e.How]
 	s := fmt.Sprintf("%s %s × %s at %s each", what, fmtNum(float64(e.Qty)), e.Item, fmtNum(e.Price))
 	if e.City != "" {
 		s += " in " + e.City
 	}
-	if e.Note != "" && !strings.HasSuffix(e.Note, "filled") {
+	if e.Note != "" && !strings.HasSuffix(e.Note, "filled") && e.How != "listed" {
 		s += " (" + e.Note + ")"
 	}
 	if e.Demo {

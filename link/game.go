@@ -5,6 +5,8 @@ package main
 //   - Buy now / sell now: the game first lists the market's orders (each one a JSON text with its id, item and
 //     price), then you buy from one or sell into one. The Link remembers the listed orders, and when you buy or
 //     sell it looks the order up and waits for the game to say it went through.
+//   - Sell orders you put up: the game lists your own orders (in the market's list, or under My orders) with your
+//     name as the seller. Each one is sent once as "listed", so the Tracker can show it as waiting to sell.
 //   - Buy orders and sell orders that fill (or expire part-filled) come as market mails. The mail list says which
 //     kind each mail is and where; opening a mail gives its numbers.
 //
@@ -29,7 +31,7 @@ type Event struct {
 	UID     string  `json:"uid"`
 	At      int64   `json:"at"`   // unix milliseconds
 	Type    string  `json:"type"` // "buy" or "sell"
-	How     string  `json:"how"`  // "now" (bought or sold on the spot) or "order"
+	How     string  `json:"how"`  // "now" (bought or sold on the spot), "order" (an order filled) or "listed" (a sell order you put up)
 	Item    string  `json:"item"` // the game's item id, like T5_PLANKS_LEVEL1@1
 	Quality int     `json:"quality,omitempty"`
 	Qty     int64   `json:"qty"`
@@ -92,10 +94,11 @@ type Game struct {
 	lastGame   time.Time
 	marketSeen bool
 	encrypted  bool
+	listedSent map[int64]bool // your own sell orders already sent as "listed"
 }
 
 func NewGame(ops func() *OpTable, emit func(Event)) *Game {
-	return &Game{Ops: ops, Now: time.Now, Emit: emit, orders: map[int64]order{}, mails: map[int64]mailInfo{}}
+	return &Game{Ops: ops, Now: time.Now, Emit: emit, orders: map[int64]order{}, mails: map[int64]mailInfo{}, listedSent: map[int64]bool{}}
 }
 
 // Status is what /status shows about the game.
@@ -205,16 +208,18 @@ func (g *Game) OnResponse(code byte, rc int16, params map[byte]interface{}) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.lastGame = g.Now()
-	// The market's order lists come as a list of JSON texts (where other responses have their message)
-	if list, ok := params[0].([]string); ok && len(list) > 0 && strings.Contains(list[0], "UnitPriceSilver") {
-		g.addOrders(list)
+	op, ok := g.opCode(code, params)
+	t := g.Ops()
+	// The market's order lists come as a list of JSON texts (where other responses have their message). Under
+	// My orders, and in the answer to putting up a sell order, every order listed is your own.
+	mine := ok && (t.Is(op, "opAuctionGetMyOpenOffers") || t.Is(op, "opAuctionCreateOffer"))
+	if list := orderList(params, mine); list != nil {
+		g.addOrders(list, mine)
 		return
 	}
-	op, ok := g.opCode(code, params)
 	if !ok {
 		return
 	}
-	t := g.Ops()
 	switch {
 	case t.Is(op, "opJoin"):
 		if s, ok := params[2].(string); ok && s != "" && len(s) <= 40 {
@@ -295,7 +300,37 @@ type auctionEntry struct {
 
 var itemID = regexp.MustCompile(`^[A-Z0-9_]{2,70}(@[0-9])?$`)
 
-func (g *Game) addOrders(list []string) {
+// orderList: the order list in a response: a list of JSON texts at parameter 0, or (mine) at any parameter,
+// where a single text counts as a list of one.
+func orderList(params map[byte]interface{}, mine bool) []string {
+	is := func(v interface{}) []string {
+		switch x := v.(type) {
+		case []string:
+			if len(x) > 0 && strings.Contains(x[0], "UnitPriceSilver") {
+				return x
+			}
+		case string:
+			if mine && strings.Contains(x, "UnitPriceSilver") {
+				return []string{x}
+			}
+		}
+		return nil
+	}
+	if l := is(params[0]); l != nil {
+		return l
+	}
+	if mine {
+		for _, v := range params {
+			if l := is(v); l != nil {
+				return l
+			}
+		}
+	}
+	return nil
+}
+
+// addOrders keeps the listed orders, and sends your own sell orders (mine: all of them are yours) as "listed".
+func (g *Game) addOrders(list []string, mine bool) {
 	for _, s := range list {
 		if len(s) > 4000 {
 			continue
@@ -318,11 +353,34 @@ func (g *Game) addOrders(list []string) {
 		}
 		g.orders[a.Id] = order{id: a.Id, item: item, quality: a.QualityLevel, unit: a.UnitPriceSilver, fee: max64(a.TotalDistanceFee, 0),
 			amount: a.Amount, kind: kind, seller: a.SellerName}
+		if kind == "offer" && (mine || (g.char != "" && a.SellerName == g.char)) {
+			if g.char == "" && a.SellerName != "" && len(a.SellerName) <= 40 {
+				g.char = a.SellerName // the Link started after you logged in
+			}
+			g.emitListed(g.orders[a.Id])
+		}
 		for len(g.orderFIFO) > maxOrders {
 			delete(g.orders, g.orderFIFO[0])
 			g.orderFIFO = g.orderFIFO[1:]
 		}
 	}
+}
+
+// emitListed sends one of your sell orders as "listed", once: the amount still on it and its price each.
+func (g *Game) emitListed(o order) {
+	if g.listedSent[o.id] {
+		return
+	}
+	if len(g.listedSent) >= maxOrders {
+		g.listedSent = map[int64]bool{}
+	}
+	g.listedSent[o.id] = true
+	now := g.Now()
+	g.Emit(Event{
+		UID: fmt.Sprintf("listed-%d", o.id), At: now.UnixMilli(), Type: "sell", How: "listed",
+		Item: o.item, Quality: o.quality, Qty: o.amount, Price: round2(float64(o.unit) / silverScale),
+		City: CityOf(g.loc), Loc: g.loc, Char: g.char, Note: "sell order listed",
+	})
 }
 
 var mailKinds = map[string]bool{

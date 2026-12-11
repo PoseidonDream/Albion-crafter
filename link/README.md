@@ -14,6 +14,7 @@ anything to the game or changes what the game sends, and it uploads nothing.
 | Buy now | the market's order list (JSON per order: id, item, price), then your buy of one order and the game's answer | Bought materials (or empty journals), Instant |
 | Sell now | the buy orders listed, then your sale into one and the game's answer | Sold what you crafted (or full journals, or leftover materials), Instant |
 | A buy order fills | its market mail: the mail list gives the kind and market, opening it gives amount, item and silver | Bought materials, Order |
+| You put up a sell order | your own orders in the market's list (your name as the seller), or all of them under My orders; each once | Sold what you crafted, Listed, waiting |
 | A sell order fills, or ends part-sold | its market mail | Sold what you crafted, Order |
 
 The game writes silver as 10,000 times the amount. A buy is recorded when the game confirms it (one it refuses is

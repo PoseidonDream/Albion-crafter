@@ -11,3 +11,5 @@ Actions; `SHA256SUMS.txt` lists each file's checksum.
 **New in 1.1:** the [Albion Crafter desktop app](https://poseidondream.github.io/Albion-crafter/app.html) can read the Link too, as well as the site.
 
 **New in 1.2:** the Albion Crafter desktop app has the Link built in and starts it itself; `-exit-with <pid>` stops the Link when that program ends.
+
+**New in 1.3:** sell orders you put up are sent to the Tracker as still listed (from the market's list, where your name shows as the seller, or from My orders), and they shrink as their mails say they sold.

@@ -85,6 +85,7 @@ func TestDemoTrades(t *testing.T) {
 		{Type: "buy", How: "now", Item: "T4_METALBAR", Qty: 32, Price: 141, City: "Martlock"},
 		{Type: "buy", How: "now", Item: "T4_LEATHER", Qty: 16, Price: 179, City: "Martlock"},
 		{Type: "sell", How: "now", Item: "T4_MAIN_SWORD", Qty: 1, Price: 9800, City: "Martlock"},
+		{Type: "sell", How: "listed", Item: "T4_MAIN_SWORD", Qty: 2, Price: 11500, City: "Martlock"},
 		{Type: "buy", How: "order", Item: "T4_LEATHER", Qty: 8, Price: 171, City: "Martlock"},
 		{Type: "sell", How: "order", Item: "T4_MAIN_SWORD", Qty: 1, Price: 11500, City: "Martlock"},
 	}
@@ -97,8 +98,8 @@ func TestDemoTrades(t *testing.T) {
 			t.Fatalf("event %d: got %+v, want %+v", i, e, w)
 		}
 	}
-	if (*got)[3].At != c.t.UnixMilli() {
-		t.Fatalf("mail time not read: %d", (*got)[3].At)
+	if (*got)[4].At != c.t.UnixMilli() {
+		t.Fatalf("mail time not read: %d", (*got)[4].At)
 	}
 	if s := g.Status(); s.Char != "DemoCrafter" || s.City != "Martlock" || !s.MarketSeen {
 		t.Fatalf("status %+v", s)
@@ -135,13 +136,52 @@ func TestBuyNowAnswers(t *testing.T) {
 	buy(8, 1)
 	c.t = c.t.Add(time.Minute)
 	g.Tick()
-	if len(*got) != 1 {
+	if len(*got) != 2 || (*got)[1].How != "listed" {
 		t.Fatalf("got %+v", *got)
 	}
 	// The order's id at another place in the request is still found
 	g.OnRequest(0, map[byte]interface{}{253: op(g, "opAuctionBuyOffer"), 0: int64(3), 1: int32(2), 9: int64(5)})
 	g.OnResponse(0, 0, map[byte]interface{}{253: op(g, "opAuctionBuyOffer")})
-	if len(*got) != 2 || (*got)[1].Item != "T5_PLANKS_LEVEL1@1" || (*got)[1].Qty != 2 || (*got)[1].Price != 900 {
+	if len(*got) != 3 || (*got)[2].Item != "T5_PLANKS_LEVEL1@1" || (*got)[2].Qty != 2 || (*got)[2].Price != 900 {
+		t.Fatalf("got %+v", *got)
+	}
+}
+
+func TestYourSellOrders(t *testing.T) {
+	g, got, _ := newTestGame(t)
+	mine := func(id int64, item string, price, amount int64) string {
+		return strings.Replace(demoOrder(id, "offer", item, price, amount), `"Someone"`, `"Me"`, 1)
+	}
+	// The Link started after you logged in: the name isn't known yet, so a market list shows no order as yours
+	g.OnRequest(0, map[byte]interface{}{253: op(g, "opGetGameServerByCluster"), 0: "4002"})
+	listOrders(g, mine(20, "T6_BAG", 4000, 3))
+	if len(*got) != 0 {
+		t.Fatalf("got %+v", *got)
+	}
+	// My orders: every one is yours, and gives your name
+	g.OnResponse(0, 0, map[byte]interface{}{253: op(g, "opAuctionGetMyOpenOffers"), 0: []string{mine(20, "T6_BAG", 4000, 3), mine(21, "T5_CAPE", 2500, 1)}})
+	if len(*got) != 2 || (*got)[0].UID != "listed-20" || (*got)[0].Type != "sell" || (*got)[0].How != "listed" || (*got)[0].Qty != 3 ||
+		(*got)[0].Price != 4000 || (*got)[0].City != "Fort Sterling" || (*got)[1].Item != "T5_CAPE" || g.Status().Char != "Me" {
+		t.Fatalf("got %+v", *got)
+	}
+	// Seen again (the list opened again, or in the market's list): not sent twice
+	listOrders(g, mine(20, "T6_BAG", 4000, 2), demoOrder(22, "offer", "T6_BAG", 3900, 9))
+	if len(*got) != 2 {
+		t.Fatalf("sent twice: %+v", *got)
+	}
+	// A new sell order shows in the market's list with your name; another seller's doesn't count
+	listOrders(g, mine(23, "T6_BAG", 3950, 5), demoOrder(24, "offer", "T6_BAG", 3900, 9))
+	if len(*got) != 3 || (*got)[2].UID != "listed-23" || (*got)[2].Qty != 5 {
+		t.Fatalf("got %+v", *got)
+	}
+	// The answer to putting up a sell order, with the order as one text at another place
+	g.OnResponse(0, 0, map[byte]interface{}{253: op(g, "opAuctionCreateOffer"), 1: mine(25, "T4_BAG", 900, 1)})
+	if len(*got) != 4 || (*got)[3].UID != "listed-25" {
+		t.Fatalf("got %+v", *got)
+	}
+	// Buy orders of yours aren't sell orders
+	g.OnResponse(0, 0, map[byte]interface{}{253: op(g, "opAuctionGetMyOpenOffers"), 0: []string{strings.Replace(demoOrder(26, "request", "T4_BAG", 900, 1), `"Someone"`, `"Me"`, 1)}})
+	if len(*got) != 4 {
 		t.Fatalf("got %+v", *got)
 	}
 }

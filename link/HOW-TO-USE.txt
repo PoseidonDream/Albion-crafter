@@ -4,6 +4,7 @@ Albion Crafter Link
 Fills in the Albion Crafter Tracker from the game while you play, so you don't type your buys and sales:
 
   - materials you buy: Buy now, and buy orders that fill
+  - what you put on sell orders, as still listed (open My orders at the market if one is missing)
   - what your crafts sell for: sell orders that fill, and Sell now
 
 It only listens to the game's traffic on this computer, the way the Albion Data Client and the Statistics

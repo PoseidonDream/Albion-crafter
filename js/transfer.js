@@ -1,7 +1,7 @@
 // "Move to the app": one file with your levels, characters, every page's settings and your Tracker records,
 // saved on the site and loaded in the desktop app (or the other way, or into another browser).
 // Only this site's own keys are written, each one checked; Tracker records are added to what's there.
-import * as T from './ledger.js?v=2';
+import * as T from './ledger.js?v=3';
 
 export const FILE_APP = 'albion-crafter-settings';
 // JSON settings and plain-text ones this file carries. Market prices aren't moved: they load again by themselves.

@@ -2,7 +2,7 @@
 // fees, transport, journals, focus, what it sold for, against the calculator's estimate) and a ledger of
 // every entry with totals per day, item, category or run. Saved in this browser only (js/ledger.js);
 // the backup file is the way to keep it or move it to another device.
-import * as L from './ledger.js?v=2';
+import * as L from './ledger.js?v=3';
 import * as P from './profile.js?v=2';
 import './i18n.js'; // the header's language button; the Tracker itself is English only
 import { esc, ok, fmt, fmtS, fmt1, cls, debounce, readJSON, writeJSON } from './util.js';
@@ -588,7 +588,7 @@ async function linkTake(st) {
   if (!full) toast(`Added ${plural(added, 'trade', 'trades')} from the game`, () => { db = { ...db, runs: before.runs, entries: before.entries }; commit(); fromHash(); render(); });
 }
 
-const VERB = { 'buy now': 'Bought', 'buy order': 'Buy order filled:', 'sell now': 'Sold', 'sell order': 'Sell order sold:' };
+const VERB = { 'buy now': 'Bought', 'buy order': 'Buy order filled:', 'sell now': 'Sold', 'sell order': 'Sell order sold:', 'sell listed': 'Put on a sell order:' };
 const clock = at => new Date(at).toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 function recentRow(r) {
   const run = runById(r.run);
@@ -603,7 +603,7 @@ function renderLink() {
   const recent = link.recent.length ? `<h3>Last from the game</h3><ul class="gl-recent">${link.recent.map(recentRow).join('')}</ul>` : '';
   if (!link.on) {
     box.innerHTML = `<div class="card-head"><h2>From the game</h2><span class="note">No typing in your buys and sales</span></div>
-      <p class="gl-text">${DESKTOP ? 'Albion Crafter Link is built into this app.' : 'Albion Crafter Link is a small program for your computer.'} While you play it reads the materials you buy (buy now, and buy orders that fill) and what your crafts sell for (sell orders that fill, and sell now), and puts each one in the run it belongs to.</p>
+      <p class="gl-text">${DESKTOP ? 'Albion Crafter Link is built into this app.' : 'Albion Crafter Link is a small program for your computer.'} While you play it reads the materials you buy (buy now, and buy orders that fill) what you put on sell orders (as still listed), and what your crafts sell for (sell orders that fill, and sell now), and puts each one in the run it belongs to.</p>
       <div class="ctl" style="flex-wrap:wrap"><button type="button" class="btn fill" data-link="on">Connect to the Link</button>${DESKTOP ? '' : '<a class="btn quiet" href="app.html#link">Get the Link</a>'}</div>${recent}`;
     return;
   }
