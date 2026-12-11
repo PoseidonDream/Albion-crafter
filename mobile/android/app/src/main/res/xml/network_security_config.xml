@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HTTPS only, and only certificates Android itself trusts: no plain http, and no certificate a user or another
+     app added, so nobody can read or change the prices and pictures on the way (see SECURITY.md, "Android app"). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

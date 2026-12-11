@@ -1,0 +1,18 @@
+{
+  "appId": "io.github.poseidondream.albioncrafter",
+  "appName": "Albion Crafter",
+  "webDir": "www",
+  "server": {
+    "hostname": "albion-crafter",
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "backgroundColor": "#0d141b",
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false,
+    "loggingBehavior": "none"
+  },
+  "appendUserAgent": "AlbionCrafterApp"
+}

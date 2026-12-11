@@ -475,6 +475,7 @@ details.cmp{padding:0 12px}
 .bar .app-btn[aria-current="page"]{background:rgba(124,196,228,.16)}
 .app-btn svg,.btn.big svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .in-app .app-btn{display:none}
+.android-app #gameLink{display:none} /* the Link reads the game on a computer: nothing to connect on a phone */
 /* Phones: in the logo's row, which has room on the right, instead of a row of its own under the controls */
 @media (max-width:640px){
   .bar-in{position:relative}

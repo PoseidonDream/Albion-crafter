@@ -1,7 +1,7 @@
 // The app download page (app.html). English only.
-// The computer app (desktop/) is a program of its own, downloaded from the buttons at the top: the one for
-// this computer is filled in and its steps come first. On a phone, the site goes on the home screen instead:
-// "Add to home screen" uses the browser's own offer, which boot.js keeps (window.aocInstall), where there is one.
+// The app is a program of its own: desktop/ for computers, mobile/ for Android, downloaded from the buttons at
+// the top: the one for this device is filled in and its steps come first. On an iPhone, the site goes on the home
+// screen instead: "Add to home screen" uses the browser's own offer, which boot.js keeps (window.aocInstall).
 import './i18n.js';
 
 const $ = id => document.getElementById(id);
@@ -9,10 +9,11 @@ const ua = navigator.userAgent;
 const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1); // iPadOS says "Macintosh"
 const android = /Android/.test(ua);
 const phone = ios || android;
-const os = phone ? '' : /Windows/.test(ua) ? 'windows' : /Linux|X11|CrOS/.test(ua) ? 'linux' : '';
+const os = android ? 'android' : ios ? '' : /Windows/.test(ua) ? 'windows' : /Linux|X11|CrOS/.test(ua) ? 'linux' : '';
 const html = document.documentElement;
-const desktopApp = html.classList.contains('desktop-app'), homeScreen = html.classList.contains('in-app') && !desktopApp;
-const NAMES = { windows: 'Windows', linux: 'Linux' }; // no Mac version: a Mac gets the general text
+const desktopApp = html.classList.contains('desktop-app'), androidApp = html.classList.contains('android-app');
+const homeScreen = html.classList.contains('in-app') && !desktopApp && !androidApp;
+const NAMES = { windows: 'Windows', linux: 'Linux', android: 'Android' }; // no Mac version: a Mac gets the general text
 
 function mark(box, way) {
   const mine = box && box.querySelector(`[data-way="${way}"]`);
@@ -26,16 +27,20 @@ function mark(box, way) {
 if (os) {
   const btn = document.querySelector(`#dlBtns [data-os="${os}"]`);
   if (btn) { btn.classList.add('fill'); btn.lastChild.textContent = `Download the app for ${NAMES[os]}`; btn.parentElement.prepend(btn); }
-  mark($('ways'), os);
+  if (os !== 'android') mark($('ways'), os);
 }
 if (phone) { $('qr').hidden = true; mark($('phoneWays'), ios ? 'ios' : 'android'); }
 
 function show() {
   const btn = $('installBtn'), state = $('appState'), can = phone && !!(window.aocInstall && window.aocInstall.ready());
   btn.hidden = !can;
+  const hint = $('installHint');
+  if (hint) hint.hidden = !can;
   if (desktopApp) state.textContent = 'You’re in the app. It updates itself: on Windows and Linux new versions install when you restart it.';
-  else if (homeScreen) state.textContent = 'You opened this from your home screen. The computer app is for Windows and Linux.';
-  else if (phone) state.textContent = 'The app is for computers. On this phone, put the site on your home screen: see On a phone below.';
+  else if (androidApp) state.textContent = 'You’re in the Android app. It tells you when a new version is out.';
+  else if (homeScreen) state.textContent = android ? 'You opened this from your home screen. The Android app is a separate download: see On a phone below.' : 'You opened this from your home screen. The app is for Windows, Linux and Android.';
+  else if (android) state.textContent = 'Press Download the app for Android, then follow the steps under On a phone below.';
+  else if (phone) state.textContent = 'The app is for computers and Android. On this iPhone, put the site on your home screen: see On a phone below.';
   else if (os) state.textContent = `Your computer runs ${NAMES[os]}: press Download the app for ${NAMES[os]}, then follow the steps below.`;
   else state.textContent = 'Pick the download for your computer, then follow the steps below.';
 }

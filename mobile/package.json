@@ -1,0 +1,22 @@
+{
+  "name": "albion-crafter-android",
+  "version": "1.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "description": "Albion Crafter for Android: its own copy of the site's pages in an app, with its own records, working without a connection",
+  "scripts": {
+    "prepare-site": "node prepare-site.mjs",
+    "sync": "node prepare-site.mjs && cap sync android",
+    "open": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/core": "8.6.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3"
+  },
+  "overrides": {
+    "tar": "^8.1.7"
+  }
+}
