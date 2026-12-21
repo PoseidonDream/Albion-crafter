@@ -3,6 +3,7 @@ name: Build the Albion Crafter app
 # Builds the desktop app (desktop/) for Windows and Linux (no macOS build) from the site's pages and publishes it to the
 # release tagged "app", so the download page (app.html) can link to the same file names every time.
 # The latest*.yml files and .blockmap files go there too: the installed app reads them to update itself.
+# Files on the release that this build didn't make (such as an old macOS download) are removed, so every file there is current.
 # Runs when the site's version (version.json) or the app changes on main, or by hand.
 # On a pull request it only builds (the builds can be downloaded from the run's page); nothing is published.
 on:
@@ -121,3 +122,11 @@ jobs:
           else
             gh release create app AlbionCrafter-* latest*.yml SHA256SUMS-app.txt --target "$GITHUB_SHA" --title "Albion Crafter app 1.0.$V" --notes "$NOTES" --latest=false
           fi
+          # Remove files this build didn't make (such as an old macOS download): they would be out of date and never update
+          made=$(printf '%s\n' AlbionCrafter-* latest*.yml SHA256SUMS-app.txt)
+          for a in $(gh release view app --json assets --jq '.assets[].name'); do
+            if ! grep -qxF -- "$a" <<<"$made"; then
+              echo "removing $a"
+              gh release delete-asset app "$a" --yes
+            fi
+          done
