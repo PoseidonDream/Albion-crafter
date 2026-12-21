@@ -32,7 +32,8 @@ const DEFAULTS = {
   server: 'europe', cat: 'all', q: '', tiers: [4, 5, 6, 7, 8], enchants: [0], extra: 1, sellWhere: 'craft', budget: 1000000, sellDays: 7, sv: 2,
   useFocus: false, journals: true, show: 'all', sort: 'profit', sel: null,
   craftCity: 'auto', customBonus: 25, buyMode: 'instant', sellBasis: 'listing', daily: 0, stationFee: 0, focus: 10000,
-  maxAge: 48, premium: true, noCaerleon: false, noCaerleonBuy: false, noBrecilien: false, favs: [], tripMin: 30, planSilver: 5000000, planDays: 1, planCraft: false, planOpen: false, rawDeep: false, rawFocus: false, rawSilver: 0, estimate: true, fallbackSell: true, priceCheck: true, levels: {}, fce: {}, overrides: {}
+  maxAge: 48, premium: true, noCaerleon: false, noCaerleonBuy: false, noBrecilien: false, favs: [], tripMin: 30, planSilver: 5000000, planDays: 1, planCraft: false, planOpen: false, rawDeep: false, rawFocus: false, rawSilver: 0, estimate: true, fallbackSell: true, priceCheck: true, levels: {}, fce: {}, overrides: {},
+  onlyMine: true, goal: 'profit', fameN: 10, makeParts: false
 };
 const FOCUS_PER_DAY = 10000; // Premium focus a day
 const PAGE = 60;
@@ -59,7 +60,9 @@ function loadSettings() {
   for (const k of ['levels', 'fce', 'overrides']) s[k] = { ...(s[k] || {}) };
   if (!M.SERVERS[s.server]) s.server = 'europe';
   if (s.cat === 'factioncape') s.cat = 'cape'; // city and artifact capes now sit with the other capes
-  if (!['profit', 'spf', 'margin', 'perDay', 'roiDay', 'sph'].includes(s.sort)) s.sort = 'profit';
+  if (!['profit', 'spf', 'margin', 'perDay', 'roiDay', 'sph', 'fame'].includes(s.sort)) s.sort = 'profit';
+  if (!['profit', 'fame'].includes(s.goal)) s.goal = 'profit';
+  s.fameN = Math.min(100000, Math.max(1, Math.floor(+s.fameN || DEFAULTS.fameN)));
   if (!['all', 'profit', 'focus'].includes(s.show)) s.show = 'all';
   if (![0, 1, 2, 6].includes(+s.extra)) s.extra = 1;
   if (!['craft', 'best'].includes(s.sellWhere)) s.sellWhere = 'craft';
@@ -105,8 +108,20 @@ let planFetched = false; // refining prices have been asked for since the plan w
 
 // One item on a trip: buy each resource in the cheapest allowed city, then price it. An item with the same bonus
 // everywhere is crafted where the trip makes the most (or in `city`, to compare trips in one place).
-function trip(it, extra = +S.extra, picks = null, sellPin = null, city = null) {
+// opt.parts: 'buy' every material, 'make' the parts you can craft (base capes, flour, meat, alcohol: see partMade),
+// or 'auto' (the default when "Craft base items yourself" is on), whichever trip makes more. e.made lists the parts made.
+function trip(it, extra = +S.extra, picks = null, sellPin = null, city = null, opt = {}) {
   const s = calcS(sellPin ? { sellCity: sellPin } : {});
+  const mode = opt.parts || (S.makeParts ? 'auto' : 'buy');
+  const made = mode === 'buy' ? null : madeParts(it);
+  if (!made) return tripCities(it, s, extra, picks, city);
+  const alt = tripCities(it, { ...s, overrides: { ...s.overrides, ...made.o } }, extra, picks, city);
+  alt.made = made.parts;
+  if (mode === 'make') return alt;
+  const buy = tripCities(it, s, extra, picks, city);
+  return betterTrip(alt, buy) ? alt : buy;
+}
+function tripCities(it, s, extra, picks, city) {
   const cities = city ? [city] : C.tieCities(it, s, D);
   if (!cities) return tripIn(it, s, extra, picks);
   let best = null;
@@ -132,6 +147,45 @@ function tripIn(it, s, extra, picks) {
   e.sph = e.b.profit / (Math.max(1, +S.tripMin || 30) / 60);
   return e;
 }
+// Parts in a recipe that are crafted, not refined (refined materials are on "Make the materials yourself"): the
+// base cape of a city or Avalonian cape, flour, meat and alcohol for cooking. What one costs to make on its own trip,
+// crafted in its bonus city with its own return rate and station fee (with focus when you use focus). `can` is false
+// when your levels can't craft it (before you enter levels, anything counts). Cleared whenever prices or settings change.
+const partCache = new Map();
+function partMade(id) {
+  if (partCache.has(id)) return partCache.get(id);
+  const p = byId.get(id), can = !C.hasLevels(S) || C.canCraft(p, S, D);
+  let out = { item: p, can, e: null, unit: null, focus: 0 };
+  if (can) {
+    const pe = trip(p, +S.extra, null, null, null, { parts: 'buy' }); // a part's own parts are bought
+    const f = S.useFocus && pe.fc > 0;
+    out = { ...out, e: pe, unit: pe.missing.length ? null : (f ? pe.costF / pe.outF : pe.costN / pe.outN), focus: f ? pe.fc / pe.outF : 0 };
+  }
+  partCache.set(id, out);
+  return out;
+}
+const isPart = id => byId.has(id) && !refItems.has(id);
+// Your own price for a part wins; parts with no price to make them, or that your levels can't craft, are bought.
+function madeParts(it) {
+  const o = {}, parts = {};
+  for (const [id] of it.r) {
+    if (!isPart(id) || S.overrides[id] > 0) continue;
+    const mk = partMade(id);
+    if (!mk.can || mk.unit == null) continue;
+    o[id] = mk.unit; parts[id] = mk;
+  }
+  return Object.keys(o).length ? { o, parts } : null;
+}
+
+// Crafting fame: what each craft puts in a laborer journal, from the game files (by tier, times the item's fame
+// factor for artifacts). null for items no journal takes (city capes, food, potions, mounts, refining).
+const famePer = it => (it.j ? it.j[1] : null);
+const fameOf = e => (famePer(e.item) ? famePer(e.item) * e.b.N : null);
+// Silver each point of fame costs you: what the batch loses after selling it (below 0 when it makes money)
+const silverPerFame = e => (fameOf(e) && e.priced ? -e.b.profit / fameOf(e) : null);
+// Shown like profit: + when the crafts make silver as well, − for what each point of fame costs
+const fameText = x => `${x <= 0 ? '+' : '−'}${fmt1(Math.abs(x))}`;
+
 // Silver a batch takes up front: materials and fees, plus the empty journals it fills.
 const spendOf = (e, b) => b.cost + (S.journals && e.journal && e.journal.value > 0 ? Math.floor(b.journalCount + 1e-9) * e.journal.empty.u : 0);
 // How many crafts: as many as your silver pays for, and no more than the sell city sells in the
@@ -142,6 +196,7 @@ const spendOf = (e, b) => b.cost + (S.journals && e.journal && e.journal.value >
 function craftsFor(e, ss) {
   const silver = +S.budget || 0, days = +S.sellDays || 0;
   e.over = e.stuck = e.limit = e.cap = null;
+  if (S.goal === 'fame') { e.limit = 'fame'; return S.fameN; } // crafting for fame: as many as you said
   let N = Infinity;
   if (silver > 0 && !e.missing.length) {
     const spend = n => spendOf(e, C.batch(e, ss, n, S.useFocus));
@@ -271,6 +326,9 @@ function wire() {
   if ($('estimate')) $('estimate').addEventListener('change', e => { S.estimate = e.target.checked; save(); recompute(); });
   if ($('fallbackSell')) $('fallbackSell').addEventListener('change', e => { S.fallbackSell = e.target.checked; save(); recompute(); });
   if ($('priceCheck')) $('priceCheck').addEventListener('change', e => { S.priceCheck = e.target.checked; save(); recompute(); });
+  if ($('onlyMine')) $('onlyMine').addEventListener('change', e => { S.onlyMine = e.target.checked; viewChanged(); });
+  if ($('makeParts')) $('makeParts').addEventListener('change', e => { S.makeParts = e.target.checked; save(); recompute(); });
+  if ($('fameN')) $('fameN').addEventListener('input', debounce(e => { S.fameN = Math.min(100000, Math.max(1, Math.floor(+e.target.value || 1))); save(); recompute(); }, 300));
 
   document.addEventListener('click', e => {
     if (e.target.closest('[data-tolist]')) { // back from the item panel to its row in the list (narrow screens)
@@ -284,6 +342,11 @@ function wire() {
     if (seg && !seg.closest('#bench')) {
       const k = seg.parentElement.dataset.key, v = seg.dataset.v;
       S[k] = ['extra', 'daily'].includes(k) ? +v : v;
+      if (k === 'goal') { // fame sorts by the cheapest fame, profit by the most profit
+        if (v === 'fame' && S.sort === 'profit') S.sort = 'fame';
+        if (v === 'profit' && S.sort === 'fame') S.sort = 'profit';
+        $('sort').value = S.sort; goalFields();
+      }
       save(); writeSegs(); shown = PAGE; recompute(); return;
     }
     const tier = e.target.closest('[data-tier]'), ench = e.target.closest('[data-ench]');
@@ -344,7 +407,17 @@ function writeControls() {
   if ($('estimate')) $('estimate').checked = S.estimate !== false;
   if ($('fallbackSell')) $('fallbackSell').checked = S.fallbackSell !== false;
   if ($('priceCheck')) $('priceCheck').checked = S.priceCheck !== false;
+  if ($('onlyMine')) $('onlyMine').checked = S.onlyMine !== false;
+  if ($('makeParts')) $('makeParts').checked = !!S.makeParts;
+  if ($('fameN')) $('fameN').value = S.fameN;
+  goalFields();
   writeSegs();
+}
+// Crafting for fame takes the number of crafts you type; silver and sell days only matter for profit
+function goalFields() {
+  const fame = S.goal === 'fame';
+  if ($('f-fameN')) $('f-fameN').hidden = !fame;
+  for (const k of ['f-budget', 'f-sellDays']) if ($(k)) $(k).hidden = fame;
 }
 function viewChanged() { shown = PAGE; save(); writeSegs(); recompute(); fetchSoon(); }
 
@@ -368,11 +441,29 @@ function catSet() {
 const fold = s => String(s).toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').replace(/['’]/g, '');
 // Every word of the query, in any order
 const words = q => fold(q).split(/\s+/).filter(Boolean);
+// Only what your Destiny Board levels craft, once you've entered some (a switch next to the tiers). Favorites
+// always show: you picked them. `levelHidden` counts what the switch keeps out of the list.
+let levelHidden = 0;
+const onlyMine = () => S.onlyMine !== false && C.hasLevels(S);
 function viewItems() {
   const cats = catSet(), q = words(S.q), tiers = new Set(S.tiers), ench = new Set(S.enchants);
   const hit = it => q.every(w => it.lc.includes(w));
+  levelHidden = 0;
   if (S.cat === 'fav') { const f = new Set(S.favs); return D.items.filter(it => f.has(it.id) && hit(it)); }
-  return D.items.filter(it => (!cats || cats.has(it.c)) && tiers.has(it.t) && ench.has(it.e) && hit(it));
+  const mine = onlyMine();
+  return D.items.filter(it => {
+    if (!((!cats || cats.has(it.c)) && tiers.has(it.t) && ench.has(it.e) && hit(it))) return false;
+    if (mine && !C.canCraft(it, S, D)) { levelHidden++; return false; }
+    return true;
+  });
+}
+// What a tier your levels can't craft yet needs, as a sentence; '' when you can craft it.
+function needText(it) {
+  if (!C.hasLevels(S) || C.canCraft(it, S, D)) return '';
+  const need = C.craftNeed(it, D), line = D.lines[it.l] || { name: it.l }, lv = S.levels[it.l] || {};
+  if (need.node) return `Refining tier ${it.t} needs the ${line.name} T${it.t} node: the T${it.t - 1} node at 100 unlocks it.`;
+  const have = Math.max(Math.floor(+lv.m || 0), ...Object.values(lv.s || {}).map(v => Math.floor(+v || 0)));
+  return `Tier ${it.t} needs ${line.name} mastery ${need.level} on the Destiny Board; yours is ${have}.`;
 }
 function idsFor(items) {
   const price = new Set(), hist = new Set();
@@ -447,6 +538,7 @@ function renderLinks(priceIds, histIds) {
 /* ---------- ranked list ---------- */
 function recompute() {
   if (!D) return;
+  partCache.clear();
   const items = viewItems();
   ranked = items.map(it => trip(it));
   if (!S.sel || !byId.has(S.sel) || autoSel) {
@@ -484,7 +576,7 @@ function renderPlan() {
 }
 function sortList(list) {
   const key = { profit: e => e.b.profit, spf: e => e.spf, margin: e => (S.useFocus && e.fc ? e.marginF : e.marginN), perDay: e => e.perDay,
-    roiDay: e => e.roiDay, sph: e => e.sph }[S.sort];
+    roiDay: e => e.roiDay, sph: e => e.sph, fame: e => { const x = silverPerFame(e); return ok(x) ? -x : null; } }[S.sort];
   return list.slice().sort((a, b) => {
     if (a.priced !== b.priced) return a.priced ? -1 : 1;
     if (cant(a) !== cant(b)) return cant(a) ? 1 : -1; // what doesn't fit your silver or days goes last
@@ -507,14 +599,16 @@ function renderList() {
   // Items without a price still show, at the end, with what's missing, so you can click one and type a price.
   const unpriced = S.show === 'all' ? ranked.filter(e => !e.priced) : [];
   const all = list.concat(unpriced);
-  $('list-h').textContent = S.cat === 'fav' ? 'Your favorites' : 'Best crafts for this trip';
+  const fame = S.goal === 'fame';
+  $('list-h').textContent = S.cat === 'fav' ? 'Your favorites' : fame ? 'Cheapest crafts for fame' : 'Best crafts for this trip';
   const total = all.length;
   const silverEach = +S.budget > 0 ? `${fmt(S.budget)} silver each` : '', inDays = +S.sellDays > 0;
-  const what = silverEach && inDays ? `${silverEach}, sold within ${dd(S.sellDays)}` : silverEach || (inDays ? `all that sells in ${dd(S.sellDays)}` : '1 craft each');
-  $('listSub').textContent = `${list.length.toLocaleString('en-US')} items · ${what}${unpriced.length ? ` · ${fmt(unpriced.length)} without prices` : ''}`;
+  const what = fame ? `${fmt(S.fameN)} craft${S.fameN === 1 ? '' : 's'} each` : silverEach && inDays ? `${silverEach}, sold within ${dd(S.sellDays)}` : silverEach || (inDays ? `all that sells in ${dd(S.sellDays)}` : '1 craft each');
+  $('listSub').textContent = `${list.length.toLocaleString('en-US')} items · ${what}${unpriced.length ? ` · ${fmt(unpriced.length)} without prices` : ''}${levelHidden ? ` · ${fmt(levelHidden)} beyond your levels` : ''}`;
+  levelNote();
   missingButton();
   if (!all.length) {
-    $('list').innerHTML = `<p class="empty">${S.cat === 'fav' && !S.favs.length ? 'No favorites yet. Click the ☆ next to an item to add it here.' : !ranked.length ? 'Nothing matches. Pick another category or more tiers.' : loading ? 'Loading prices…' : 'Nothing in this group. Try All.'}</p>`;
+    $('list').innerHTML = `<p class="empty">${S.cat === 'fav' && !S.favs.length ? 'No favorites yet. Click the ☆ next to an item to add it here.' : !ranked.length && levelHidden ? 'Your levels can’t craft anything here yet. Pick lower tiers, or turn off “Only what my levels craft”.' : !ranked.length ? 'Nothing matches. Pick another category or more tiers.' : loading ? 'Loading prices…' : 'Nothing in this group. Try All.'}</p>`;
     $('more').hidden = true;
     return;
   }
@@ -525,8 +619,8 @@ function renderList() {
     return `<button type="button" class="rank" data-sel="${esc(it.id)}" aria-current="${it.id === S.sel}">
       ${icon(it.id)}
       <span class="main"><span class="name"><span class="star${fav ? ' on' : ''}" data-fav="${esc(it.id)}" title="${fav ? 'Remove from favorites' : 'Add to favorites'}" aria-hidden="true">${fav ? '★' : '☆'}</span>${esc(it.name)} ${tierTag(it)} <span class="tag ${st[0]}" title="${STATUS_HELP[e.status]}">${st[1]}</span>${est ? ` <span class="tag est" title="${esc(estText(e))}">≈ estimate</span>` : ''}${e.priced && e.sale && e.sale.listed ? ` <span class="tag est" title="${esc(listedText(e))}">listed high</span>` : ''}${e.priced && e.sale && e.sale.jump ? ` <span class="tag est" title="${esc(jumpText(it.name, e.sale))}">price jumped</span>` : ''}</span>
-        <span class="sub">${!e.priced ? esc(missingText(e)) : (cant(e) ? `<span class="neg">${esc(e.over ? overText(e) : stuckText(e))}</span> · ` : `${fmt(e.b.N)} craft${e.b.N === 1 ? '' : 's'}${e.limit === 'sales' ? `, all that sells in ${dd(S.sellDays)}` : ''} · `) + esc(routeText(e)) + `${ok(e.perDay) ? ' · ' + fmt1(e.perDay) + '/day' : ''}${S.sort === 'roiDay' && ok(e.roiDay) ? ` · ${pct(e.roiDay)} a day on your silver` : ''}${S.sort === 'sph' ? ` · ${fmtS(e.sph)}/hour` : ''}${days > slowAt() && !e.stuck ? ` · <span class="neg" title="Your ${fmt(e.b.items)} take about ${fmt1(days)} days to sell at the current pace">slow: ~${fmt1(days)} days</span>` : ''}`}</span></span>
-      <span class="right">${e.priced ? `<span class="p ${cant(e) ? 'muted' : cls(e.b.profit)}">${est ? '≈' : ''}${fmtS(e.b.profit)}</span><span class="pp">${fmtS(perCraft(e))} / craft</span>` : '<span class="p muted">—</span>'}</span>
+        <span class="sub">${!e.priced ? esc(missingText(e)) : (cant(e) ? `<span class="neg">${esc(e.over ? overText(e) : stuckText(e))}</span> · ` : `${fmt(e.b.N)} craft${e.b.N === 1 ? '' : 's'}${e.limit === 'sales' ? `, all that sells in ${dd(S.sellDays)}` : ''} · `) + esc(routeText(e)) + `${ok(e.perDay) ? ' · ' + fmt1(e.perDay) + '/day' : ''}${S.sort === 'roiDay' && ok(e.roiDay) ? ` · ${pct(e.roiDay)} a day on your silver` : ''}${S.sort === 'sph' ? ` · ${fmtS(e.sph)}/hour` : ''}${fame && fameOf(e) ? ` · ${fmt(fameOf(e))} fame` : ''}${e.made ? ' · base item crafted' : ''}${days > slowAt() && !e.stuck ? ` · <span class="neg" title="Your ${fmt(e.b.items)} take about ${fmt1(days)} days to sell at the current pace">slow: ~${fmt1(days)} days</span>` : ''}`}</span></span>
+      <span class="right">${e.priced ? `<span class="p ${cant(e) ? 'muted' : cls(e.b.profit)}">${est ? '≈' : ''}${fmtS(e.b.profit)}</span><span class="pp">${fame ? (ok(silverPerFame(e)) ? `${fameText(silverPerFame(e))} silver / fame` : 'no fame data') : `${fmtS(perCraft(e))} / craft`}</span>` : '<span class="p muted">—</span>'}</span>
     </button>`;
   }).join('');
   $('more').hidden = total <= shown;
@@ -566,12 +660,12 @@ function estText(e) {
 
 /* ---------- spreadsheet export ---------- */
 function downloadCsv() {
-  const rows = [['Item', 'Tier', 'Status', 'Route', 'Crafts', 'Silver spent', 'Profit per craft', +S.budget > 0 ? `Profit for ${fmt(S.budget)} silver` : +S.sellDays > 0 ? `Profit for what sells in ${dd(S.sellDays)}` : 'Profit for 1 craft', 'Margin %', 'Silver per focus', 'Sold per day', 'Days to sell', 'Return per day %', 'Silver per hour', 'Item id']];
+  const rows = [['Item', 'Tier', 'Status', 'Route', 'Crafts', 'Silver spent', 'Profit per craft', S.goal === 'fame' ? `Profit for ${fmt(S.fameN)} crafts` : +S.budget > 0 ? `Profit for ${fmt(S.budget)} silver` : +S.sellDays > 0 ? `Profit for what sells in ${dd(S.sellDays)}` : 'Profit for 1 craft', 'Margin %', 'Silver per focus', 'Sold per day', 'Days to sell', 'Return per day %', 'Silver per hour', 'Fame', 'Silver per fame', 'Item id']];
   for (const e of listed()) {
     const it = e.item, days = daysToSell(e), m = S.useFocus && e.fc ? e.marginF : e.marginN;
     rows.push([it.name, `${it.t}.${it.e}`, STATUS[e.status][1], routeText(e), cant(e) ? 0 : e.b.N, cant(e) ? 0 : Math.round(spendOf(e, e.b)), Math.round(perCraft(e)), cant(e) ? '' : Math.round(e.b.profit),
       (m * 100).toFixed(1), ok(e.spf) ? e.spf.toFixed(1) : '', ok(e.perDay) ? e.perDay.toFixed(1) : '', ok(days) ? days.toFixed(1) : '',
-      ok(e.roiDay) ? (e.roiDay * 100).toFixed(2) : '', Math.round(e.sph), it.id]);
+      ok(e.roiDay) ? (e.roiDay * 100).toFixed(2) : '', Math.round(e.sph), fameOf(e) || '', ok(silverPerFame(e)) ? silverPerFame(e).toFixed(2) : '', it.id]);
   }
   const cell = v => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
   const csv = '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n');
@@ -637,6 +731,15 @@ function missingButton() {
   b.textContent = `Copy missing list (${fmt(n)})`;
 }
 
+// Under the list: how to make it show only what you can craft, until you've entered levels
+function levelNote() {
+  const el = $('levelNote');
+  if (!el) return; // an older cached copy of the page
+  const none = !C.hasLevels(S) && S.cat !== 'fav' && S.onlyMine !== false;
+  el.hidden = !none;
+  if (none && !el.childNodes.length) el.innerHTML = '<span>Enter your Destiny Board levels to list only what you can craft.</span> <a href="profile.html">Your levels →</a>';
+}
+
 /* ---------- workbench ---------- */
 // On narrow screens the item panel sits below the list (thousands of pixels on a phone): bring it into view
 function showBench() { if (matchMedia('(max-width: 1179px)').matches) $('bench').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
@@ -686,6 +789,38 @@ function chainSection(it, e, b) {
     <div class="sec-head"><h3>Make the materials yourself</h3><span class="note">Refine them from raw resources in their bonus city instead of buying them.</span></div>
     <div class="scroll"><table class="chain"><thead><tr><th>Material</th><th>You need</th><th>Buy at</th><th>Refine, no focus</th><th>Refine with focus</th><th>Saves</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="note">${ch.save > 0.5 ? `Refining them yourself adds <b class="pos">${fmtS(ch.save)}</b> without focus${ch.saveF > ch.save + 0.5 ? `, or <b class="pos">${fmtS(ch.saveF)}</b> using ${fmt(ch.focus)} focus` : ''}. Whole chain: <b class="${cls(total)}">${fmtS(total)}</b>${ch.saveF > ch.save + 0.5 ? ` (${fmtS(totalF)} with focus)` : ''}.` : 'Buying the refined materials is cheaper than refining them at these prices.'}</p>
+  </section>`;
+}
+
+// Parts that are crafted (the base cape of a city or Avalonian cape, flour, meat, alcohol): buy them, or craft them
+// yourself first. Both trips, side by side; the switch makes the list craft them too whenever that pays more.
+function partsSection(it, e) {
+  const ids = it.r.map(([id]) => id).filter(isPart);
+  if (!ids.length) return '';
+  const buy = trip(it, +S.extra, bench.picks, bench.sellPin, null, { parts: 'buy' });
+  const make = trip(it, +S.extra, bench.picks, bench.sellPin, null, { parts: 'make' });
+  const rows = ids.map(id => {
+    const mk = partMade(id), p = mk.item, i = it.r.findIndex(([x]) => x === id), bu = buy.rows[i].unit;
+    const where = mk.e ? (mk.e.craftCity === 'custom' ? 'your hideout' : mk.e.craftCity) : '';
+    const recipe = p.r.map(([x, q]) => `${q} × ${esc(nm(x))}`).join(' + ');
+    const craft = !mk.can ? `<span class="muted">${esc(needText(p))}</span>`
+      : mk.unit == null ? `<span class="muted">no price for ${esc(mk.e.missing.map(nm).join(', '))}</span>`
+      : `${fmt1(mk.unit)}<small class="muted">in ${esc(where)}${mk.focus ? `, ${fmt(mk.focus)} focus each` : ''}</small>`;
+    const save = bu && mk.can && mk.unit != null ? bu.u - mk.unit : null;
+    return `<tr><td><b>${esc(nm(id))}</b> ${idTag(id)}<small class="muted">${recipe}</small></td><td>${fmt(buy.b.rows[i].buy)}</td>
+      <td>${bu ? `${fmt1(bu.u)}<small class="muted">${esc(bu.how === 'manual' ? 'your price' : bu.city)}</small>` : '<span class="muted">no price</span>'}</td>
+      <td>${craft}</td><td class="${cls(save)}">${ok(save) ? fmtS(save) + '<small class="muted">each</small>' : '—'}</td></tr>`;
+  }).join('');
+  const madeAny = !!make.made, tile = (label, ev, on) => `<div class="tot"><span>${label}</span><b class="${cls(ev.priced ? ev.b.profit : null)}">${ev.priced ? fmtS(ev.b.profit) : '—'}</b><span>${ev.priced ? `${fmt(ev.b.N)} craft${ev.b.N === 1 ? '' : 's'}, ${fmtS(perCraft(ev))} each` : 'prices missing'}${on ? ' · in use' : ''}</span></div>`;
+  const using = e.made ? 'make' : 'buy';
+  const better = madeAny && buy.priced && make.priced ? (make.b.profit > buy.b.profit + 0.5 ? 'make' : buy.b.profit > make.b.profit + 0.5 ? 'buy' : null) : null;
+  return `<section class="sec">
+    <div class="sec-head"><h3>Buy the base item or craft it</h3><span class="note">${esc(nm(ids[0]))}${ids.length > 1 ? ' and more' : ''} can be bought, or crafted first in its own bonus city with its own return rate and station fee.</span></div>
+    <div class="scroll"><table class="chain"><thead><tr><th>Base item</th><th>You need</th><th>Buy at</th><th>Craft it for</th><th>Crafting saves</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="totals">${tile('Buying it', buy, using === 'buy')}${madeAny ? tile('Crafting it yourself', make, using === 'make') : ''}</div>
+    ${better ? `<p class="note">${better === 'make' ? 'Crafting the base item yourself pays more at these prices.' : 'Buying the base item pays more at these prices.'}</p>` : ''}
+    ${madeAny && make.b.focusUsed === buy.b.focusUsed && ids.some(id => partMade(id).focus) ? '<p class="note">Crafting the base item with focus uses focus on top of the focus shown for the trip.</p>' : ''}
+    <label class="check" title="Everywhere on this page: the list and this panel use whichever pays more, buying the base item or crafting it"><input type="checkbox" data-makeparts${S.makeParts ? ' checked' : ''}><span>Craft base items myself when that pays more</span></label>
   </section>`;
 }
 
@@ -848,6 +983,7 @@ function renderBench() {
   const it = byId.get(S.sel);
   if (!it) { $('bench').innerHTML = '<p class="empty">Pick an item on the left.</p>'; return; }
   if (bench.id !== it.id) bench = { id: it.id, picks: {}, sellPin: null, haulKg: null, trendCity: null };
+  partCache.clear();
   const e = trip(it, +S.extra, bench.picks, bench.sellPin), b = e.b, s = e.ss;
   const N = b.N;
   const craftAt = e.craftCity === 'custom' ? 'your hideout' : e.craftCity, home = homeOf(e);
@@ -861,13 +997,14 @@ function renderBench() {
   const tiers = [...new Set(variants.map(v => v.t))].sort((a, c) => a - c);
   let mx = '<span></span>' + [0, 1, 2, 3, 4].map(x => `<span class="h">.${x}</span>`).join('');
   for (const t of tiers) {
-    mx += `<span class="t">T${t}</span>`;
+    const lock = needText(variants.find(y => y.t === t));
+    mx += `<span class="t"${lock ? ` title="${esc(lock)}"` : ''}>T${t}${lock ? ' <span aria-label="locked">🔒</span>' : ''}</span>`;
     for (let x = 0; x <= 4; x++) {
       const v = variants.find(y => y.t === t && y.e === x);
       if (!v) { mx += '<span class="cell none" aria-hidden="true">·</span>'; continue; }
       const ev = v.id === it.id ? e : trip(v);
       const p = ev.priced ? perCraft(ev) : null, approx = ev.priced && ev.est.length ? '≈' : '';
-      mx += `<button type="button" class="cell ${ok(p) ? (p > 0 ? 'up' : 'down') : ''}" data-sel="${esc(v.id)}" aria-pressed="${v.id === it.id}" aria-label="${esc(v.name)} ${t}.${x}: ${ok(p) ? fmtS(p) : 'no price'} per craft">
+      mx += `<button type="button" class="cell ${ok(p) ? (p > 0 ? 'up' : 'down') : ''}${lock ? ' locked' : ''}" data-sel="${esc(v.id)}" aria-pressed="${v.id === it.id}" aria-label="${esc(v.name)} ${t}.${x}: ${ok(p) ? fmtS(p) : 'no price'} per craft">
         <span class="v ${cls(p)}">${ok(p) ? approx + fmtS(p) : '—'}</span><span class="m">${ok(p) ? pct(S.useFocus && ev.fc ? ev.marginF : ev.marginN) : ''}</span></button>`;
     }
   }
@@ -876,8 +1013,9 @@ function renderBench() {
   const groups = new Map();
   const add = (city, text, silver, kind) => { if (!groups.has(city)) groups.set(city, []); groups.get(city).push({ text, silver, kind }); };
   for (const r of b.rows) {
-    const u = r.unit;
+    const u = r.unit, mk = e.made && e.made[r.id];
     if (!u) { add('No price yet', `${fmt(r.buy)} × ${nm(r.id)}`, null, 'buy'); continue; }
+    if (mk) { add(mk.e.craftCity === 'custom' ? 'Your hideout' : mk.e.craftCity, `Craft first: ${fmt(r.buy)} × ${nm(r.id)}, about ${fmt(u.u)} each (see Buy the base item or craft it)`, r.total, 'make'); continue; }
     const how = u.how === 'manual' ? 'Use your own' : u.how === 'order' ? 'Buy order' : 'Buy now';
     const top = u.how === 'order' ? Math.round(u.u / 1.025) : u.u;
     const at = u.how === 'manual' ? '' : ` at ${fmt(top)}${u.how === 'order' ? ` (top bid; post at ${fmt(top + 1)})` : ''}`;
@@ -899,7 +1037,7 @@ function renderBench() {
   const order = (c) => (c === 'Your own stock' ? 0 : c === 'No price yet' ? 1 : c === craftKey ? 3 : groups.get(c).every(l => l.kind === 'sell') ? 4 : 2);
   const stops = [...groups.keys()].sort((a, c) => order(a) - order(c)).map((c, i) => {
     const lines = groups.get(c), kinds = new Set(lines.map(l => l.kind));
-    const role = kinds.has('craft') ? (kinds.has('sell') ? 'Craft and sell' : 'Craft') : kinds.has('sell') && !kinds.has('buy') ? 'Sell' : c === 'Your own stock' ? 'Already have' : 'Buy materials';
+    const role = kinds.has('craft') ? (kinds.has('sell') ? 'Craft and sell' : 'Craft') : kinds.has('make') ? 'Craft the base item' : kinds.has('sell') && !kinds.has('buy') ? 'Sell' : c === 'Your own stock' ? 'Already have' : 'Buy materials';
     return `<li class="stop${kinds.has('craft') ? ' home' : ''}"><div class="stop-h"><span class="dot">${i + 1}</span><span><b>${esc(c)}</b><small>${role}${kinds.has('craft') ? ` · +${bonus}% bonus` : ''}</small></span></div>
       ${lines.map(l => `<div class="ln"><span>${esc(l.text)}</span><span class="${l.kind === 'sell' ? 'pos' : 'muted'}">${l.silver != null ? fmt(l.silver) : l.kind === 'buy' ? '<span class="neg">no price</span>' : ''}</span></div>`).join('')}</li>`;
   }).join('');
@@ -984,6 +1122,17 @@ function renderBench() {
     + (e.sale && e.sale.listed ? `<p class="callout">${esc(listedText(e))}</p>` : '')
     + (e.sale && e.sale.jump ? `<p class="callout">${esc(jumpText(it.name, e.sale))}</p>` : '');
 
+  // Your levels can't craft this tier yet (shown when "Only what my levels craft" is off, or for a favorite)
+  const lock = needText(it);
+  const lockNote = lock ? `<p class="callout"><span>${esc(lock)}</span> <a href="profile.html">Your levels →</a></p>` : '';
+  // Crafting for fame: exactly the crafts you asked for, what to buy for them, and the fame
+  const fameMode = S.goal === 'fame', fame = fameOf(e), spfame = silverPerFame(e);
+  const listOf = rows => rows.filter(r => r.buy > 0).map(r => `${fmt(r.buy)} × ${nm(r.id)}`).join(', ');
+  const buyList = listOf(b.rows.filter(r => !(e.made && e.made[r.id]))), makeList = listOf(b.rows.filter(r => e.made && e.made[r.id]));
+  const fameNote = fameMode ? `<p><b>${esc(`To craft ${fmt(N)}, buy ${buyList || 'nothing else'}${makeList ? ` and craft ${makeList} first` : ''}.`)}</b> <span class="note">${esc(`The return rate (${pct(b.Nf && !b.Nn ? e.rF : e.rN)}) gives back part of each craft's materials, so this is less than ${fmt(N)} recipes add up to.`)}</span></p>` : '';
+  const fameTiles = fameMode ? `<div class="tot"><span>Fame</span><b>${fame ? fmt(fame) : '—'}</b><span>${fame ? `${fmt(famePer(it))} a craft` : 'not in the game files'}</span></div>
+        <div class="tot"><span>Silver per fame</span><b class="${ok(spfame) ? (spfame <= 0 ? 'pos' : 'neg') : 'muted'}">${ok(spfame) ? fameText(spfame) : '—'}</b><span>${ok(spfame) ? (spfame <= 0 ? 'you make silver as well' : 'what the fame costs after you sell') : ''}</span></div>` : '';
+
   // Levels
   const lv = S.levels[it.l] || {}, line = D.lines[it.l] || { name: it.l }, calKey = it.l + '|' + it.s;
   const group = L.groupOf(D, it.c);
@@ -1005,7 +1154,7 @@ function renderBench() {
       <span class="tag ${st[0]}" style="font-size:13px;padding:3px 10px">${st[1]}</span>
     </div>
     <p class="summary">${summary}</p>
-    ${estNote}${fallNote}${e.priced ? '' : gapNote()}
+    ${lockNote}${estNote}${fallNote}${e.priced ? '' : gapNote()}
 
     <section class="sec">
       <div class="sec-head"><h3>Every tier and enchantment</h3><span class="note">Profit per craft ${S.useFocus ? 'with' : 'without'} focus on this trip. Click one to switch.</span></div>
@@ -1013,13 +1162,14 @@ function renderBench() {
     </section>
 
     <section class="sec">
-      <div class="sec-head"><h3>Your trip: ${fmt(N)} craft${N === 1 ? '' : 's'}</h3><span class="ctl" style="flex-wrap:wrap"><span class="note">${esc(routeText(e))}</span><button type="button" class="btn" data-track lang="en" data-no-tr title="Start a run on the Tracker with these buys filled in, to record what it really costs and sells for">Track this craft</button></span></div>
+      <div class="sec-head"><h3>${fameMode ? 'For fame' : 'Your trip'}: ${fmt(N)} craft${N === 1 ? '' : 's'}</h3><span class="ctl" style="flex-wrap:wrap"><span class="note">${esc(routeText(e))}</span><button type="button" class="btn" data-track lang="en" data-no-tr title="Start a run on the Tracker with these buys filled in, to record what it really costs and sells for">Track this craft</button></span></div>
       ${e.over ? `<p class="callout">One craft costs ${fmt(e.over)}, more than the ${fmt(S.budget)} silver you set, so this shows one craft.</p>` : ''}
       ${e.stuck ? `<p class="callout">${e.stuck === 'nodata' ? `No sales data for ${esc(it.name)} in ${esc(sellCity)}, so none counts as selling within ${dd(S.sellDays)}.` : `Only about ${fmt1(e.perDay * S.sellDays)} ${esc(it.name)} sell in ${dd(S.sellDays)} in ${esc(sellCity)}, less than one craft makes.`} This shows one craft.</p>` : ''}
       ${e.limit === 'sales' ? `<p class="note">All that sells in ${dd(S.sellDays)} in ${esc(sellCity)} (${fmt1(e.perDay)} a day)${+S.budget > 0 ? `; your ${fmt(S.budget)} silver would buy more` : ''}.</p>` : ''}
+      ${fameNote}
       <ol class="stops">${stops}</ol>
-      <div class="totals">
-        <div class="tot"><span>You spend</span><b>${fmt(spend)}</b>${+S.budget > 0 && !e.over && !e.missing.length ? `<span>of your ${fmt(S.budget)}</span>` : ''}</div>
+      <div class="totals">${fameTiles}
+        <div class="tot"><span>You spend</span><b>${fmt(spend)}</b>${+S.budget > 0 && !fameMode && !e.over && !e.missing.length ? `<span>of your ${fmt(S.budget)}</span>` : ''}</div>
         <div class="tot"><span>You get after tax</span><b>${e.sale ? fmt(get) : '—'}</b></div>
         ${j ? `<div class="tot"><span>Journals</span><b class="${jOn ? cls(b.journals) : 'muted'}">${jOn ? fmtS(b.journals) : j.value == null ? 'no price' : jLoses ? 'left out' : 'off'}</b></div>` : ''}
         <div class="tot"><span>Profit</span><b class="${cls(e.priced ? b.profit : null)}">${e.priced ? fmtS(b.profit) : '—'}</b></div>
@@ -1035,6 +1185,7 @@ function renderBench() {
       <div>${cmp}</div>
     </section>
 
+    ${partsSection(it, e)}
     ${chainSection(it, e, b)}
     ${rawSection(it, e, b)}
     ${enchantSection(it, e)}
@@ -1197,6 +1348,7 @@ function onBenchInput(ev) {
   if (el.dataset.haulkg != null) { const v = +el.value; bench.haulKg = v > 0 ? v : null; renderBench(); return; }
   if (el.dataset.rawsilver != null) { S.rawSilver = Math.max(0, +el.value || 0); save(); renderBench(); return; }
   if (el.dataset.rawfocus != null) { if (S.rawFocus !== el.checked) { S.rawFocus = el.checked; save(); renderBench(); } return; }
+  if (el.dataset.makeparts != null) { if (S.makeParts !== el.checked) { S.makeParts = el.checked; save(); writeControls(); recompute(); } return; }
   if (el.dataset.ov != null) {
     const v = +el.value;
     if (v > 0) S.overrides[el.dataset.ov] = v; else delete S.overrides[el.dataset.ov];

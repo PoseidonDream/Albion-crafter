@@ -74,6 +74,27 @@ over 30 days to sell and 5 had no sales at all where they were sold. With 7 days
 Batches that would take more than 3 days (or the days you set) to sell at the current pace are marked *slow*. Click ☆ to add an item to
 **★ Favorites** (in the category list) for a quick daily check, and **Download CSV** saves the list as a spreadsheet.
 
+**Only what my levels craft** (next to the tiers) hides what your Destiny Board levels can't craft yet, once you've
+entered levels on *Your levels* (until then everything shows, with a note pointing there). T2 and T3 need nothing; T4
+needs the mastery at level 1, T5 at 10, T6 at 30, T7 at 60 and T8 at 100 (off-hands T8 at 76). A specialization level
+counts as at least that much mastery, so a mastery box left blank hides nothing you've levelled. Refining tiers are
+their own nodes: T4 is open, and a higher tier shows once you have its node, or the node below it at 100. City and
+Avalonian capes, a few artifact items and furniture need no node: the game unlocks them for everyone. The list
+counts what it hides (*16 beyond your levels*); turn the switch off to see everything, and an item you open anyway
+says what its tier needs, with 🔒 on the locked tiers in its grid. The game files don't carry the unlock levels: they
+come from community guides ([Albion wiki: Mastery](https://wiki.albiononline.com/wiki/Mastery),
+[albionfreemarket.com](https://albionfreemarket.com/articles/view/how-much-fame-to-reach-level-100-in-albion-online-the-destiny-board-explained),
+[albioncodex.com](https://www.albioncodex.com/guides/albion-online-destiny-board-planning)); where they disagree the
+lower level counts, so nothing you can craft is hidden. Favorites always show.
+
+**Craft for: Fame** crafts the same number of every item: type it in **Crafts to make**. Each item then says what to
+buy for those crafts, after the return rate gives part of each craft's materials back (*To craft 25, buy 381 × Runite
+Steel Bar, 229 × Hardened Leather, 25 × Master's Cursed Blades*), the fame they give and **silver per fame**: what the
+batch loses after you sell it, per point of fame (+ when it makes silver as well). The list sorts by the cheapest fame.
+Fame per craft is the crafting fame the game files give each craft for laborer journals (by tier, times the item's
+fame factor for artifacts: 1,200 at T4, doubling each tier); Premium and other fame bonuses aren't added. Items no
+journal takes (city capes, food, potions, mounts, refining) have no fame figure and go to the end.
+
 **Find an item** matches every word you type, in any order: *adept claymore*, *claymore adept* and *t6 bag* all work.
 Capitals, accents, apostrophes and Turkish letters don't matter, so *kilic*, *KILIÇ* and *kılıç* find the same swords
 and *adepts* finds *Adept's*. In Turkish the English names and item IDs still work (*broadsword* finds *Ehil Geniş
@@ -88,6 +109,15 @@ takes no focus, nothing is returned, and it keeps the plain cape's quality. Ever
 hearts included: they trade on the market (about 24,000 to 42,000 silver each in Europe in December 2026), and a heart
 you got for faction points could be sold there instead. The game's decorative capes aren't listed: they never reach
 the market.
+
+**Buy the base item or craft it** (in the item panel of a city or artifact cape, and of food made from flour, meat or
+alcohol) shows both: buying the plain cape, or crafting it first in its own bonus city with its own return rate,
+station fee and route, with the profit each way. A base item your levels can't craft says what it needs and is bought.
+**Craft base items myself when that pays more** (there, or under *More settings*) makes the whole list do the same:
+each item uses whichever way pays more, rows that craft theirs say *base item crafted*, and the trip gets a *Craft
+first* stop. On real Europe data (December 2026, the city and artifact capes, T4–T8 .0–.3, 1M silver, 7 days, Capes
+mastery 100) crafting the base cape paid more for 89 of them: 231 profitable instead of 229, earning 105.3M instead of
+97.5M.
 
 **From raw resources** (in the item panel): buy the raw resources, refine them in their bonus city, then craft. It
 works backwards through the return rates at every step: the crafting returns set how many refined materials you need, and
@@ -467,6 +497,9 @@ To try it locally: `cd desktop && npm install && npm start`.
 | Sale price check | a sell listing above 1.5 × what it sold for there on average (last 7 days, or 4 weeks if none sold in 7; at least 3 sold) counts at that average; with only Excellent and Masterpiece sold, their average. A buy order above 1.5 × that average is tagged *price jumped* |
 | Batch | buys what N crafts need when each craft's returns go into the next; the last craft's returns are left over and counted at their price |
 | Return per day | profit ÷ silver spent ÷ days to sell (at least 1) |
+| Silver per fame | −profit of the batch ÷ (crafts × fame per craft) |
+| Crafted base item | its materials on its own route after its return rate, plus its station fee, per item made (with focus when you use focus) |
+| Tier unlock | mastery (or any specialization in it) ≥ 1, 10, 30, 60, 100 for T4–T8 (off-hand T8: 76); refining: the tier's node, or the one below at 100 |
 
 Artifacts, hearts, Avalonian energy, capes, crests, rare potion ingredients and farm animals are never returned,
 as marked in the game data. Butchering returns extra meat instead of resources. Faction hearts, needed for city and

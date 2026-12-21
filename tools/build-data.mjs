@@ -237,6 +237,8 @@ async function main() {
       if (up && up['@uniquename'] in en) { rec.up = [up['@uniquename'], +up['@count']]; used.add(up['@uniquename']); }
       const jr = journalFor[it['@uniquename']];
       if (jr) rec.j = [jr[0], Math.round(jr[1] * (+it['@destinyandjournalcraftfamefactor'] || 1)), jr[2]];
+      // Craftable without a Destiny Board node (city and Avalonian capes, a few artifact items, furniture, T2 tools)
+      if (it['@unlockedtocraft'] === 'true') rec.u = 1;
       out.push(rec);
       used.add(id);
       const key = line + '|' + cls.spec;

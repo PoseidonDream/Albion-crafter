@@ -549,3 +549,4 @@ details.cmp{padding:0 12px}
 .transfer .note{margin:0}
 .transfer [data-msg]{flex-basis:100%}
 .transfer [data-msg]:empty{display:none}
+.matrix .cell.locked{opacity:.55}

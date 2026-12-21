@@ -117,6 +117,43 @@ export function fceFor(item, s, data) {
   return mastery + (item.s ? FCE_SPEC * lvl(specs[item.s]) : 0) + mutual * total;
 }
 
+/* ---------- what your levels can craft ---------- */
+
+// Mastery level a tier needs on the Destiny Board. The game files don't carry this table: these levels are from
+// community guides (albionfreemarket.com, albioncodex.com, the Albion wiki). T2 and T3 need no mastery level.
+export const TIER_LEVEL = { 4: 1, 5: 10, 6: 30, 7: 60, 8: 100 };
+// One guide gives off-hands their own levels (20, 43, 64, 76 for T5 to T8); where the two disagree the lower one
+// counts, so nothing you can craft is hidden.
+export const TIER_LEVEL_OFFHAND = { 4: 1, 5: 10, 6: 30, 7: 60, 8: 76 };
+const OFFHAND = new Set(['shieldtype', 'booktype', 'torchtype']);
+
+// What an item needs: null when anyone can craft it (T2 and T3, furniture, and items the game unlocks for everyone:
+// city and Avalonian capes, a few artifact items); { node: 'T6', prev: 'T5' } for refining, whose tiers are their own
+// Destiny Board nodes (each unlocked by the one below at level 100; T4 needs only the T3 node, which isn't tracked);
+// else { level } of the line's mastery.
+export function craftNeed(item, data) {
+  const line = data.lines[item.l] || {};
+  if (item.u || line.noLevels || !(item.t >= 4)) return null;
+  if (line.mastery === false) return item.t <= 4 ? null : { node: 'T' + item.t, prev: 'T' + (item.t - 1) };
+  return { level: (OFFHAND.has(item.l) ? TIER_LEVEL_OFFHAND : TIER_LEVEL)[item.t] || 100 };
+}
+
+// Have you entered any levels? Until you have, everything counts as craftable.
+export const hasLevels = s => Object.values((s && s.levels) || {}).some(lv => lvl(lv && lv.m) > 0 || Object.values((lv && lv.s) || {}).some(v => lvl(v) > 0));
+
+// Whether your levels craft this item. A specialization level counts as at least that much mastery (you can't have
+// one without the other), so a mastery left blank hides nothing you've levelled.
+export function canCraft(item, s, data) {
+  const need = craftNeed(item, data);
+  if (!need) return true;
+  const lv = ((s && s.levels) || {})[item.l] || {}, specs = lv.s || {};
+  if (need.node) {
+    for (let t = item.t; t <= 8; t++) if (lvl(specs['T' + t]) > 0) return true;
+    return lvl(specs[need.prev]) >= 100;
+  }
+  return Math.max(lvl(lv.m), ...Object.values(specs).map(lvl)) >= need.level;
+}
+
 export function focusCost(item, s, data) {
   if (!item.f) return 0;
   return Math.max(1, Math.round(item.f * Math.pow(0.5, fceFor(item, s, data) / 10000)));

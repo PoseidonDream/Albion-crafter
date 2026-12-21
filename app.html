@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark light">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://render.albiononline.com; connect-src 'self' https://europe.albion-online-data.com https://west.albion-online-data.com https://east.albion-online-data.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="site-version" content="40">
+<meta name="site-version" content="41">
 <script src="js/boot.js?v=3"></script>
 <title>Download the app · Albion Crafter</title>
 <meta name="description" content="Download Albion Crafter as its own app for Windows and Linux: crafting, refining and trade profits and the Tracker, working without a connection.">
@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/v2.css?v=18">
+<link rel="stylesheet" href="css/v2.css?v=19">
 </head>
 <body>
 <header class="bar">
@@ -29,7 +29,7 @@
         <a href="refining.html">Refining</a>
         <a href="trade.html">Trade</a>
         <a href="laborers.html">Laborers</a>
-        <a href="tracker.html">Tracker</a>
+        <a href="tracker.html" data-no-tr>Tracker</a>
         <a href="profile.html">Your levels</a>
       </nav>
     </div>
@@ -39,7 +39,7 @@
   </div>
 </header>
 
-<div class="wrap get-app" data-no-tr>
+<div class="wrap get-app" lang="en" data-no-tr>
   <section class="panel hero" aria-labelledby="getTitle">
     <div class="hero-main">
       <img class="hero-icon" src="icons/icon.svg" width="88" height="88" alt="">
@@ -110,7 +110,7 @@
       <article class="way">
         <h3>2. Connect the Tracker</h3>
         <ol>
-          <li>Open the <a href="tracker.html">Tracker</a> and press <b>Connect to the Link</b>. If your browser asks whether this site may reach apps on your device, allow it.</li>
+          <li>Open the <a href="tracker.html" data-no-tr>Tracker</a> and press <b>Connect to the Link</b>. If your browser asks whether this site may reach apps on your device, allow it.</li>
           <li>Start a run with <b>Track this craft</b> on the Crafting page: what you buy for it and what it sells for go in that run. The rest goes in the ledger.</li>
           <li>Orders that fill are read from their market mails: open the mails in the game.</li>
         </ol>
