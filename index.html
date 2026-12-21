@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark light">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://render.albiononline.com; connect-src 'self' https://europe.albion-online-data.com https://west.albion-online-data.com https://east.albion-online-data.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="site-version" content="40">
+<meta name="site-version" content="41">
 <script src="js/boot.js?v=3"></script>
 <title>Albion Crafter</title>
 <meta name="description" content="Albion Online crafting profit for every item, with and without focus, with the cheapest cities to buy resources in, journal profit and live market prices.">
@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/v2.css?v=18">
+<link rel="stylesheet" href="css/v2.css?v=19">
 </head>
 <body>
 <header class="bar">
@@ -29,7 +29,7 @@
         <a href="refining.html">Refining</a>
         <a href="trade.html">Trade</a>
         <a href="laborers.html">Laborers</a>
-        <a href="tracker.html">Tracker</a>
+        <a href="tracker.html" data-no-tr>Tracker</a>
         <a href="profile.html">Your levels</a>
       </nav>
     </div>
@@ -60,6 +60,17 @@
       <span class="lbl" id="enchLbl">Enchantment</span>
       <div class="chips" id="enchants" role="group" aria-labelledby="enchLbl"></div>
     </div>
+    <label class="check" title="Hide the tiers your Destiny Board levels can't craft yet. Enter your levels on Your levels; until you do, everything shows."><input type="checkbox" id="onlyMine"><span>Only what my levels craft</span></label>
+    <div class="field">
+      <span class="lbl" id="goalLbl">Craft for</span>
+      <div class="seg" data-key="goal" role="group" aria-labelledby="goalLbl">
+        <button type="button" data-v="profit">Profit</button><button type="button" data-v="fame">Fame</button>
+      </div>
+    </div>
+    <div class="field" id="f-fameN" hidden title="Every item shows this many crafts: what to buy for them, the fame they give and what that fame costs">
+      <label class="lbl" for="fameN">Crafts to make</label>
+      <input type="number" id="fameN" min="1" step="1" inputmode="numeric" style="width:90px">
+    </div>
     <div class="field">
       <span class="lbl" id="extraLbl">Shop for materials in</span>
       <div class="seg" data-key="extra" role="group" aria-labelledby="extraLbl">
@@ -75,11 +86,11 @@
     <label class="check" title="Never sell in Caerleon or its Black Market: items crafted in Caerleon sell in the best other city. Clicking a Caerleon price still sells there."><input type="checkbox" id="noCaerleon"><span>Don't sell in Caerleon</span></label>
     <label class="check" title="Never buy materials or mounts in Caerleon: not on your trip, as the cheapest city or in the one-city totals. Items crafted in Caerleon get their materials from the cheapest other city. Clicking a Caerleon price still buys there."><input type="checkbox" id="noCaerleonBuy"><span>Don't buy in Caerleon</span></label>
     <label class="check" title="Never buy, sell or craft in Brecilien, so nothing has to be carried through the mists"><input type="checkbox" id="noBrecilien"><span>Avoid Brecilien</span></label>
-    <div class="field" title="Each item shows as many crafts as this much silver buys: materials, station fees and empty journals">
+    <div class="field" id="f-budget" title="Each item shows as many crafts as this much silver buys: materials, station fees and empty journals">
       <label class="lbl" for="budget">Silver to spend</label>
       <input type="number" id="budget" min="0" step="100000" inputmode="numeric" placeholder="1 craft" style="width:130px">
     </div>
-    <div class="field" title="Craft no more of an item than its sell city sells in this many days, at the last 7 days' pace. Leave it empty for no limit.">
+    <div class="field" id="f-sellDays" title="Craft no more of an item than its sell city sells in this many days, at the last 7 days' pace. Leave it empty for no limit.">
       <label class="lbl" for="sellDays">Sell within (days)</label>
       <input type="number" id="sellDays" min="0" step="1" inputmode="numeric" placeholder="no limit" style="width:90px">
     </div>
@@ -137,6 +148,7 @@
         <label class="check" title="With no sell order and no recent sales in the sell city, sell now to a buy order there, or else in the best city that has a price. The row and the item say when this happens."><input type="checkbox" id="fallbackSell"><span>When the sell city has no price, sell elsewhere</span></label>
         <label class="check" title="A sell listing more than 1.5 times what the item sold for in that city over the last 7 days (4 weeks if none sold in 7; at least 3 sold) counts at that average instead. The row and the item say when this happens. Applies on every page."><input type="checkbox" id="priceCheck"><span>Check listings against recent sales</span></label>
         <label class="check"><input type="checkbox" id="premium"><span>Premium (4% tax instead of 8%)</span></label>
+        <label class="check" title="City and Avalonian capes need a base cape; some food needs flour, meat or alcohol. Craft those yourself first, in their own bonus city, whenever that pays more than buying them. Each item shows both ways."><input type="checkbox" id="makeParts"><span>Craft base items myself when that pays more</span></label>
       </div>
     </details>
   </section>
@@ -172,8 +184,10 @@
             <option value="perDay">Sells fastest</option>
             <option value="roiDay">Best return on silver</option>
             <option value="sph">Silver per hour</option>
+            <option value="fame">Cheapest fame</option>
           </select></span>
         </div>
+        <p class="note" id="levelNote" hidden></p>
       </div>
       <div class="list-body" id="list"></div>
       <div class="more-row"><button type="button" class="btn quiet" id="more" hidden>Show more</button></div>
@@ -199,7 +213,7 @@
   <p class="note">Recipes, focus costs, city bonuses and journals come from the game files (<span id="dataInfo"></span>). Return rate = 1 − 1 ÷ (1 + production bonus): city 18%, city specialty +15%, focus +59%, daily bonus +10/20%. Focus cost = base × 0.5^(efficiency ÷ 10,000). Tax 4% with Premium (8% without), plus 2.5% for placing an order. Prices from the <a href="https://www.albion-online-data.com/" target="_blank" rel="noopener">Albion Online Data Project</a>, normal quality. Transport and risk aren't counted.</p>
 </div>
 
-<script type="module" src="js/app.js?v=33"></script>
+<script type="module" src="js/app.js?v=34"></script>
 <script type="module" src="js/calcpad.js?v=2"></script>
 <script type="module" src="js/theme.js"></script>
 <script type="module" src="js/getapp.js?v=2"></script>

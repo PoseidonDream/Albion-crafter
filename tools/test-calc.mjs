@@ -861,3 +861,40 @@ test('items with the same bonus everywhere can be crafted in any city', () => {
   assert.deepEqual(C.tieCities(plain, S({ avoid: C.BRECILIEN }), data), C.MARKETS.filter(c => c !== 'Brecilien'));
   assert.equal(C.tieCities(sword, S(), data), null);
 });
+
+test('what your levels can craft', () => {
+  const lv = levels => S({ levels });
+  const sword = t => item(`T${t}_MAIN_SWORD`);
+  assert.equal(C.hasLevels(lv({})), false);
+  assert.equal(C.hasLevels(lv({ sword: { m: 0, s: {} } })), false);
+  assert.equal(C.hasLevels(lv({ sword: { m: 0, s: { MAIN_SWORD: 5 } } })), true);
+  // T2 and T3 need nothing; T4 the mastery at 1, T5 at 10, T6 at 30, T7 at 60, T8 at 100
+  const s45 = lv({ sword: { m: 45, s: {} } });
+  assert.deepEqual([2, 3, 4, 5, 6, 7, 8].filter(t => C.canCraft(sword(t), s45, data)), [2, 3, 4, 5, 6]);
+  assert.deepEqual([4, 5, 6, 7, 8].filter(t => C.canCraft(sword(t), lv({}), data)), []);
+  assert.equal(C.canCraft(sword(8), lv({ sword: { m: 100, s: {} } }), data), true);
+  // enchantments need the same tier
+  assert.equal(C.canCraft(item('T6_MAIN_SWORD@3'), s45, data), true);
+  assert.equal(C.canCraft(item('T7_MAIN_SWORD@1'), s45, data), false);
+  // a specialization counts as at least that much mastery, and levels in another line don't count
+  assert.equal(C.canCraft(sword(7), lv({ sword: { m: 0, s: { MAIN_SWORD: 60 } } }), data), true);
+  assert.equal(C.canCraft(sword(5), lv({ axe: { m: 100, s: {} } }), data), false);
+  // off-hands: T8 at 76
+  assert.equal(C.canCraft(item('T8_OFF_SHIELD'), lv({ shieldtype: { m: 80, s: {} } }), data), true);
+  assert.equal(C.canCraft(item('T8_MAIN_SWORD'), lv({ sword: { m: 80, s: {} } }), data), false);
+  // city capes are open to everyone; the base cape they're made from is not
+  assert.equal(C.canCraft(item('T8_CAPEITEM_FW_MARTLOCK'), lv({}), data), true);
+  assert.equal(C.canCraft(item('T8_CAPE'), lv({}), data), false);
+  assert.equal(C.craftNeed(item('T6_CAPE'), data).level, 30);
+  // refining: T4 is open, higher tiers need their own node, or the one below at 100
+  const bar = t => item(`T${t}_METALBAR`);
+  const ore = specs => lv({ refine_ore: { m: 0, s: specs } });
+  assert.equal(C.canCraft(bar(4), lv({}), data), true);
+  assert.equal(C.canCraft(bar(5), lv({}), data), false);
+  assert.equal(C.canCraft(bar(5), ore({ T4: 100 }), data), true);
+  assert.equal(C.canCraft(bar(6), ore({ T4: 100 }), data), false);
+  assert.equal(C.canCraft(bar(6), ore({ T7: 20 }), data), true); // a higher node means this one was passed
+  assert.equal(C.canCraft(item('T6_METALBAR_LEVEL2@2'), ore({ T6: 3 }), data), true);
+  // furniture has no levels
+  assert.equal(C.canCraft(data.items.find(x => x.l === 'furniture' && x.t === 8), lv({}), data), true);
+});
