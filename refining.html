@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://render.albiononline.com; connect-src 'self' https://europe.albion-online-data.com https://west.albion-online-data.com https://east.albion-online-data.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="site-version" content="42">
+<script src="js/boot.js?v=3"></script>
+<title>Refining · Albion Crafter</title>
+<meta name="description" content="Albion Online refining profit for every resource, tier and enchantment, with and without focus, using live market prices.">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#081017">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/v2.css?v=20">
+</head>
+<body>
+<header class="bar">
+  <div class="bar-in">
+    <div class="brand">
+      <a class="logo" href="index.html"><img class="logo-mark" src="icons/icon.svg" width="26" height="26" alt="">Albion Crafter</a>
+      <nav class="nav" aria-label="Pages">
+        <a href="index.html">Crafting</a>
+        <a href="refining.html" aria-current="page">Refining</a>
+        <a href="trade.html">Trade</a>
+        <a href="laborers.html">Laborers</a>
+        <a href="tracker.html" data-no-tr>Tracker</a>
+        <a href="profile.html">Your levels</a>
+      </nav>
+    </div>
+    <div class="bar-right">
+      <a class="btn app-btn" href="app.html" data-install data-no-tr title="Download the Albion Crafter app for Windows, Mac or Linux"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10"/></svg>Download app</a>
+      <select id="char" aria-label="Character" title="Your character: levels and focus are saved per character"></select>
+      <span class="saved" id="saved" role="status" aria-live="polite" title="Your levels and settings are saved in this browser"></span>
+      <select id="server" aria-label="Game server"></select>
+      <div class="progress" id="progress" hidden><span id="progressBar"></span></div>
+      <span class="status" id="status" role="status" aria-live="polite">Loading…</span>
+      <button type="button" class="btn" id="refresh">Refresh</button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="tabs" id="tabs" role="tablist" aria-label="Resource"></div>
+
+  <section class="panel controls" aria-label="Settings">
+    <div class="ctl"><span>How you buy</span><div class="seg" data-key="buyMode">
+      <button type="button" data-v="order">Buy order (wait, cheaper)</button><button type="button" data-v="instant">Buy now (instant)</button></div></div>
+    <div class="ctl"><span>Buy in</span><div class="seg" data-key="buyWhere">
+      <button type="button" data-v="craft">Refining city</button><button type="button" data-v="cheapest">Cheapest city</button></div></div>
+    <div class="ctl"><span>How you sell</span><div class="seg" data-key="sellBasis">
+      <button type="button" data-v="listing">Sell order (wait)</button><button type="button" data-v="buyorder">Sell now (instant)</button></div></div>
+    <div class="ctl"><span>Sell in</span><div class="seg" data-key="sellWhere">
+      <button type="button" data-v="craft">Refining city</button><button type="button" data-v="best">Best city</button></div></div>
+    <div class="ctl"><span id="dailyLbl">Daily bonus today</span><div class="seg" data-key="daily" aria-labelledby="dailyLbl">
+      <button type="button" data-v="0">None</button><button type="button" data-v="10">+10%</button><button type="button" data-v="20">+20%</button></div></div>
+    <label class="ctl"><span>Station fee</span><input type="number" id="fee" min="0" step="50" inputmode="numeric" title="Silver per 100 nutrition, shown on the station"></label>
+    <label class="ctl" title="As many refines as this much silver buys, materials and station fees included"><span>Silver to spend</span><input type="number" id="budget" min="0" step="100000" inputmode="numeric" placeholder="1,000 refines" style="width:130px"></label>
+    <label class="ctl" title="Refine no more than the sell city sells in this many days, at the last 7 days' pace. Leave it empty for no limit."><span>Sell within (days)</span><input type="number" id="sellDays" min="0" step="1" inputmode="numeric" placeholder="no limit" style="width:90px"></label>
+    <label class="ctl" title="Refine no more than one load of this mount carries the materials for. Not limited: as many as your silver and the sell days allow."><span>One trip with</span><select id="tripMount"></select></label>
+    <label class="ctl"><span>Focus</span><input type="number" id="focus" min="0" step="1000" inputmode="numeric"></label>
+    <label class="ctl"><input type="checkbox" id="premium"><span>Premium</span></label>
+    <label class="ctl" title="Never pick Caerleon as the best place to sell"><input type="checkbox" id="noCaerleon"><span>Don't sell in Caerleon</span></label>
+    <label class="ctl" title="Never buy in Caerleon: not as the cheapest city, in the one-city totals or for mounts"><input type="checkbox" id="noCaerleonBuy"><span>Don't buy in Caerleon</span></label>
+    <label class="ctl" title="Never buy, sell or craft in Brecilien, so nothing has to be carried through the mists"><input type="checkbox" id="noBrecilien"><span>Avoid Brecilien</span></label>
+  </section>
+
+  <div class="split">
+    <section class="panel card" aria-labelledby="mx-h">
+      <div class="card-head">
+        <h2 id="mx-h"></h2>
+        <div class="ctl"><span>Show</span><div class="seg" data-key="view">
+          <button type="button" data-v="n">Profit, no focus</button><button type="button" data-v="f">Profit, focus</button><button type="button" data-v="spf">Silver / focus</button><button type="button" data-v="b">For your silver</button></div></div>
+      </div>
+      <div class="scroll"><div class="matrix" id="matrix"></div></div>
+      <div class="legend" id="legend"></div>
+    </section>
+
+    <section class="panel card" aria-labelledby="fp-h">
+      <div class="card-head"><h2 id="fp-h">Best use of your focus</h2><span class="muted" id="fpSub"></span></div>
+      <div class="rows" id="focusPlan"></div>
+    </section>
+  </div>
+
+  <section class="panel card" id="detail" aria-labelledby="d-h"></section>
+
+  <p class="note" id="foot"></p>
+</div>
+
+<script type="module" src="js/refining.js?v=27"></script>
+<script type="module" src="js/calcpad.js?v=2"></script>
+<script type="module" src="js/theme.js"></script>
+<script type="module" src="js/getapp.js?v=2"></script>
+</body>
+</html>

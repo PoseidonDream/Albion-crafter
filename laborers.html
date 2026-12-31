@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://render.albiononline.com; connect-src 'self' https://europe.albion-online-data.com https://west.albion-online-data.com https://east.albion-online-data.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="site-version" content="42">
+<script src="js/boot.js?v=3"></script>
+<title>Laborers · Albion Crafter</title>
+<meta name="description" content="Albion Online laborers: what a full journal brings back from a laborer, against selling the journal.">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#081017">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/v2.css?v=20">
+</head>
+<body>
+<header class="bar">
+  <div class="bar-in">
+    <div class="brand">
+      <a class="logo" href="index.html"><img class="logo-mark" src="icons/icon.svg" width="26" height="26" alt="">Albion Crafter</a>
+      <nav class="nav" aria-label="Pages">
+        <a href="index.html">Crafting</a>
+        <a href="refining.html">Refining</a>
+        <a href="trade.html">Trade</a>
+        <a href="laborers.html" aria-current="page">Laborers</a>
+        <a href="tracker.html" data-no-tr>Tracker</a>
+        <a href="profile.html">Your levels</a>
+      </nav>
+    </div>
+    <div class="bar-right">
+      <a class="btn app-btn" href="app.html" data-install data-no-tr title="Download the Albion Crafter app for Windows, Mac or Linux"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10"/></svg>Download app</a>
+      <select id="char" aria-label="Character" title="Your character: settings are saved per character"></select>
+      <span class="saved" id="saved" role="status" aria-live="polite"></span>
+      <select id="server" aria-label="Game server"></select>
+      <div class="progress" id="progress" hidden><span id="progressBar"></span></div>
+      <span class="status" id="status" role="status" aria-live="polite">Loading…</span>
+      <button type="button" class="btn" id="refresh">Refresh</button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="tabs" id="types" role="tablist" aria-label="Laborer"></div>
+
+  <section class="panel controls" aria-label="Settings">
+    <div class="field"><label class="lbl" for="city">Market</label><select id="city"></select></div>
+    <div class="field"><span class="lbl">How you sell</span>
+      <div class="seg" data-key="sellBasis"><button type="button" data-v="listing">Sell order</button><button type="button" data-v="buyorder">Sell now</button></div></div>
+    <div class="field"><label class="lbl" for="happy" title="A laborer's happiness, from their house's furniture: 50% to 150%">Happiness (%)</label><input type="number" id="happy" min="50" max="150" step="5" inputmode="numeric" style="width:90px"></div>
+    <div class="field" title="Each journal tier shows as many empty journals as this much silver buys. Leave it empty to hide that column."><label class="lbl" for="budget">Silver to spend</label><input type="number" id="budget" min="0" step="100000" inputmode="numeric" style="width:130px"></div>
+    <label class="check" title="Never pick Caerleon as the cheapest place to buy journals"><input type="checkbox" id="noCaerleonBuy"><span>Don't buy in Caerleon</span></label>
+    <label class="check" title="Never pick Caerleon or its Black Market as the best place to sell"><input type="checkbox" id="noCaerleon"><span>Don't sell in Caerleon</span></label>
+    <label class="check" title="Never buy, sell or craft in Brecilien, so nothing has to be carried through the mists"><input type="checkbox" id="noBrecilien"><span>Avoid Brecilien</span></label>
+    <label class="check"><input type="checkbox" id="premium"><span>Premium</span></label>
+  </section>
+
+  <section class="panel card" aria-labelledby="l-h">
+    <div class="card-head"><h2 id="l-h">Full journals</h2><span class="muted" id="lSub"></span></div>
+    <div class="scroll"><table class="trade" id="journals"></table></div>
+    <p class="note">A laborer brings back the journal's item count (from the game files) × their happiness, each item drawn with its chance; the value is what those items sell for after tax. Empty journals are bought and full ones sold in the market above.</p>
+    <p class="note">Buy full for a laborer: what the laborer brings back minus the cheapest full journal in that market, so you skip filling it with fame. Each laborer still works one journal at a time.</p>
+    <p class="note" id="silverNote" hidden>For your silver: as many empty journals as your silver buys, times what each makes over its price. You still fill each one with fame (gathering or crafting) first, and each laborer works one journal at a time.</p>
+  </section>
+</div>
+
+<script type="module" src="js/laborers.js?v=26"></script>
+<script type="module" src="js/calcpad.js?v=2"></script>
+<script type="module" src="js/theme.js"></script>
+<script type="module" src="js/getapp.js?v=2"></script>
+</body>
+</html>

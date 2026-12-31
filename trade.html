@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://render.albiononline.com; connect-src 'self' https://europe.albion-online-data.com https://west.albion-online-data.com https://east.albion-online-data.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="site-version" content="42">
+<script src="js/boot.js?v=3"></script>
+<title>Trade · Albion Crafter</title>
+<meta name="description" content="Albion Online trading between cities: what to buy in one city and sell in another, with the mount, budget and sales you have.">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#081017">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/v2.css?v=20">
+</head>
+<body>
+<header class="bar">
+  <div class="bar-in">
+    <div class="brand">
+      <a class="logo" href="index.html"><img class="logo-mark" src="icons/icon.svg" width="26" height="26" alt="">Albion Crafter</a>
+      <nav class="nav" aria-label="Pages">
+        <a href="index.html">Crafting</a>
+        <a href="refining.html">Refining</a>
+        <a href="trade.html" aria-current="page">Trade</a>
+        <a href="laborers.html">Laborers</a>
+        <a href="tracker.html" data-no-tr>Tracker</a>
+        <a href="profile.html">Your levels</a>
+      </nav>
+    </div>
+    <div class="bar-right">
+      <a class="btn app-btn" href="app.html" data-install data-no-tr title="Download the Albion Crafter app for Windows, Mac or Linux"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10"/></svg>Download app</a>
+      <select id="char" aria-label="Character" title="Your character: settings are saved per character"></select>
+      <span class="saved" id="saved" role="status" aria-live="polite"></span>
+      <select id="server" aria-label="Game server"></select>
+      <div class="progress" id="progress" hidden><span id="progressBar"></span></div>
+      <span class="status" id="status" role="status" aria-live="polite">Loading…</span>
+      <button type="button" class="btn" id="refresh">Refresh</button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <section class="panel controls" aria-label="What to trade">
+    <div class="field" style="flex:1 1 240px">
+      <label class="lbl" for="cat">What to trade</label>
+      <select id="cat"></select>
+    </div>
+    <div class="field"><span class="lbl">Tier</span><div class="chips" id="tiers"></div></div>
+    <div class="field"><span class="lbl">Enchantment</span><div class="chips" id="enchants"></div></div>
+    <div class="field"><span class="lbl">How you buy</span>
+      <div class="seg" data-key="buyMode"><button type="button" data-v="instant">Buy now</button><button type="button" data-v="order">Buy order</button></div></div>
+    <div class="field"><span class="lbl">How you sell</span>
+      <div class="seg" data-key="sellBasis"><button type="button" data-v="listing">Sell order</button><button type="button" data-v="buyorder">Sell now</button></div></div>
+  </section>
+
+  <section class="panel controls" aria-label="Your trip">
+    <div class="field" title="Every profit on this page is for one trip: one load of this mount, bought in one city and sold in another"><label class="lbl" for="mount">One trip with</label><select id="mount"></select></div>
+    <div class="field"><label class="lbl" for="kg">Carry weight (kg)</label><input type="number" id="kg" min="0" step="100" inputmode="numeric"></div>
+    <div class="field" title="Each trade buys as many as this much silver pays for, unless your mount or the sales limit stops it first. Leave it empty for no limit."><label class="lbl" for="budget">Silver to spend</label><input type="number" id="budget" min="0" step="100000" inputmode="numeric" placeholder="no limit" style="width:140px"></div>
+    <div class="field"><label class="lbl" for="days" title="Buy no more than the destination sells, or the market you buy in sells, in this many days (0 = no limit). It is not a number of trips: everything here is for one trip.">Sells within (days)</label><input type="number" id="days" min="0" step="1" inputmode="numeric" style="width:80px"></div>
+    <label class="check" title="Never buy in Caerleon"><input type="checkbox" id="noCaerleonBuy"><span>Don't buy in Caerleon</span></label>
+    <label class="check" title="Never sell in Caerleon or its Black Market"><input type="checkbox" id="noCaerleon"><span>Don't sell in Caerleon</span></label>
+    <label class="check" title="Never buy, sell or craft in Brecilien, so nothing has to be carried through the mists"><input type="checkbox" id="noBrecilien"><span>Avoid Brecilien</span></label>
+    <label class="check"><input type="checkbox" id="premium"><span>Premium</span></label>
+  </section>
+
+  <section class="panel card" aria-labelledby="r-h">
+    <div class="card-head"><h2 id="r-h">Best trips</h2><span class="muted" id="rSub"></span></div>
+    <div class="trips" id="trips"></div>
+    <p class="note">A trip buys several items in one city and sells them all in another, filling your mount and your silver: each item up to what sells in the days you set, the ones that make the most for the weight and silver they take first. Click a trip to see what to buy.</p>
+  </section>
+
+  <section class="panel card" aria-labelledby="t-h">
+    <div class="card-head"><h2 id="t-h">Best trades</h2>
+      <span class="ctl"><span class="muted" id="tSub"></span>
+        <select id="sort" aria-label="Sort by"><option value="trip">Most profit per trip</option><option value="profit">Most profit each</option><option value="margin">Best margin</option></select></span></div>
+    <p class="note" id="mineNote" hidden></p>
+    <div class="scroll"><table class="trade" id="trades"></table></div>
+    <p class="note">Prices come from players' data clients and can be old or wrong. Click <b>Prices in every city</b> under an item to buy or sell it in another city, or to type the price you see in the game.</p>
+    <p class="note">Profit each = what it sells for after tax and fees − what it costs. Per trip = as many as your mount carries, your silver buys, the destination sells and the market you buy in sells in the days you set, whichever is fewest (the cheapest listing is often only a few). Travel time and danger aren't counted: routes through Caerleon cross red zones.</p>
+  </section>
+</div>
+
+<script type="module" src="js/trade.js?v=25"></script>
+<script type="module" src="js/calcpad.js?v=2"></script>
+<script type="module" src="js/theme.js"></script>
+<script type="module" src="js/getapp.js?v=2"></script>
+</body>
+</html>
