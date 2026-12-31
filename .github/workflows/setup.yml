@@ -1,0 +1,61 @@
+name: Set up site and downloads
+on:
+  push:
+    paths: [".github/workflows/setup.yml"]
+permissions:
+  contents: write
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      OLD: PoseidonDream/Albion-crafter
+      SHA: d421a33d95837def79d66156201d1c6066b1efd2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Put the finished website in place
+        run: |
+          curl -fsSL "https://codeload.github.com/$OLD/tar.gz/$SHA" | tar xz -C /tmp
+          cd "/tmp/Albion-crafter-$SHA"
+          cp -r .nojekyll *.html css data icons img js manifest.webmanifest sw.js version.json "$GITHUB_WORKSPACE/"
+          cd "$GITHUB_WORKSPACE"
+          python3 - <<'PY'
+          import re
+          p = "app.html"
+          s = open(p, encoding="utf-8", newline="").read()
+          s, n = re.subn(r'<b>Open source</b>: <a href="https://github\.com/PoseidonDream/Albion-crafter/tree/main/(?:link|desktop)" rel="noopener">its code</a>, built by GitHub', '<b>Where it comes from</b>: built by GitHub', s)
+          assert n == 2, n
+          open(p, "w", encoding="utf-8", newline="").write(s)
+          PY
+          find . -type f -not -path './.git/*' -not -path './.github/*' | LC_ALL=C sort | xargs sha256sum | sha256sum | tee /tmp/sum
+          grep -q '^3a655ac28811e14e00f9d76c94b434f72bf22895ce4a9726387d2b1c3f79ed29 ' /tmp/sum
+          cat > README.md <<'MD'
+          # Albion Crafting Profits
+
+          A crafting profit calculator for Albion Online with live market prices.
+
+          - **Use it now:** https://poseidondream.github.io/Albion-crafter/
+          - **Download the app for Windows or Linux:** https://poseidondream.github.io/Albion-crafter/app.html
+
+          This project holds the finished website and the downloads. Prices come from the [Albion Online Data Project](https://www.albion-online-data.com/). Free and fan-made, not affiliated with Sandbox Interactive.
+
+          © PoseidonDream. All rights reserved. Parts made by other people keep their own licenses.
+          MD
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Add the finished Albion Crafting Profits website"
+          git push -q
+      - name: Publish the same downloads again
+        run: |
+          copy() {
+            mkdir "/tmp/$1"
+            gh release download "$1" -R "$OLD" -D "/tmp/$1"
+            (cd "/tmp/$1" && sha256sum -c SHA256SUMS*.txt)
+            gh release view "$1" -R "$OLD" --json body -q .body > /tmp/notes.md
+            perl -0pi -e 's/Built from \[`link\/`\]\([^)]*\) by GitHub/Built by GitHub/' /tmp/notes.md
+            if grep -q 'tree/main' /tmp/notes.md; then exit 1; fi
+            gh release create "$1" "/tmp/$1"/* -R "$GITHUB_REPOSITORY" --target main --title "$(gh release view "$1" -R "$OLD" --json name -q .name)" --notes-file /tmp/notes.md "$2"
+          }
+          copy link-v1.3.0 --latest
+          copy app --latest=false
